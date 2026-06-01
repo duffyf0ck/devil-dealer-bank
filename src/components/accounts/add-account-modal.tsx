@@ -1,0 +1,338 @@
+'use client'
+
+import { useState, useEffect } from 'react'
+import { X } from 'lucide-react'
+import { RANKS, REGIONS } from '@/lib/constants'
+import { Tag } from '@/types'
+import { cn } from '@/lib/utils'
+import { SkinPicker } from './skin-picker'
+
+interface AddAccountModalProps {
+  open: boolean
+  onClose: () => void
+  onSaved: () => void
+}
+
+const EMPTY_FORM = {
+  account_code:  '',
+  username:      '',
+  password:      '',
+  email:         '',
+  email_password:'',
+  rank:          'Gold',
+  region:        'EU' as const,
+  level:         '1',
+  vp_balance:    '0',
+  has_battlepass:false,
+  buy_price_usd: '',
+  sell_price_usd:'',
+  notes:         '',
+}
+
+export function AddAccountModal({ open, onClose, onSaved }: AddAccountModalProps) {
+  const [form, setForm]               = useState(EMPTY_FORM)
+  const [selectedSkins, setSelectedSkins] = useState<string[]>([])
+  const [allTags, setAllTags]         = useState<Tag[]>([])
+  const [selectedTagIds, setSelectedTagIds] = useState<string[]>([])
+  const [newTag, setNewTag]           = useState('')
+  const [saving, setSaving]           = useState(false)
+  const [error, setError]             = useState('')
+
+  // Load tags when modal opens
+  useEffect(() => {
+    if (!open) return
+    fetch('/api/tags').then(r => r.json()).then(setAllTags).catch(() => {})
+  }, [open])
+
+  // Auto-suggest next code
+  useEffect(() => {
+    if (!open || form.account_code) return
+    fetch('/api/accounts')
+      .then(r => r.json())
+      .then((data: { account_code: string }[]) => {
+        if (!Array.isArray(data) || data.length === 0) {
+          set('account_code', '#VAL-0001')
+          return
+        }
+        const nums = data
+          .map(a => parseInt(a.account_code.replace(/\D/g, ''), 10))
+          .filter(n => !isNaN(n))
+        const next = nums.length > 0 ? Math.max(...nums) + 1 : 1
+        set('account_code', `#VAL-${String(next).padStart(4, '0')}`)
+      })
+      .catch(() => set('account_code', '#VAL-0001'))
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open])
+
+  const set = (k: string, v: string | boolean) =>
+    setForm(f => ({ ...f, [k]: v }))
+
+  const toggleTag = (id: string) =>
+    setSelectedTagIds(prev =>
+      prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]
+    )
+
+  const handleAddTag = async () => {
+    const name = newTag.trim().toUpperCase()
+    if (!name) return
+    const res = await fetch('/api/tags', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ tag_name: name }),
+    })
+    if (res.ok) {
+      const tag: Tag = await res.json()
+      setAllTags(t => [...t, tag])
+      setSelectedTagIds(ids => [...ids, tag.id])
+      setNewTag('')
+    }
+  }
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setError('')
+    if (!form.account_code || !form.username || !form.password || !form.email || !form.email_password) {
+      setError('Zorunlu alanları doldurun')
+      return
+    }
+    setSaving(true)
+    try {
+      const res = await fetch('/api/accounts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...form,
+          skins: selectedSkins,
+          tag_ids: selectedTagIds,
+        }),
+      })
+      if (!res.ok) {
+        const d = await res.json()
+        setError(d.error ?? 'Hata oluştu')
+        return
+      }
+      setForm(EMPTY_FORM)
+      setSelectedSkins([])
+      setSelectedTagIds([])
+      onSaved()
+      onClose()
+    } catch {
+      setError('Bağlantı hatası')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  if (!open) return null
+
+  const profit =
+    form.sell_price_usd && form.buy_price_usd
+      ? (parseFloat(form.sell_price_usd) - parseFloat(form.buy_price_usd)).toFixed(2)
+      : '—'
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center"
+      style={{ background: 'rgba(3,11,20,0.88)' }}
+      onClick={onClose}
+    >
+      <div
+        className="relative w-full max-w-lg max-h-[90dvh] sm:max-h-[90vh] overflow-y-auto bg-[var(--card)] border border-[var(--border)] shadow-2xl sm:rounded-none rounded-t-xl"
+        style={{
+          boxShadow: '0 0 40px rgba(139,92,246,0.12), inset 2px 0 0 var(--purple)',
+          marginTop: 'auto',
+        }}
+        onClick={e => e.stopPropagation()}
+      >
+        {/* Top accent line */}
+        <div className="absolute top-0 left-0 right-0 h-[1px]"
+          style={{ background: 'linear-gradient(90deg, var(--purple), transparent)' }} />
+
+        {/* Header */}
+        <div className="flex items-center gap-3 px-5 pt-5 pb-4 border-b border-dashed border-[var(--border-dim)]">
+          <span className="font-pixel text-[8px] text-[var(--purple)] tracking-widest">YENİ HESAP</span>
+          <span className="flex-1" />
+          <button onClick={onClose} className="icon-btn"><X size={10} /></button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="px-5 py-4 flex flex-col gap-4">
+
+          {/* Account code + rank row */}
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="HESAP KODU *">
+              <input className="pixel-input w-full" value={form.account_code}
+                onChange={e => set('account_code', e.target.value)} placeholder="#VAL-0001" />
+            </Field>
+            <Field label="RANK *">
+              <select className="pixel-input w-full" value={form.rank}
+                onChange={e => set('rank', e.target.value)}>
+                {RANKS.map(r => <option key={r.value} value={r.value}>{r.label}</option>)}
+              </select>
+            </Field>
+          </div>
+
+          {/* Username + Password */}
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="USERNAME *">
+              <input className="pixel-input w-full" value={form.username}
+                onChange={e => set('username', e.target.value)} placeholder="user123" />
+            </Field>
+            <div className="flex flex-col gap-1">
+              <div className="flex items-center justify-between">
+                <span className="font-pixel text-[6px] text-[var(--dim-fg)] tracking-widest">PASSWORD *</span>
+                <button
+                  type="button"
+                  onClick={() => set('password', 'Vinegar.42')}
+                  className="font-pixel tracking-widest"
+                  style={{
+                    fontSize: '5px', padding: '2px 5px',
+                    background: form.password === 'Vinegar.42' ? 'var(--purple-dim)' : 'transparent',
+                    border: `1px solid ${form.password === 'Vinegar.42' ? 'var(--purple)' : 'var(--border-dim)'}`,
+                    color: form.password === 'Vinegar.42' ? 'var(--purple)' : 'var(--mid-fg)',
+                    cursor: 'pointer', transition: 'all 0.15s',
+                  }}
+                >
+                  GENEL
+                </button>
+              </div>
+              <input className="pixel-input w-full" value={form.password}
+                onChange={e => set('password', e.target.value)} placeholder="••••••••" type="text" />
+            </div>
+          </div>
+
+          {/* Email + Email password */}
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="EMAIL *">
+              <input className="pixel-input w-full" value={form.email}
+                onChange={e => set('email', e.target.value)} placeholder="acc@mail.com" />
+            </Field>
+            <Field label="MAIL PASS *">
+              <input className="pixel-input w-full" value={form.email_password}
+                onChange={e => set('email_password', e.target.value)} placeholder="••••••••" type="text" />
+            </Field>
+          </div>
+
+          {/* Region + Level + VP */}
+          <div className="grid grid-cols-3 gap-3">
+            <Field label="BÖLGE">
+              <select className="pixel-input w-full" value={form.region}
+                onChange={e => set('region', e.target.value)}>
+                {REGIONS.map(r => <option key={r} value={r}>{r}</option>)}
+              </select>
+            </Field>
+            <Field label="SEVİYE">
+              <input className="pixel-input w-full" type="number" min="1" value={form.level}
+                onChange={e => set('level', e.target.value)} />
+            </Field>
+            <Field label="VP">
+              <input className="pixel-input w-full" type="number" min="0" value={form.vp_balance}
+                onChange={e => set('vp_balance', e.target.value)} />
+            </Field>
+          </div>
+
+          {/* Battlepass */}
+          <label className="flex items-center gap-3 cursor-pointer">
+            <input type="checkbox" checked={form.has_battlepass}
+              onChange={e => set('has_battlepass', e.target.checked)}
+              className="accent-[var(--gold)]" />
+            <span className="font-pixel text-[7px] text-[var(--text-dim)] tracking-widest">BATTLEPASS VAR</span>
+          </label>
+
+          {/* Prices */}
+          <div className="grid grid-cols-3 gap-3 items-end">
+            <Field label="ALIŞ ($) *">
+              <input className="pixel-input w-full" type="number" min="0" step="0.01"
+                value={form.buy_price_usd}
+                onChange={e => set('buy_price_usd', e.target.value)} placeholder="0" />
+            </Field>
+            <Field label="SATIŞ ($) *">
+              <input className="pixel-input w-full" type="number" min="0" step="0.01"
+                value={form.sell_price_usd}
+                onChange={e => set('sell_price_usd', e.target.value)} placeholder="0" />
+            </Field>
+            <div className="flex flex-col gap-1">
+              <span className="font-pixel text-[6px] text-[var(--dim-fg)] tracking-widest">KÂR</span>
+              <span className="font-pixel text-[10px]"
+                style={{ color: profit !== '—' && parseFloat(profit) > 0 ? 'var(--green)' : 'var(--mid-fg)' }}>
+                {profit !== '—' ? `$${profit}` : '—'}
+              </span>
+            </div>
+          </div>
+
+          {/* Skins — Valorant API autocomplete */}
+          <Field label="SKİNLER">
+            <SkinPicker
+              selected={selectedSkins}
+              onChange={setSelectedSkins}
+            />
+          </Field>
+
+          {/* Tags */}
+          <div>
+            <span className="font-pixel text-[6px] text-[var(--dim-fg)] tracking-widest block mb-2">ETİKETLER</span>
+            <div className="flex flex-wrap gap-1.5 mb-2">
+              {allTags.map(tag => (
+                <button
+                  key={tag.id}
+                  type="button"
+                  onClick={() => toggleTag(tag.id)}
+                  className={cn('tag cursor-pointer transition-all', selectedTagIds.includes(tag.id) && 'opacity-100')}
+                  style={selectedTagIds.includes(tag.id)
+                    ? { background: 'var(--purple-dim)', borderColor: 'var(--purple)', color: 'var(--purple)' }
+                    : { background: 'transparent', borderColor: 'var(--border)', color: 'var(--mid-fg)' }
+                  }
+                >
+                  {tag.tag_name}
+                </button>
+              ))}
+            </div>
+            <div className="flex gap-2">
+              <input
+                className="pixel-input flex-1"
+                style={{ padding: '7px 10px' }}
+                value={newTag}
+                onChange={e => setNewTag(e.target.value)}
+                onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); handleAddTag() } }}
+                placeholder="YENİ ETİKET..."
+              />
+              <button type="button" onClick={handleAddTag} className="ghost-btn">EKLE</button>
+            </div>
+          </div>
+
+          {/* Notes */}
+          <Field label="NOT">
+            <textarea
+              className="pixel-input w-full resize-none"
+              style={{ padding: '9px 12px', minHeight: '60px', fontFamily: 'var(--font-mono)', fontSize: '12px', textTransform: 'none' }}
+              value={form.notes}
+              onChange={e => set('notes', e.target.value)}
+              placeholder="İsteğe bağlı not..."
+            />
+          </Field>
+
+          {error && (
+            <p className="font-pixel text-[6px] text-[var(--pink)] tracking-widest">{error}</p>
+          )}
+
+          {/* Actions */}
+          <div className="flex gap-2 pt-1 border-t border-dashed border-[var(--border-dim)]">
+            <button type="button" onClick={onClose} className="ghost-btn flex-1">İPTAL</button>
+            <button type="submit" disabled={saving} className="flame-btn-small flex-1"
+              style={{ padding: '10px 14px', opacity: saving ? 0.6 : 1 }}>
+              {saving ? 'KAYDEDİLİYOR...' : '🔥 KAYDET'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  )
+}
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex flex-col gap-1">
+      <span className="font-pixel text-[6px] text-[var(--dim-fg)] tracking-widest">{label}</span>
+      {children}
+    </div>
+  )
+}

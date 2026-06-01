@@ -1,65 +1,231 @@
-import Image from "next/image";
+'use client'
 
-export default function Home() {
+import { useState, useMemo, useEffect, useCallback } from 'react'
+import { AccountCard } from '@/components/accounts/account-card'
+import { StatsBar } from '@/components/layout/stats-bar'
+import { FilterBar, Filters } from '@/components/layout/filter-bar'
+import { RankBar } from '@/components/layout/rank-bar'
+import { AddAccountModal } from '@/components/accounts/add-account-modal'
+import { Account, AccountStatus } from '@/types'
+
+const RESET_FILTERS: Filters = { status: 'all', search: '', rank: '', region: '' }
+
+export default function HomePage() {
+  const [accounts, setAccounts]   = useState<Account[]>([])
+  const [loading, setLoading]     = useState(true)
+  const [modalOpen, setModalOpen] = useState(false)
+  const [filters, setFilters]     = useState<Filters>(RESET_FILTERS)
+  const [rankTier, setRankTier]   = useState('')   // '' = hepsi
+
+  // ── Fetch ──────────────────────────────────────────────────
+  const loadAccounts = useCallback(async () => {
+    setLoading(true)
+    try {
+      const res = await fetch('/api/accounts')
+      const data = await res.json()
+      setAccounts(Array.isArray(data) ? data : [])
+    } catch {
+      setAccounts([])
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => { loadAccounts() }, [loadAccounts])
+
+  // ── Home: tüm filtreleri sıfırla ──────────────────────────
+  const goHome = useCallback(() => {
+    setFilters(RESET_FILTERS)
+    setRankTier('')
+  }, [])
+
+  // ── Status mutations ───────────────────────────────────────
+  const patchAccount = useCallback(async (id: string, patch: Partial<Account>) => {
+    setAccounts(prev => prev.map(a => a.id === id ? { ...a, ...patch } : a))
+    try {
+      const res = await fetch(`/api/accounts/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(patch),
+      })
+      if (res.ok) {
+        const updated: Account = await res.json()
+        setAccounts(prev => prev.map(a => a.id === id ? updated : a))
+      }
+    } catch {
+      loadAccounts()
+    }
+  }, [loadAccounts])
+
+  const updateStatus = useCallback((
+    id: string,
+    status: AccountStatus,
+    extra?: Partial<Account>,
+  ) => patchAccount(id, { status, updated_at: new Date().toISOString(), ...extra }), [patchAccount])
+
+  // ── Counts + filtering ─────────────────────────────────────
+  const counts = useMemo(() => {
+    const c: Record<string, number> = { in_stock: 0, bomba: 0, reserved: 0, sold: 0 }
+    accounts.forEach(a => { if (!a.deleted_at) c[a.status] = (c[a.status] ?? 0) + 1 })
+    return c
+  }, [accounts])
+
+  const filtered = useMemo(() => accounts.filter(a => {
+    if (a.deleted_at) return false
+    if (filters.status !== 'all' && a.status !== filters.status) return false
+    if (rankTier && a.rank !== rankTier) return false
+    if (filters.rank && a.rank !== filters.rank) return false
+    if (filters.region && a.region !== filters.region) return false
+    if (filters.search) {
+      const q = filters.search.toLowerCase()
+      const hay = [a.username, a.account_code, a.rank, a.region, a.email,
+        ...a.skins.map(s => s.display_name), ...a.tags.map(t => t.tag_name)].join(' ').toLowerCase()
+      if (!hay.includes(q)) return false
+    }
+    return true
+  }), [accounts, filters, rankTier])
+
+  const isFiltered = rankTier || filters.rank || filters.region || filters.search || filters.status !== 'all'
+
+  const sectionLabel = rankTier
+    ? `${rankTier.toUpperCase()} HESAPLARI`
+    : filters.status === 'all' ? 'TÜM HESAPLAR'
+    : filters.status === 'in_stock' ? 'STOKTAKİLER'
+    : filters.status === 'bomba' ? 'BOMBA'
+    : filters.status === 'reserved' ? 'REZERVE'
+    : 'SATILANLAR'
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
+    <>
+      <AddAccountModal
+        open={modalOpen}
+        onClose={() => setModalOpen(false)}
+        onSaved={loadAccounts}
+      />
+
+      <div className="max-w-3xl mx-auto px-4 py-6 pb-16" style={{ width: '100%', maxWidth: '100vw', overflowX: 'hidden' }}>
+
+        {/* ── Header ── */}
+        <div className="header">
+          {/* Bank logo → Home butonu */}
+          <button
+            type="button"
+            onClick={goHome}
+            title="Ana sayfa"
+            style={{
+              background: 'none', border: 'none', padding: '2px', cursor: 'pointer',
+              opacity: isFiltered ? 1 : 0.85,
+              transition: 'opacity 0.15s, filter 0.15s',
+              filter: isFiltered
+                ? 'drop-shadow(0 0 8px rgba(191,155,48,0.8))'
+                : 'drop-shadow(0 0 4px rgba(191,155,48,0.4))',
+            }}
+          >
+            <svg width="28" viewBox="0 0 15 12" shapeRendering="crispEdges"
+              style={{ imageRendering: 'pixelated', display: 'block' }}>
+              <rect x="7"  y="0" width="1" height="1" fill="#BF9B30"/>
+              <rect x="6"  y="1" width="3" height="1" fill="#BF9B30"/>
+              <rect x="5"  y="2" width="5" height="1" fill="#BF9B30"/>
+              <rect x="4"  y="3" width="7" height="1" fill="#BF9B30"/>
+              <rect x="3"  y="4" width="9" height="1" fill="#BF9B30"/>
+              <rect x="0"  y="5" width="15" height="1" fill="#BF9B30"/>
+              <rect x="0"  y="6" width="1" height="4" fill="#BF9B30"/>
+              <rect x="2"  y="6" width="2" height="4" fill="#BF9B30"/>
+              <rect x="5"  y="6" width="2" height="4" fill="#BF9B30"/>
+              <rect x="8"  y="6" width="2" height="4" fill="#BF9B30"/>
+              <rect x="11" y="6" width="2" height="4" fill="#BF9B30"/>
+              <rect x="14" y="6" width="1" height="4" fill="#BF9B30"/>
+              <rect x="0"  y="10" width="15" height="1" fill="#BF9B30"/>
+              <rect x="0"  y="11" width="15" height="1" fill="#BF9B30"/>
+            </svg>
+          </button>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+            <div className="logo">ACCOUNT BANK</div>
+            <div style={{ fontFamily: 'var(--font-mono)', fontSize: '10px', color: 'var(--mid-fg)', letterSpacing: '0.1em' }}>
+              VAL · STOCK TERMİNAL
+            </div>
+          </div>
+          <div className="spacer" />
+          <button className="flame-btn" style={{ padding: '9px 14px' }} onClick={() => setModalOpen(true)}>
+            🔥 <span className="hidden sm:inline">YENİ </span>HESAP
+          </button>
+        </div>
+
+        <div className="purple-divider my-4" />
+
+        <StatsBar accounts={accounts} />
+
+        {/* ── Rank tier bar ── */}
+        <RankBar
+          accounts={accounts}
+          activeTier={rankTier}
+          onSelect={tier => {
+            setRankTier(tier)
+            // RankBar seçimi dropdown rank filtresiyle çakışmasın
+            if (tier) setFilters(f => ({ ...f, rank: '' }))
+          }}
         />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+
+        <FilterBar filters={filters} onChange={f => { setFilters(f); if (f.rank) setRankTier('') }} counts={counts} />
+
+        {/* ── Section head ── */}
+        <div className="section-head mb-3">
+          <span>{sectionLabel}</span>
+          <span className="count">[{loading ? '…' : filtered.length}]</span>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+
+        {/* ── Loading ── */}
+        {loading ? (
+          <div className="empty">
+            <div className="h">YÜKLENİYOR</div>
+            <div className="s">Hesaplar getiriliyor...</div>
+          </div>
+        ) : filtered.length === 0 ? (
+          <div className="empty">
+            <div className="h">HESAP BULUNAMADI</div>
+            <div className="s">
+              {accounts.length === 0
+                ? 'Henüz hesap yok — YENİ HESAP ile ekle.'
+                : 'Filtre kriterlerinde eşleşen hesap yok.'}
+            </div>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-3">
+            {filtered.map(account => (
+              <AccountCard
+                key={account.id}
+                account={account}
+                onMarkBomba={id => updateStatus(id, 'bomba', { bomba_marked_at: new Date().toISOString() })}
+                onMarkReserved={id => updateStatus(id, 'reserved')}
+                onMarkSold={id => updateStatus(id, 'sold', { sold_at: new Date().toISOString() })}
+                onMoveToStock={id => updateStatus(id, 'in_stock', { bomba_marked_at: null })}
+                onEdit={id => console.log('edit', id)}
+              />
+            ))}
+          </div>
+        )}
+
+        {/* ── Footer ── */}
+        <div className="footer">
+          <svg className="coin-bob" width="14" height="14" viewBox="0 0 10 10"
+            shapeRendering="crispEdges"
+            style={{ imageRendering: 'pixelated', display: 'inline-block', verticalAlign: '-2px', marginRight: '8px' }}>
+            <rect x="2" y="0" width="6" height="1" fill="#92740E"/><rect x="2" y="9" width="6" height="1" fill="#92740E"/>
+            <rect x="0" y="2" width="1" height="6" fill="#92740E"/><rect x="9" y="2" width="1" height="6" fill="#92740E"/>
+            <rect x="1" y="1" width="1" height="1" fill="#92740E"/><rect x="8" y="1" width="1" height="1" fill="#92740E"/>
+            <rect x="1" y="8" width="1" height="1" fill="#92740E"/><rect x="8" y="8" width="1" height="1" fill="#92740E"/>
+            <rect x="2" y="1" width="6" height="1" fill="#CA8A04"/><rect x="2" y="8" width="6" height="1" fill="#CA8A04"/>
+            <rect x="1" y="2" width="1" height="6" fill="#CA8A04"/><rect x="8" y="2" width="1" height="6" fill="#CA8A04"/>
+            <rect x="2" y="2" width="6" height="6" fill="#FCD34D"/>
+            <rect x="4" y="3" width="2" height="4" fill="#1F1505"/>
+            <rect x="3" y="3" width="1" height="1" fill="#1F1505"/><rect x="6" y="3" width="1" height="1" fill="#1F1505"/>
+            <rect x="3" y="6" width="1" height="1" fill="#1F1505"/><rect x="6" y="6" width="1" height="1" fill="#1F1505"/>
+            <rect x="2" y="2" width="1" height="1" fill="#FEF3C7"/>
+          </svg>
+          INSERT COIN TO CONTINUE<span className="cur" />
         </div>
-      </main>
-    </div>
-  );
+      </div>
+    </>
+  )
 }
