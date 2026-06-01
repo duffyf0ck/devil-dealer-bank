@@ -141,9 +141,9 @@ export default function HomePage() {
           </button>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-            <div className="logo">ACCOUNT BANK</div>
+            <div className="logo">DEVIL DEALER</div>
             <div style={{ fontFamily: 'var(--font-mono)', fontSize: '10px', color: 'var(--mid-fg)', letterSpacing: '0.1em' }}>
-              VAL · STOCK TERMİNAL
+              BANK · TERMİNAL
             </div>
           </div>
           <div className="spacer" />

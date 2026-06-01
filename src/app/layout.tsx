@@ -18,8 +18,8 @@ const pressStart = Press_Start_2P({
 });
 
 export const metadata: Metadata = {
-  title: "VAL STOCK",
-  description: "Hesap stok yönetim paneli",
+  title: "DEVIL DEALER BANK",
+  description: "Devil Dealer Bank — hesap stok yönetim paneli",
 };
 
 export const viewport = {
