@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useCallback, useRef } from 'react'
-import { Copy, Check, Eye, EyeOff, ChevronDown, ChevronUp } from 'lucide-react'
+import { Copy, Check, Eye, EyeOff, ChevronDown, ChevronUp, Pencil } from 'lucide-react'
 import { Account, AccountStatus } from '@/types'
 import { useCopy } from '@/hooks/use-copy'
 import { useBombaTimer } from '@/hooks/use-bomba-timer'
@@ -260,6 +260,15 @@ export function AccountCard({
         <button onClick={handleCopyAll} className="ghost-btn ghost-btn-purple">
           <Copy size={11} />
           KOPYALA
+        </button>
+
+        <button
+          onClick={(e) => { e.stopPropagation(); onEdit?.(account.id) }}
+          className="ghost-btn"
+          title="Düzenle"
+        >
+          <Pencil size={11} />
+          DÜZENLE
         </button>
 
         <span className="spacer" />

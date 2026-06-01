@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react'
 import { X } from 'lucide-react'
 import { RANKS, REGIONS } from '@/lib/constants'
-import { Tag } from '@/types'
+import { Account, Tag } from '@/types'
 import { cn } from '@/lib/utils'
 import { SkinPicker } from './skin-picker'
 
@@ -11,6 +11,7 @@ interface AddAccountModalProps {
   open: boolean
   onClose: () => void
   onSaved: () => void
+  editAccount?: Account   // if set → edit mode
 }
 
 const EMPTY_FORM = {
@@ -29,7 +30,27 @@ const EMPTY_FORM = {
   notes:         '',
 }
 
-export function AddAccountModal({ open, onClose, onSaved }: AddAccountModalProps) {
+function accountToForm(a: Account) {
+  return {
+    account_code:  a.account_code,
+    username:      a.username,
+    password:      a.password,
+    email:         a.email,
+    email_password:a.email_password,
+    rank:          a.rank,
+    region:        a.region as typeof EMPTY_FORM.region,
+    level:         String(a.level),
+    vp_balance:    String(a.vp_balance),
+    has_battlepass:a.has_battlepass,
+    buy_price_usd: String(a.buy_price_usd),
+    sell_price_usd:String(a.sell_price_usd),
+    notes:         a.notes ?? '',
+  }
+}
+
+export function AddAccountModal({ open, onClose, onSaved, editAccount }: AddAccountModalProps) {
+  const isEdit = Boolean(editAccount)
+
   const [form, setForm]               = useState(EMPTY_FORM)
   const [selectedSkins, setSelectedSkins] = useState<string[]>([])
   const [allTags, setAllTags]         = useState<Tag[]>([])
@@ -44,9 +65,23 @@ export function AddAccountModal({ open, onClose, onSaved }: AddAccountModalProps
     fetch('/api/tags').then(r => r.json()).then(setAllTags).catch(() => {})
   }, [open])
 
-  // Auto-suggest next code
+  // Pre-fill when editing, or reset when adding
   useEffect(() => {
-    if (!open || form.account_code) return
+    if (!open) return
+    if (editAccount) {
+      setForm(accountToForm(editAccount))
+      setSelectedSkins(editAccount.skins.map(s => s.display_name))
+      setSelectedTagIds(editAccount.tags.map(t => t.id))
+    } else {
+      setForm(EMPTY_FORM)
+      setSelectedSkins([])
+      setSelectedTagIds([])
+    }
+  }, [open, editAccount])
+
+  // Auto-suggest next code (only when adding)
+  useEffect(() => {
+    if (!open || isEdit || form.account_code) return
     fetch('/api/accounts')
       .then(r => r.json())
       .then((data: { account_code: string }[]) => {
@@ -62,7 +97,7 @@ export function AddAccountModal({ open, onClose, onSaved }: AddAccountModalProps
       })
       .catch(() => set('account_code', '#VAL-0001'))
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open])
+  }, [open, isEdit])
 
   const set = (k: string, v: string | boolean) =>
     setForm(f => ({ ...f, [k]: v }))
@@ -97,23 +132,29 @@ export function AddAccountModal({ open, onClose, onSaved }: AddAccountModalProps
     }
     setSaving(true)
     try {
-      const res = await fetch('/api/accounts', {
-        method: 'POST',
+      const payload = {
+        ...form,
+        level:         Number(form.level) || 1,
+        vp_balance:    Number(form.vp_balance) || 0,
+        buy_price_usd: Number(form.buy_price_usd) || 0,
+        sell_price_usd:Number(form.sell_price_usd) || 0,
+        skins:    selectedSkins,
+        tag_ids:  selectedTagIds,
+      }
+
+      const url    = isEdit ? `/api/accounts/${editAccount!.id}` : '/api/accounts'
+      const method = isEdit ? 'PATCH' : 'POST'
+
+      const res = await fetch(url, {
+        method,
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ...form,
-          skins: selectedSkins,
-          tag_ids: selectedTagIds,
-        }),
+        body: JSON.stringify(payload),
       })
       if (!res.ok) {
         const d = await res.json()
         setError(d.error ?? 'Hata oluştu')
         return
       }
-      setForm(EMPTY_FORM)
-      setSelectedSkins([])
-      setSelectedTagIds([])
       onSaved()
       onClose()
     } catch {
@@ -150,7 +191,12 @@ export function AddAccountModal({ open, onClose, onSaved }: AddAccountModalProps
 
         {/* Header */}
         <div className="flex items-center gap-3 px-5 pt-5 pb-4 border-b border-dashed border-[var(--border-dim)]">
-          <span className="font-pixel text-[8px] text-[var(--purple)] tracking-widest">YENİ HESAP</span>
+          <span className="font-pixel text-[8px] text-[var(--purple)] tracking-widest">
+            {isEdit ? 'HESAP DÜZENLE' : 'YENİ HESAP'}
+          </span>
+          {isEdit && (
+            <span className="font-mono text-[10px] text-[var(--mid-fg)]">{editAccount!.account_code}</span>
+          )}
           <span className="flex-1" />
           <button onClick={onClose} className="icon-btn"><X size={10} /></button>
         </div>
@@ -240,12 +286,12 @@ export function AddAccountModal({ open, onClose, onSaved }: AddAccountModalProps
 
           {/* Prices */}
           <div className="grid grid-cols-3 gap-3 items-end">
-            <Field label="ALIŞ ($) *">
+            <Field label="ALIŞ ($)">
               <input className="pixel-input w-full" type="number" min="0" step="0.01"
                 value={form.buy_price_usd}
                 onChange={e => set('buy_price_usd', e.target.value)} placeholder="0" />
             </Field>
-            <Field label="SATIŞ ($) *">
+            <Field label="SATIŞ ($)">
               <input className="pixel-input w-full" type="number" min="0" step="0.01"
                 value={form.sell_price_usd}
                 onChange={e => set('sell_price_usd', e.target.value)} placeholder="0" />
@@ -259,7 +305,7 @@ export function AddAccountModal({ open, onClose, onSaved }: AddAccountModalProps
             </div>
           </div>
 
-          {/* Skins — Valorant API autocomplete */}
+          {/* Skins */}
           <Field label="SKİNLER">
             <SkinPicker
               selected={selectedSkins}
@@ -319,7 +365,10 @@ export function AddAccountModal({ open, onClose, onSaved }: AddAccountModalProps
             <button type="button" onClick={onClose} className="ghost-btn flex-1">İPTAL</button>
             <button type="submit" disabled={saving} className="flame-btn-small flex-1"
               style={{ padding: '10px 14px', opacity: saving ? 0.6 : 1 }}>
-              {saving ? 'KAYDEDİLİYOR...' : '🔥 KAYDET'}
+              {saving
+                ? (isEdit ? 'GÜNCELLENİYOR...' : 'KAYDEDİLİYOR...')
+                : (isEdit ? '✏️ GÜNCELLE' : '🔥 KAYDET')
+              }
             </button>
           </div>
         </form>

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { getSupabase } from '@/lib/supabase-server'
+import { RANKS } from '@/lib/constants'
 
 export const dynamic = 'force-dynamic'
 
@@ -14,19 +15,66 @@ export async function PATCH(request: Request, { params }: Params) {
 
   const body = await request.json()
 
-  const { data, error } = await sb
-    .from('accounts')
-    .update({ ...body, updated_at: new Date().toISOString() })
-    .eq('id', id)
-    .select(`*, skins(*), account_tags(tags(*))`)
-    .single()
+  // Separate skins/tags from plain fields
+  const { skins, tag_ids, ...fields } = body
 
-  if (error) {
-    console.error('[PATCH /api/accounts/[id]]', error)
-    return NextResponse.json({ error: error.message }, { status: 500 })
+  // If rank is being updated, recalculate rank_order
+  if (fields.rank) {
+    const rankEntry = RANKS.find(r => r.value === fields.rank)
+    fields.rank_order = rankEntry?.order ?? 0
   }
 
-  return NextResponse.json(normalizeAccount(data))
+  // 1. Update account fields
+  const { error: accErr } = await sb
+    .from('accounts')
+    .update({ ...fields, updated_at: new Date().toISOString() })
+    .eq('id', id)
+
+  if (accErr) {
+    console.error('[PATCH /api/accounts/[id]]', accErr)
+    return NextResponse.json({ error: accErr.message }, { status: 500 })
+  }
+
+  // 2. Full-replace skins if provided
+  if (Array.isArray(skins)) {
+    await sb.from('skins').delete().eq('account_id', id)
+    if (skins.length > 0) {
+      await sb.from('skins').insert(
+        skins.map((name: string) => ({
+          account_id:   id,
+          display_name: name.trim(),
+          skin_code:    name.trim().toLowerCase().replace(/\s+/g, '_'),
+          weapon:       '',
+          tier:         'Select',
+          vp_cost:      0,
+          market_value: 0,
+        }))
+      )
+    }
+  }
+
+  // 3. Full-replace tags if provided
+  if (Array.isArray(tag_ids)) {
+    await sb.from('account_tags').delete().eq('account_id', id)
+    if (tag_ids.length > 0) {
+      await sb.from('account_tags').insert(
+        tag_ids.map((tag_id: string) => ({ account_id: id, tag_id }))
+      )
+    }
+  }
+
+  // Re-fetch with relations
+  const { data: full, error: fetchErr } = await sb
+    .from('accounts')
+    .select(`*, skins(*), account_tags(tags(*))`)
+    .eq('id', id)
+    .single()
+
+  if (fetchErr) {
+    return NextResponse.json({ error: fetchErr.message }, { status: 500 })
+  }
+
+  return NextResponse.json(normalizeAccount(full))
 }
 
 export async function DELETE(_request: Request, { params }: Params) {

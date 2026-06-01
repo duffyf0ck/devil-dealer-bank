@@ -14,6 +14,7 @@ export default function HomePage() {
   const [accounts, setAccounts]   = useState<Account[]>([])
   const [loading, setLoading]     = useState(true)
   const [modalOpen, setModalOpen] = useState(false)
+  const [editAccount, setEditAccount] = useState<Account | undefined>(undefined)
   const [filters, setFilters]     = useState<Filters>(RESET_FILTERS)
   const [rankTier, setRankTier]   = useState('')   // '' = hepsi
 
@@ -99,8 +100,9 @@ export default function HomePage() {
     <>
       <AddAccountModal
         open={modalOpen}
-        onClose={() => setModalOpen(false)}
+        onClose={() => { setModalOpen(false); setEditAccount(undefined) }}
         onSaved={loadAccounts}
+        editAccount={editAccount}
       />
 
       <div className="max-w-3xl mx-auto px-4 py-6 pb-16" style={{ width: '100%', maxWidth: '100vw', overflowX: 'hidden' }}>
@@ -200,7 +202,10 @@ export default function HomePage() {
                 onMarkReserved={id => updateStatus(id, 'reserved')}
                 onMarkSold={id => updateStatus(id, 'sold', { sold_at: new Date().toISOString() })}
                 onMoveToStock={id => updateStatus(id, 'in_stock', { bomba_marked_at: null })}
-                onEdit={id => console.log('edit', id)}
+                onEdit={id => {
+                  const acc = accounts.find(a => a.id === id)
+                  if (acc) { setEditAccount(acc); setModalOpen(true) }
+                }}
               />
             ))}
           </div>

@@ -1,4 +1,5 @@
 export const RANKS = [
+  { label: 'Unranked',  value: 'Unranked',  order: 0,  tier: 'Unranked'  },
   { label: 'Iron',      value: 'Iron',      order: 1,  tier: 'Iron'      },
   { label: 'Bronze',    value: 'Bronze',    order: 2,  tier: 'Bronze'    },
   { label: 'Silver',    value: 'Silver',    order: 3,  tier: 'Silver'    },
@@ -40,6 +41,7 @@ export const STATUS_CONFIG = {
 } as const
 
 export const RANK_TIER_COLORS: Record<string, string> = {
+  Unranked:   '#475569',
   Iron:       '#6B7280',
   Bronze:     '#A16207',
   Silver:     '#94A3B8',
