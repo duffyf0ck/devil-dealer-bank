@@ -103,6 +103,7 @@ export function AccountCard({
   onMarkReserved,
   onMarkSold,
   onMoveToStock,
+  onEdit,
 }: AccountCardProps) {
   const [expanded, setExpanded] = useState(false)
   const { copy } = useCopy()
