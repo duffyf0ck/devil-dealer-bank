@@ -6,6 +6,7 @@ import { StatsBar } from '@/components/layout/stats-bar'
 import { FilterBar, Filters } from '@/components/layout/filter-bar'
 import { RankBar } from '@/components/layout/rank-bar'
 import { AddAccountModal } from '@/components/accounts/add-account-modal'
+import { AccountDetailModal } from '@/components/accounts/account-detail-modal'
 import { Account, AccountStatus } from '@/types'
 
 const RESET_FILTERS: Filters = { status: 'all', search: '', rank: '', region: '' }
@@ -14,7 +15,8 @@ export default function HomePage() {
   const [accounts, setAccounts]   = useState<Account[]>([])
   const [loading, setLoading]     = useState(true)
   const [modalOpen, setModalOpen] = useState(false)
-  const [editAccount, setEditAccount] = useState<Account | undefined>(undefined)
+  const [editAccount, setEditAccount]   = useState<Account | undefined>(undefined)
+  const [detailAccount, setDetailAccount] = useState<Account | null>(null)
   const [filters, setFilters]     = useState<Filters>(RESET_FILTERS)
   const [rankTier, setRankTier]   = useState('')   // '' = hepsi
 
@@ -105,7 +107,20 @@ export default function HomePage() {
         editAccount={editAccount}
       />
 
-      <div className="max-w-3xl mx-auto px-4 py-6 pb-16" style={{ width: '100%', maxWidth: '100vw', overflowX: 'hidden' }}>
+      <AccountDetailModal
+        account={detailAccount}
+        onClose={() => setDetailAccount(null)}
+        onMarkBomba={id => { updateStatus(id, 'bomba', { bomba_marked_at: new Date().toISOString() }); setDetailAccount(null) }}
+        onMarkReserved={id => { updateStatus(id, 'reserved'); setDetailAccount(null) }}
+        onMarkSold={id => { updateStatus(id, 'sold', { sold_at: new Date().toISOString() }); setDetailAccount(null) }}
+        onMoveToStock={id => { updateStatus(id, 'in_stock', { bomba_marked_at: null }); setDetailAccount(null) }}
+        onEdit={id => {
+          const acc = accounts.find(a => a.id === id)
+          if (acc) { setEditAccount(acc); setModalOpen(true) }
+        }}
+      />
+
+      <div className="w-full max-w-4xl mx-auto px-4 py-6 pb-16" style={{ overflowX: 'hidden' }}>
 
         {/* ── Header ── */}
         <div className="header">
@@ -198,6 +213,10 @@ export default function HomePage() {
               <AccountCard
                 key={account.id}
                 account={account}
+                onViewDetail={id => {
+                  const acc = accounts.find(a => a.id === id)
+                  if (acc) setDetailAccount(acc)
+                }}
                 onMarkBomba={id => updateStatus(id, 'bomba', { bomba_marked_at: new Date().toISOString() })}
                 onMarkReserved={id => updateStatus(id, 'reserved')}
                 onMarkSold={id => updateStatus(id, 'sold', { sold_at: new Date().toISOString() })}

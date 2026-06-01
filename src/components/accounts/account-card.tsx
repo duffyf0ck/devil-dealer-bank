@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils'
 
 interface AccountCardProps {
   account: Account
+  onViewDetail?: (id: string) => void
   onMarkBomba?: (id: string) => void
   onMarkReserved?: (id: string) => void
   onMarkSold?: (id: string) => void
@@ -99,6 +100,7 @@ function getRankColor(rank: string) {
 
 export function AccountCard({
   account,
+  onViewDetail,
   onMarkBomba,
   onMarkReserved,
   onMarkSold,
@@ -153,7 +155,9 @@ export function AccountCard({
       />
 
       {/* ── Row 1: Code + Badge + Timer + Price ── */}
-      <div className="acc-top" onClick={() => setExpanded(!expanded)} style={{ cursor: 'pointer', userSelect: 'none' }}>
+      <div className="acc-top"
+        onClick={() => onViewDetail ? onViewDetail(account.id) : setExpanded(!expanded)}
+        style={{ cursor: 'pointer', userSelect: 'none' }}>
         <span className="code">{account.account_code}</span>
         <StatusBadge status={account.status} />
         {account.status === 'bomba' && account.bomba_marked_at && (
@@ -165,8 +169,8 @@ export function AccountCard({
         <span className="gap" />
         <span className="price">${account.sell_price_usd}</span>
         <span className="profit">+${account.profit_usd}</span>
-        <span className="caret">
-          {expanded ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+        <span className="caret" style={{ opacity: 0.5, fontSize: '10px' }}>
+          {onViewDetail ? <ChevronDown size={12} style={{ transform: 'rotate(-90deg)' }} /> : (expanded ? <ChevronUp size={12} /> : <ChevronDown size={12} />)}
         </span>
       </div>
 
