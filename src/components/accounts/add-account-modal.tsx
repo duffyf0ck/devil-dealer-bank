@@ -221,7 +221,8 @@ export function AddAccountModal({ open, onClose, onSaved, editAccount }: AddAcco
           <div className="grid grid-cols-2 gap-3">
             <Field label="USERNAME *">
               <input className="pixel-input w-full" value={form.username}
-                onChange={e => set('username', e.target.value)} placeholder="user123" />
+                onChange={e => set('username', e.target.value)} placeholder="user123"
+                style={{ textTransform: 'none' }} />
             </Field>
             <div className="flex flex-col gap-1">
               <div className="flex items-center justify-between">
@@ -242,7 +243,8 @@ export function AddAccountModal({ open, onClose, onSaved, editAccount }: AddAcco
                 </button>
               </div>
               <input className="pixel-input w-full" value={form.password}
-                onChange={e => set('password', e.target.value)} placeholder="••••••••" type="text" />
+                onChange={e => set('password', e.target.value)} placeholder="••••••••" type="text"
+                style={{ textTransform: 'none' }} />
             </div>
           </div>
 
@@ -250,11 +252,13 @@ export function AddAccountModal({ open, onClose, onSaved, editAccount }: AddAcco
           <div className="grid grid-cols-2 gap-3">
             <Field label="EMAIL *">
               <input className="pixel-input w-full" value={form.email}
-                onChange={e => set('email', e.target.value)} placeholder="acc@mail.com" />
+                onChange={e => set('email', e.target.value)} placeholder="acc@mail.com"
+                style={{ textTransform: 'none' }} />
             </Field>
             <Field label="MAIL PASS *">
               <input className="pixel-input w-full" value={form.email_password}
-                onChange={e => set('email_password', e.target.value)} placeholder="••••••••" type="text" />
+                onChange={e => set('email_password', e.target.value)} placeholder="••••••••" type="text"
+                style={{ textTransform: 'none' }} />
             </Field>
           </div>
 
