@@ -173,15 +173,24 @@ export function AddAccountModal({ open, onClose, onSaved, editAccount }: AddAcco
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center"
-      style={{ background: 'rgba(3,11,20,0.88)' }}
+      style={{
+        position: 'fixed', inset: 0, zIndex: 50,
+        display: 'flex', alignItems: 'center', justifyContent: 'center',
+        background: 'rgba(3,11,20,0.88)',
+        padding: '16px',
+      }}
       onClick={onClose}
     >
       <div
-        className="relative w-full max-w-lg max-h-[90dvh] sm:max-h-[90vh] overflow-y-auto bg-[var(--card)] border border-[var(--border)] shadow-2xl sm:rounded-none rounded-t-xl"
         style={{
+          position: 'relative',
+          width: '100%', maxWidth: '512px',
+          maxHeight: '90vh',
+          overflowY: 'auto',
+          background: 'var(--card)',
+          border: '1px solid var(--border)',
+          borderRadius: '8px',
           boxShadow: '0 0 40px rgba(139,92,246,0.12), inset 2px 0 0 var(--purple)',
-          marginTop: 'auto',
         }}
         onClick={e => e.stopPropagation()}
       >

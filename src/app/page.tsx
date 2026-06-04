@@ -120,7 +120,8 @@ export default function HomePage() {
         }}
       />
 
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-10 py-6 pb-16">
+      <div style={{ width: '100%', display: 'flex', justifyContent: 'center' }}>
+      <div style={{ width: '100%', maxWidth: '1152px', padding: '24px 16px 64px', boxSizing: 'border-box' }}>
 
         {/* ── Header ── */}
         <div className="header">
@@ -249,6 +250,7 @@ export default function HomePage() {
           </svg>
           INSERT COIN TO CONTINUE<span className="cur" />
         </div>
+      </div>
       </div>
     </>
   )

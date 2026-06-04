@@ -125,17 +125,24 @@ export function AccountDetailModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center"
-      style={{ background: 'rgba(3,11,20,0.90)' }}
+      style={{
+        position: 'fixed', inset: 0, zIndex: 50,
+        display: 'flex', alignItems: 'center', justifyContent: 'center',
+        background: 'rgba(3,11,20,0.90)',
+        padding: '16px',
+      }}
       onClick={onClose}
     >
       <div
-        className="relative w-full max-w-xl max-h-[92dvh] sm:max-h-[88vh] overflow-y-auto rounded-t-2xl sm:rounded-xl"
         style={{
+          position: 'relative',
+          width: '100%', maxWidth: '560px',
+          maxHeight: '90vh',
+          overflowY: 'auto',
+          borderRadius: '8px',
           background: 'var(--card)',
           border: '1px solid var(--border)',
           boxShadow: `0 0 60px rgba(0,0,0,0.6), inset 3px 0 0 ${rankColor}`,
-          marginTop: 'auto',
         }}
         onClick={e => e.stopPropagation()}
       >
