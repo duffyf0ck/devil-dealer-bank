@@ -25,7 +25,6 @@ const EMPTY_FORM = {
   current_email: '',
   current_email_password: '',
   target_password: 'Vinegar.42',
-  target_email: '',
   notes: '',
 }
 
@@ -90,7 +89,6 @@ export function RawQueueModal({ open, onClose }: Props) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           ...form,
-          target_email: form.target_email || null,
           notes: form.notes || null,
         }),
       })
@@ -194,9 +192,12 @@ export function RawQueueModal({ open, onClose }: Props) {
             <div style={{
               padding: '10px 14px', background: 'rgba(59,130,246,0.08)',
               border: '1px solid rgba(59,130,246,0.2)', borderRadius: '4px',
-              fontFamily: 'var(--font-mono)', fontSize: '11px', color: 'var(--mid-fg)', lineHeight: '1.6',
+              fontFamily: 'var(--font-mono)', fontSize: '11px', color: 'var(--mid-fg)', lineHeight: '1.7',
             }}>
-              Ham bilgileri gir → agent arka planda Riot hesabının şifresini ve mailini değiştirir → hesap stoka girer.
+              Ham bilgileri gir → agent otomatik olarak:<br/>
+              <span style={{ color: 'var(--blue)' }}>1</span> {'{username}@vinegarr.com'} maili oluşturur&nbsp;&nbsp;
+              <span style={{ color: 'var(--blue)' }}>2</span> Riot şifresini değiştirir&nbsp;&nbsp;
+              <span style={{ color: 'var(--blue)' }}>3</span> Riot mailini yenisiyle değiştirir → stoka alır
             </div>
 
             <RawGrid>
@@ -247,10 +248,14 @@ export function RawQueueModal({ open, onClose }: Props) {
                     >GENEL</button>
                   </div>
                 </RawField>
-                <RawField label="YENİ MAİL (isteğe bağlı)">
-                  <input className="pixel-input w-full" value={form.target_email}
-                    onChange={e => set('target_email', e.target.value)}
-                    placeholder="boş bırakırsan değişmez" style={{ textTransform: 'none' }} />
+                <RawField label="YENİ MAİL">
+                  <div style={{
+                    padding: '9px 12px', background: 'var(--border-dim)',
+                    border: '1px solid var(--border)', fontFamily: 'var(--font-mono)',
+                    fontSize: '12px', color: 'var(--blue)',
+                  }}>
+                    {form.username ? `${form.username}@vinegarr.com` : '{username}@vinegarr.com'}
+                  </div>
                 </RawField>
               </RawGrid>
             </div>
