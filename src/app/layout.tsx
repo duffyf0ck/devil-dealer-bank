@@ -38,8 +38,9 @@ export default function RootLayout({
     <html
       lang="tr"
       className={`${geistMono.variable} ${pressStart.variable} antialiased`}
+      style={{ width: '100%' }}
     >
-      <body style={{ overflowX: 'hidden', minHeight: '100vh' }}>{children}</body>
+      <body style={{ overflowX: 'hidden', minHeight: '100vh', width: '100%', margin: 0, padding: 0 }}>{children}</body>
     </html>
   );
 }
