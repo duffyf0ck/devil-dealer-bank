@@ -7,6 +7,7 @@ import { useCopy } from '@/hooks/use-copy'
 import { useBombaTimer } from '@/hooks/use-bomba-timer'
 import { RANK_TIER_COLORS, PASSWORD_REVEAL_TIMEOUT_MS } from '@/lib/constants'
 import { cn } from '@/lib/utils'
+import { DeliverySection } from './delivery-section'
 
 interface AccountCardProps {
   account: Account
@@ -259,6 +260,9 @@ export function AccountCard({
           </div>
         </div>
       )}
+
+      {/* ── Delivery Log ── */}
+      <DeliverySection accountId={account.id} username={account.username} />
 
       {/* ── Action Bar ── */}
       <div className="action-row">
