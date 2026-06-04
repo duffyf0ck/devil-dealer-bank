@@ -120,7 +120,7 @@ export default function HomePage() {
         }}
       />
 
-      <div className="w-full max-w-4xl mx-auto px-4 py-6 pb-16" style={{ overflowX: 'hidden' }}>
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-10 py-6 pb-16">
 
         {/* ── Header ── */}
         <div className="header">
@@ -208,7 +208,7 @@ export default function HomePage() {
             </div>
           </div>
         ) : (
-          <div className="flex flex-col gap-3">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
             {filtered.map(account => (
               <AccountCard
                 key={account.id}
