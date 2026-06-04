@@ -7,6 +7,7 @@ import { FilterBar, Filters } from '@/components/layout/filter-bar'
 import { RankBar } from '@/components/layout/rank-bar'
 import { AddAccountModal } from '@/components/accounts/add-account-modal'
 import { AccountDetailModal } from '@/components/accounts/account-detail-modal'
+import { RawQueueModal } from '@/components/accounts/raw-queue-modal'
 import { Account, AccountStatus } from '@/types'
 
 const RESET_FILTERS: Filters = { status: 'all', search: '', rank: '', region: '' }
@@ -15,6 +16,7 @@ export default function HomePage() {
   const [accounts, setAccounts]   = useState<Account[]>([])
   const [loading, setLoading]     = useState(true)
   const [modalOpen, setModalOpen] = useState(false)
+  const [rawModalOpen, setRawModalOpen] = useState(false)
   const [editAccount, setEditAccount]   = useState<Account | undefined>(undefined)
   const [detailAccount, setDetailAccount] = useState<Account | null>(null)
   const [filters, setFilters]     = useState<Filters>(RESET_FILTERS)
@@ -107,6 +109,8 @@ export default function HomePage() {
         editAccount={editAccount}
       />
 
+      <RawQueueModal open={rawModalOpen} onClose={() => setRawModalOpen(false)} />
+
       <AccountDetailModal
         account={detailAccount}
         onClose={() => setDetailAccount(null)}
@@ -165,6 +169,13 @@ export default function HomePage() {
             </div>
           </div>
           <div className="spacer" />
+          <button
+            className="ghost-btn"
+            style={{ padding: '9px 14px', borderColor: 'var(--blue)', color: 'var(--blue)' }}
+            onClick={() => setRawModalOpen(true)}
+          >
+            ⚡ <span className="hidden sm:inline">HAM </span>HESAP
+          </button>
           <button className="flame-btn" style={{ padding: '9px 14px' }} onClick={() => setModalOpen(true)}>
             🔥 <span className="hidden sm:inline">YENİ </span>HESAP
           </button>
