@@ -26,7 +26,7 @@ export function StatsBar({ accounts }: StatsBarProps) {
   ]
 
   return (
-    <div className="grid grid-cols-2 md:grid-cols-4 gap-2 mb-5 w-full" style={{ minWidth: 0 }}>
+    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-5 w-full" style={{ minWidth: 0 }}>
       {items.map(item => (
         <div key={item.cls} className={`stat-card ${item.cls}`} style={{ minWidth: 0, overflow: 'hidden' }}>
           <div className="lbl">{item.lbl}</div>

@@ -37,9 +37,9 @@ export default function RootLayout({
   return (
     <html
       lang="tr"
-      className={`${geistMono.variable} ${pressStart.variable} h-full antialiased`}
+      className={`${geistMono.variable} ${pressStart.variable} antialiased`}
     >
-      <body className="min-h-full flex flex-col" style={{ overflowX: 'hidden', width: '100%' }}>{children}</body>
+      <body style={{ overflowX: 'hidden', minHeight: '100vh' }}>{children}</body>
     </html>
   );
 }
