@@ -95,8 +95,8 @@ export function RankBar({ accounts, activeTier, onSelect }: RankBarProps) {
             )}
             {/* Label */}
             <span style={{
-              fontFamily:    'var(--font-pixel)',
-              fontSize:      '5.5px',
+              fontFamily:    'var(--font-mono)',
+              fontSize:      '11px', fontWeight: 600,
               letterSpacing: '0.1em',
               color:         active ? tier.color : 'var(--mid-fg)',
               whiteSpace:    'nowrap',
@@ -109,8 +109,8 @@ export function RankBar({ accounts, activeTier, onSelect }: RankBarProps) {
                 position:   'absolute',
                 top:        '3px',
                 right:      '4px',
-                fontFamily: 'var(--font-pixel)',
-                fontSize:   '5px',
+                fontFamily: 'var(--font-mono)',
+                fontSize:   '11px', fontWeight: 600,
                 color:      active ? tier.color : 'var(--mid-fg)',
                 lineHeight: 1,
               }}>

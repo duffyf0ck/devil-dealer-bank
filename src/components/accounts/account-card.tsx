@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useCallback, useRef } from 'react'
-import { Copy, Check, Eye, EyeOff, ChevronDown, ChevronUp, Pencil } from 'lucide-react'
+import { Copy, Check, Eye, EyeOff, ChevronDown, ChevronUp, ChevronRight, Pencil, Flame, Timer, Diamond, X, CircleDot, Bomb } from 'lucide-react'
 import { Account, AccountStatus } from '@/types'
 import { useCopy } from '@/hooks/use-copy'
 import { useBombaTimer } from '@/hooks/use-bomba-timer'
@@ -27,8 +27,9 @@ function CopyBtn({ text, copyKey }: { text: string; copyKey: string }) {
       onClick={(e) => { e.stopPropagation(); copy(text, copyKey) }}
       className={cn('icon-btn', copied && 'copied')}
       title={copied ? 'Kopyalandı!' : 'Kopyala'}
+      aria-label={copied ? 'Kopyalandı' : 'Kopyala'}
     >
-      {copied ? <Check size={10} strokeWidth={3} /> : <Copy size={10} />}
+      {copied ? <Check size={14} strokeWidth={3} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
     </button>
   )
 }
@@ -60,14 +61,18 @@ function RevealField({ label, value, copyKey }: { label: string; value: string; 
         onClick={handleReveal}
         className={cn('icon-btn eye', revealed && 'active')}
         title={revealed ? 'Gizle' : 'Göster'}
+        aria-label={`${label} ${revealed ? 'gizle' : 'göster'}`}
+        aria-pressed={revealed}
       >
-        {revealed ? <EyeOff size={10} /> : <Eye size={10} />}
+        {revealed ? <EyeOff size={14} aria-hidden="true" /> : <Eye size={14} aria-hidden="true" />}
       </button>
       <button
         onClick={(e) => { e.stopPropagation(); copy(value, copyKey) }}
+        title={copied ? 'Kopyalandı!' : 'Kopyala'}
+        aria-label={`${label} kopyala`}
         className={cn('icon-btn', copied && 'copied')}
       >
-        {copied ? <Check size={10} strokeWidth={3} /> : <Copy size={10} />}
+        {copied ? <Check size={14} strokeWidth={3} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
       </button>
     </div>
   )
@@ -92,6 +97,10 @@ function StatusBadge({ status }: { status: AccountStatus }) {
   }
   const [cls, lbl] = map[status]
   return <span className={`badge ${cls}`}>{lbl}</span>
+}
+
+function formatProfit(n: number) {
+  return `${n < 0 ? '−' : '+'}$${Math.abs(n).toLocaleString()}`
 }
 
 function getRankColor(rank: string) {
@@ -119,12 +128,7 @@ export function AccountCard({
     sold:     'status-sold',
   }
 
-  const topAccentColor: Record<AccountStatus, string> = {
-    in_stock: 'linear-gradient(90deg, var(--green), transparent)',
-    bomba:    'linear-gradient(90deg, var(--pink), transparent)',
-    reserved: 'linear-gradient(90deg, var(--gold), transparent)',
-    sold:     'linear-gradient(90deg, var(--dim-fg), transparent)',
-  }
+  const toggleOrOpen = () => onViewDetail ? onViewDetail(account.id) : setExpanded(!expanded)
 
   const handleCopyAll = (e: React.MouseEvent) => {
     e.stopPropagation()
@@ -148,36 +152,34 @@ export function AccountCard({
   }
 
   return (
-    <div className={cn('relative bg-[var(--card)] border border-[var(--border-dim)]', statusClass[account.status])}>
-      {/* Top pixel accent line */}
-      <div
-        className="absolute top-0 left-0 right-0 h-[1px]"
-        style={{ background: topAccentColor[account.status] }}
-      />
-
+    <article className={cn('acc-card relative bg-[var(--card)] border border-[var(--border-dim)]', statusClass[account.status])} aria-label={`${account.account_code} — ${account.username}`}>
       {/* ── Row 1: Code + Badge + Timer + Price ── */}
       <div className="acc-top"
-        onClick={() => onViewDetail ? onViewDetail(account.id) : setExpanded(!expanded)}
+        role="button"
+        tabIndex={0}
+        aria-label={onViewDetail ? `${account.account_code} detayını aç` : (expanded ? 'Daralt' : 'Genişlet')}
+        onClick={toggleOrOpen}
+        onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleOrOpen() } }}
         style={{ cursor: 'pointer', userSelect: 'none' }}>
         <span className="code">{account.account_code}</span>
         <StatusBadge status={account.status} />
         {account.status === 'bomba' && account.bomba_marked_at && (
           <span className={cn('timer', isPulsing && 'crit')}>
-            ⏱ {elapsed}
+            <Timer size={12} aria-hidden="true" /> {elapsed}
             {days >= 7 && <span style={{ color: 'var(--gold)' }}>▲{days}G</span>}
           </span>
         )}
         <span className="gap" />
         <span className="price">${account.sell_price_usd}</span>
-        <span className="profit">+${account.profit_usd}</span>
-        <span className="caret" style={{ opacity: 0.5, fontSize: '10px' }}>
-          {onViewDetail ? <ChevronDown size={12} style={{ transform: 'rotate(-90deg)' }} /> : (expanded ? <ChevronUp size={12} /> : <ChevronDown size={12} />)}
+        <span className={cn('profit', account.profit_usd < 0 && 'neg')} title="Kâr">{formatProfit(account.profit_usd)}</span>
+        <span className="caret" style={{ opacity: 0.6 }}>
+          {onViewDetail ? <ChevronRight size={16} aria-hidden="true" /> : (expanded ? <ChevronUp size={16} aria-hidden="true" /> : <ChevronDown size={16} aria-hidden="true" />)}
         </span>
       </div>
 
       {/* ── Row 2: Rank / Region / Level ── */}
       <div className="acc-meta">
-        <span className="rank" style={{ color: getRankColor(account.rank), textShadow: `0 0 6px ${getRankColor(account.rank)}60` }}>
+        <span className="rank" style={{ color: getRankColor(account.rank) }}>
           {account.rank.toUpperCase()}
         </span>
         <span className="sep">·</span>
@@ -193,7 +195,7 @@ export function AccountCard({
         {account.has_battlepass && (
           <>
             <span className="sep">·</span>
-            <span className="bp">BP ✓</span>
+            <span className="bp">BP <Check size={12} strokeWidth={3} aria-hidden="true" /></span>
           </>
         )}
       </div>
@@ -267,7 +269,7 @@ export function AccountCard({
       {/* ── Action Bar ── */}
       <div className="action-row">
         <button onClick={handleCopyAll} className="ghost-btn ghost-btn-purple">
-          <Copy size={11} />
+          <Copy size={13} aria-hidden="true" />
           KOPYALA
         </button>
 
@@ -276,7 +278,7 @@ export function AccountCard({
           className="ghost-btn"
           title="Düzenle"
         >
-          <Pencil size={11} />
+          <Pencil size={13} aria-hidden="true" />
           DÜZENLE
         </button>
 
@@ -288,13 +290,13 @@ export function AccountCard({
               onClick={(e) => { e.stopPropagation(); onMarkBomba?.(account.id) }}
               className="bomba-btn-small"
             >
-              BOMBA
+              <Bomb size={13} aria-hidden="true" /> BOMBA
             </button>
             <button
               onClick={(e) => { e.stopPropagation(); onMarkReserved?.(account.id) }}
               className="ghost-btn ghost-btn-gold"
             >
-              ◆ REZERVE
+              <Diamond size={13} aria-hidden="true" /> REZERVE
             </button>
           </>
         )}
@@ -304,7 +306,7 @@ export function AccountCard({
             onClick={(e) => { e.stopPropagation(); onMoveToStock?.(account.id) }}
             className="ghost-btn ghost-btn-green"
           >
-            ✕ BOMBA KALDIR
+            <X size={13} aria-hidden="true" /> BOMBA KALDIR
           </button>
         )}
 
@@ -313,7 +315,7 @@ export function AccountCard({
             onClick={(e) => { e.stopPropagation(); onMoveToStock?.(account.id) }}
             className="ghost-btn ghost-btn-green"
           >
-            ● STOKA AL
+            <CircleDot size={13} aria-hidden="true" /> STOKA AL
           </button>
         )}
 
@@ -323,10 +325,10 @@ export function AccountCard({
             className="flame-btn-small"
             style={{ padding: '8px 14px' }}
           >
-            🔥 SAT
+            <Flame size={13} aria-hidden="true" /> SAT
           </button>
         )}
       </div>
-    </div>
+    </article>
   )
 }
