@@ -1,6 +1,6 @@
 'use client'
 
-import { X } from 'lucide-react'
+import { X, Search } from 'lucide-react'
 import { AccountStatus } from '@/types'
 import { RANKS, REGIONS } from '@/lib/constants'
 import { cn } from '@/lib/utils'
@@ -33,13 +33,17 @@ export function FilterBar({ filters, onChange, counts }: FilterBarProps) {
 
   return (
     <div className="filter-bar mb-5">
-      <input
-        type="text"
-        placeholder="ARA: HESAP KODU, USERNAME, EMAIL..."
-        value={filters.search}
-        onChange={e => set({ search: e.target.value })}
-        className="pixel-input w-full"
-      />
+      <div className="search-wrap">
+        <Search size={16} className="search-icon" aria-hidden="true" />
+        <input
+          type="search"
+          placeholder="Ara: hesap kodu, username, email, skin..."
+          aria-label="Hesaplarda ara"
+          value={filters.search}
+          onChange={e => set({ search: e.target.value })}
+          className="pixel-input w-full"
+        />
+      </div>
 
       <div className="tabs">
         {TABS.map(tab => {
@@ -48,10 +52,11 @@ export function FilterBar({ filters, onChange, counts }: FilterBarProps) {
             <button
               key={tab.value}
               onClick={() => set({ status: tab.value })}
+              aria-pressed={filters.status === tab.value}
               className={cn('tab-btn', filters.status === tab.value && 'active')}
             >
               {tab.label}
-              <span className="count">[{count}]</span>
+              <span className="count">{count}</span>
             </button>
           )
         })}
@@ -61,9 +66,10 @@ export function FilterBar({ filters, onChange, counts }: FilterBarProps) {
         <select
           value={filters.rank}
           onChange={e => set({ rank: e.target.value })}
+          aria-label="Rank filtresi"
           className="dropdown"
         >
-          <option value="">RANK ▾</option>
+          <option value="">RANK</option>
           {RANKS.map(r => (
             <option key={r.value} value={r.value}>{r.label}</option>
           ))}
@@ -72,9 +78,10 @@ export function FilterBar({ filters, onChange, counts }: FilterBarProps) {
         <select
           value={filters.region}
           onChange={e => set({ region: e.target.value })}
+          aria-label="Bölge filtresi"
           className="dropdown"
         >
-          <option value="">BÖLGE ▾</option>
+          <option value="">BÖLGE</option>
           {REGIONS.map(r => (
             <option key={r} value={r}>{r}</option>
           ))}
@@ -85,7 +92,7 @@ export function FilterBar({ filters, onChange, counts }: FilterBarProps) {
             onClick={() => set({ rank: '', region: '', search: '' })}
             className="dropdown clear-btn"
           >
-            <X size={10} />
+            <X size={12} aria-hidden="true" />
             TEMİZLE
           </button>
         )}

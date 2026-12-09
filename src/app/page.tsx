@@ -8,7 +8,9 @@ import { RankBar } from '@/components/layout/rank-bar'
 import { AddAccountModal } from '@/components/accounts/add-account-modal'
 import { AccountDetailModal } from '@/components/accounts/account-detail-modal'
 import { RawQueueModal } from '@/components/accounts/raw-queue-modal'
+import { AppTabs } from '@/components/layout/app-tabs'
 import { Account, AccountStatus } from '@/types'
+import { Zap, Plus, X } from 'lucide-react'
 
 const RESET_FILTERS: Filters = { status: 'all', search: '', rank: '', region: '' }
 
@@ -128,12 +130,13 @@ export default function HomePage() {
       <div style={{ width: '100%', maxWidth: '1152px', padding: '24px 16px 64px', boxSizing: 'border-box' }}>
 
         {/* ── Header ── */}
-        <div className="header">
+        <header className="header app-header">
           {/* Bank logo → Home butonu */}
           <button
             type="button"
             onClick={goHome}
             title="Ana sayfa"
+            aria-label="Ana sayfa — filtreleri sıfırla"
             style={{
               background: 'none', border: 'none', padding: '2px', cursor: 'pointer',
               opacity: isFiltered ? 1 : 0.85,
@@ -173,15 +176,20 @@ export default function HomePage() {
             className="ghost-btn"
             style={{ padding: '9px 14px', borderColor: 'var(--blue)', color: 'var(--blue)' }}
             onClick={() => setRawModalOpen(true)}
+            aria-label="Ham hesap kuyruğu"
+            title="Ham hesap kuyruğu"
           >
-            ⚡ <span className="hidden sm:inline">HAM </span>HESAP
+            <Zap size={14} aria-hidden="true" /> <span className="hidden sm:inline">HAM </span>HESAP
           </button>
-          <button className="flame-btn" style={{ padding: '9px 14px' }} onClick={() => setModalOpen(true)}>
-            🔥 <span className="hidden sm:inline">YENİ </span>HESAP
+          <button className="flame-btn" style={{ padding: '9px 14px' }} onClick={() => setModalOpen(true)} aria-label="Yeni hesap ekle" title="Yeni hesap ekle">
+            <Plus size={14} strokeWidth={2.5} aria-hidden="true" /> <span className="hidden sm:inline">YENİ </span>HESAP
           </button>
-        </div>
+        </header>
 
-        <div className="purple-divider my-4" />
+        <div className="my-5" />
+        <AppTabs />
+
+        <div className="my-5" />
 
         <StatsBar accounts={accounts} />
 
@@ -206,17 +214,36 @@ export default function HomePage() {
 
         {/* ── Loading ── */}
         {loading ? (
-          <div className="empty">
-            <div className="h">YÜKLENİYOR</div>
-            <div className="s">Hesaplar getiriliyor...</div>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3" aria-busy="true" aria-label="Hesaplar yükleniyor">
+            {[0, 1, 2, 3].map(i => (
+              <div key={i} className="skel-card" aria-hidden="true">
+                <div className="skel-line" style={{ width: '45%', height: 14 }} />
+                <div className="skel-line" style={{ width: '30%' }} />
+                <div className="skel-line" style={{ width: '80%', marginTop: 8 }} />
+                <div className="skel-line" style={{ width: '65%' }} />
+                <div className="skel-line" style={{ width: '75%' }} />
+                <div className="skel-line" style={{ width: '60%' }} />
+              </div>
+            ))}
           </div>
         ) : filtered.length === 0 ? (
           <div className="empty">
             <div className="h">HESAP BULUNAMADI</div>
             <div className="s">
               {accounts.length === 0
-                ? 'Henüz hesap yok — YENİ HESAP ile ekle.'
-                : 'Filtre kriterlerinde eşleşen hesap yok.'}
+                ? 'Henüz hesap yok. İlk hesabını ekleyerek başla.'
+                : 'Bu filtrelerle eşleşen hesap yok.'}
+            </div>
+            <div className="actions">
+              {accounts.length === 0 ? (
+                <button className="flame-btn" style={{ padding: '9px 14px' }} onClick={() => setModalOpen(true)}>
+                  <Plus size={14} strokeWidth={2.5} aria-hidden="true" /> YENİ HESAP
+                </button>
+              ) : (
+                <button className="ghost-btn" onClick={goHome}>
+                  <X size={13} aria-hidden="true" /> FİLTRELERİ TEMİZLE
+                </button>
+              )}
             </div>
           </div>
         ) : (
