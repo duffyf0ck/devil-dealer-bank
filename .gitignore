@@ -39,3 +39,10 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# agent runtime
+agent/node_modules/
+agent/.env
+agent/profiles/
+agent/screenshots/
+agent/logs/*.log

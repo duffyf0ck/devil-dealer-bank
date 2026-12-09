@@ -1,4 +1,6 @@
 node_modules/
-logs/
-screenshots/
 .env
+.env.local
+logs/*.log
+screenshots/
+profiles/
