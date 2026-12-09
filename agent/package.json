@@ -1,17 +1,14 @@
 {
   "name": "devil-dealer-agent",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
-  "description": "Local agent – Riot account credential automation",
   "main": "agent.js",
-  "scripts": {
-    "start": "node agent.js",
-    "test-login": "node agent.js --test-login"
-  },
+  "scripts": { "start": "node agent.js" },
   "dependencies": {
     "@supabase/supabase-js": "^2.106.2",
     "dotenv": "^16.4.5",
     "imapflow": "^1.0.166",
+    "patchright": "^1.49.0",
     "playwright": "^1.49.0"
   }
 }
