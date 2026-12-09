@@ -238,19 +238,21 @@ export class PlaywrightRiotDriver implements RiotWebDriver {
     if (this.operatorOnAuthHost(context)) {
       return { state: 'LOGIN_REQUIRED', checkedAt: this.clock.now().toISOString() }
     }
-    const page = await context.newPage()
-    try {
-      try {
-        await page.goto(RIOT_PORTAL_URL, { waitUntil: 'domcontentloaded', timeout: DRIVER_NAVIGATION_TIMEOUT_MS })
-      } catch (error) {
-        this.logger.warn('session probe navigation failed', { error })
-        return { state: 'UNKNOWN', checkedAt: this.clock.now().toISOString() }
-      }
-      const url = await this.settledUrl(page, options.signal)
-      return { state: classifyRiotUrl(url), checkedAt: this.clock.now().toISOString() }
-    } finally {
-      await this.closePage(page)
+    // Polled every few seconds: never open a probe tab. A tab already on the signed-in portal answers
+    // the question by its URL alone; otherwise the operator's own window is pointed at the portal.
+    const openPages = context.pages()
+    if (openPages.some(page => classifyRiotUrl(page.url()) === 'AUTHENTICATED')) {
+      return { state: 'AUTHENTICATED', checkedAt: this.clock.now().toISOString() }
     }
+    const page = openPages[0] ?? (await context.newPage())
+    try {
+      await page.goto(RIOT_PORTAL_URL, { waitUntil: 'domcontentloaded', timeout: DRIVER_NAVIGATION_TIMEOUT_MS })
+    } catch (error) {
+      this.logger.warn('session probe navigation failed', { error })
+      return { state: 'UNKNOWN', checkedAt: this.clock.now().toISOString() }
+    }
+    const url = await this.settledUrl(page, options.signal)
+    return { state: classifyRiotUrl(url), checkedAt: this.clock.now().toISOString() }
   }
 
   // ── Form automation (signed-in portal only; never sign-in, captcha or 2FA pages) ──

@@ -116,19 +116,35 @@ describe('Playwright driver: verification in the operator window', () => {
     assert.equal(context.opened.length, 0, 'no tab is opened while the operator signs in')
   })
 
-  test('a portal-host or blank operator tab still gets a separate probe tab', async () => {
-    for (const url of [PORTAL_URL, 'about:blank']) {
-      const context = new FakeContext([new FakePage(url)])
-      const probe = await driverFor(context).probeSession(KEY)
-      assert.equal(probe.state, 'AUTHENTICATED')
-      assert.equal(context.opened.length, 1)
-    }
+  test('an operator tab already on the portal answers AUTHENTICATED without navigating or opening a tab', async () => {
+    const page = new FakePage(PORTAL_URL, [], LOGIN_URL)
+    const context = new FakeContext([page])
+    const probe = await driverFor(context).probeSession(KEY)
+    assert.equal(probe.state, 'AUTHENTICATED')
+    assert.equal(context.opened.length, 0, 'polling never opens a probe tab')
+    assert.equal(page.url(), PORTAL_URL, 'the operator tab is not reloaded')
+  })
+
+  test('a blank operator tab is pointed at the portal instead of opening a probe tab', async () => {
+    const page = new FakePage('about:blank', [], PORTAL_URL)
+    const context = new FakeContext([page])
+    const probe = await driverFor(context).probeSession(KEY)
+    assert.equal(probe.state, 'AUTHENTICATED')
+    assert.equal(context.opened.length, 0)
+    assert.equal(page.url(), PORTAL_URL)
+  })
+
+  test('repeated probes never open tabs', async () => {
+    const context = new FakeContext([new FakePage('about:blank', [], PORTAL_URL)])
+    const driver = driverFor(context)
+    for (let i = 0; i < 5; i++) assert.equal((await driver.probeSession(KEY)).state, 'AUTHENTICATED')
+    assert.equal(context.opened.length, 0)
   })
 
   test('markers on a non-Riot tab are ignored', async () => {
-    const context = new FakeContext([new FakePage('https://example.com/', [RIOT_CHALLENGE_FRAME_SELECTORS[0]])])
+    const context = new FakeContext([new FakePage('https://example.com/', [RIOT_CHALLENGE_FRAME_SELECTORS[0]], PORTAL_URL)])
     const probe = await driverFor(context).probeSession(KEY)
     assert.equal(probe.state, 'AUTHENTICATED')
-    assert.equal(context.opened.length, 1)
+    assert.equal(context.opened.length, 0)
   })
 })
