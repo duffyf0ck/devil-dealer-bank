@@ -22,7 +22,7 @@ export function StatsBar({ accounts }: StatsBarProps) {
     { cls: 's-stock',    lbl: 'STOKTA',  num: pad(inStock.length),  sub: `$${stockValue.toLocaleString()} değer` },
     { cls: 's-bomba',    lbl: 'BOMBA',   num: pad(bomba.length),    sub: bomba.length > 0 ? 'satış bekliyor' : 'temiz' },
     { cls: 's-reserved', lbl: 'REZERVE', num: pad(reserved.length), sub: reserved.map(a => a.buyer).filter(Boolean).join(', ').slice(0, 18) || '—' },
-    { cls: 's-sold',     lbl: 'SATILDI', num: pad(sold.length),     sub: `+$${totalProfit.toLocaleString()} net kâr` },
+    { cls: 's-sold',     lbl: 'SATILDI', num: pad(sold.length),     sub: `${totalProfit < 0 ? '−' : '+'}$${Math.abs(totalProfit).toLocaleString()} net kâr` },
   ]
 
   return (

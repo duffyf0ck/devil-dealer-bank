@@ -104,7 +104,7 @@ export function DeliverySection({ accountId, username }: DeliverySectionProps) {
         onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}
       >
         <Package size={11} style={{ color: 'var(--blue)', flexShrink: 0 }} />
-        <span style={{ fontFamily: 'var(--font-pixel)', fontSize: '6px', color: 'var(--text-dim)', letterSpacing: '0.1em' }}>
+        <span style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', fontWeight: 600, color: 'var(--text-dim)', letterSpacing: '0.1em' }}>
           USERNAME BYPASS
         </span>
         {deliveries.length > 0 && (
@@ -148,7 +148,7 @@ export function DeliverySection({ accountId, username }: DeliverySectionProps) {
             }}>
               <Package size={13} style={{ color: 'var(--blue)' }} />
               <div>
-                <div style={{ fontFamily: 'var(--font-pixel)', fontSize: '7px', color: 'var(--text)', letterSpacing: '0.1em' }}>
+                <div style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', fontWeight: 600, color: 'var(--text)', letterSpacing: '0.1em' }}>
                   USERNAME BYPASS
                 </div>
                 <div style={{ fontFamily: 'var(--font-mono)', fontSize: '10px', color: 'var(--mid-fg)', marginTop: '2px' }}>
@@ -168,7 +168,7 @@ export function DeliverySection({ accountId, username }: DeliverySectionProps) {
             {/* Variant suggestions */}
             <div style={{ padding: '14px 18px', borderBottom: '1px solid var(--border-dim)' }}>
               <div style={{
-                fontFamily: 'var(--font-pixel)', fontSize: '6px', color: 'var(--dim-fg)',
+                fontFamily: 'var(--font-mono)', fontSize: '11px', fontWeight: 600, color: 'var(--mid-fg)',
                 letterSpacing: '0.12em', marginBottom: '10px', textTransform: 'uppercase',
               }}>
                 Önerilen varyantlar
@@ -200,10 +200,10 @@ export function DeliverySection({ accountId, username }: DeliverySectionProps) {
                       <CornerDownRight size={10} style={{ color: used ? 'var(--mid-fg)' : isSelected ? 'var(--blue)' : 'var(--mid-fg)', flexShrink: 0 }} />
                       <span style={{ fontFamily: 'var(--font-mono)', fontSize: '13px', flex: 1 }}>{v}</span>
                       {used && (
-                        <span style={{ fontFamily: 'var(--font-pixel)', fontSize: '5px', color: 'var(--mid-fg)' }}>KULLANILDI</span>
+                        <span style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', fontWeight: 600, color: 'var(--mid-fg)' }}>KULLANILDI</span>
                       )}
                       {isSelected && !used && (
-                        <span style={{ fontFamily: 'var(--font-pixel)', fontSize: '5px', color: 'var(--blue)' }}>SEÇİLDİ</span>
+                        <span style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', fontWeight: 600, color: 'var(--blue)' }}>SEÇİLDİ</span>
                       )}
                     </button>
                   )
@@ -214,7 +214,7 @@ export function DeliverySection({ accountId, username }: DeliverySectionProps) {
             {/* Manual entry + save */}
             <div style={{ padding: '14px 18px', borderBottom: '1px solid var(--border-dim)' }}>
               <div style={{
-                fontFamily: 'var(--font-pixel)', fontSize: '6px', color: 'var(--dim-fg)',
+                fontFamily: 'var(--font-mono)', fontSize: '11px', fontWeight: 600, color: 'var(--mid-fg)',
                 letterSpacing: '0.12em', marginBottom: '8px', textTransform: 'uppercase',
               }}>
                 Kullanılan varyantı kaydet
@@ -242,7 +242,7 @@ export function DeliverySection({ accountId, username }: DeliverySectionProps) {
                   onClick={handleSave}
                   disabled={saving || !inputVal.trim()}
                   style={{
-                    fontFamily: 'var(--font-pixel)', fontSize: '6.5px', letterSpacing: '0.08em',
+                    fontFamily: 'var(--font-mono)', fontSize: '11px', fontWeight: 600, letterSpacing: '0.08em',
                     padding: '9px 14px', flexShrink: 0,
                     background: inputVal.trim() ? 'rgba(96,165,250,0.12)' : 'transparent',
                     border: `1px solid ${inputVal.trim() ? 'rgba(96,165,250,0.4)' : 'var(--border-dim)'}`,
@@ -263,7 +263,7 @@ export function DeliverySection({ accountId, username }: DeliverySectionProps) {
             {/* Delivery log */}
             <div style={{ padding: '14px 18px', flex: 1 }}>
               <div style={{
-                fontFamily: 'var(--font-pixel)', fontSize: '6px', color: 'var(--dim-fg)',
+                fontFamily: 'var(--font-mono)', fontSize: '11px', fontWeight: 600, color: 'var(--mid-fg)',
                 letterSpacing: '0.12em', marginBottom: '10px', textTransform: 'uppercase',
                 display: 'flex', alignItems: 'center', gap: '8px',
               }}>
@@ -295,7 +295,7 @@ export function DeliverySection({ accountId, username }: DeliverySectionProps) {
                       }}>
                         {/* #index */}
                         <span style={{
-                          fontFamily: 'var(--font-pixel)', fontSize: '5.5px',
+                          fontFamily: 'var(--font-mono)', fontSize: '11px', fontWeight: 600,
                           color: isLatest ? 'var(--blue)' : 'var(--mid-fg)',
                           background: 'var(--border)', padding: '2px 5px', flexShrink: 0,
                         }}>#{deliveries.length - i}</span>
