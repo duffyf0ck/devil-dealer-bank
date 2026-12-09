@@ -79,19 +79,17 @@ async function openSession(row) {
     ...(process.env.USER_AGENT ? { userAgent: process.env.USER_AGENT } : {})
   }
 
-  let context
-  const channel = process.env.BROWSER_CHANNEL || 'chrome'
-  try {
-    context = await chromium.launchPersistentContext(dir, { ...base, channel })
-  } catch (e) {
-    context = await chromium.launchPersistentContext(dir, base)
-  }
+  const channel = (process.env.BROWSER_CHANNEL || "").trim()
+  const launchOptions = channel && channel !== "chromium" ? { ...base, channel } : base
+  const context = await chromium.launchPersistentContext(dir, launchOptions)
 
   await context.addInitScript(harden)
   context.setDefaultTimeout(Number(process.env.STEP_TIMEOUT_MS || 25000))
   context.setDefaultNavigationTimeout(45000)
 
-  const page = context.pages()[0] || (await context.newPage())
+  const existing = context.pages()
+  const page = existing[existing.length - 1] || (await context.newPage())
+  for (const extra of existing) { if (extra !== page) { try { await extra.close() } catch (e) {} } }
 
   return {
     engine: ENGINE,

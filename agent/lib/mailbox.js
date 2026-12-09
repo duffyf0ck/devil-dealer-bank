@@ -16,6 +16,8 @@ const DOMAINS = {
 
 function imapHost(email) {
   const domain = (email.split('@')[1] || '').toLowerCase()
+  const map = (process.env.IMAP_MAP || '').split(',').map(s => s.trim()).filter(Boolean)
+  for (const pair of map) { const [d, h] = pair.split('='); if (d && h && d.toLowerCase() === domain) return h }
   if (DOMAINS[domain]) return DOMAINS[domain]
   if (process.env.CPANEL_DOMAIN && domain === process.env.CPANEL_DOMAIN.toLowerCase()) {
     return process.env.CPANEL_IMAP_HOST || `mail.${domain}`
