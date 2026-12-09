@@ -1,0 +1,1 @@
+[IO.File]::WriteAllText("$PWD\install-riot-engine.sh", (Get-Clipboard -Raw))

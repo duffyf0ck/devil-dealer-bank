@@ -43,3 +43,9 @@ next-env.d.ts
 
 # riot account manager — isolated browser profiles (never commit)
 /.riot-am/
+# agent runtime
+agent/node_modules/
+agent/.env
+agent/profiles/
+agent/screenshots/
+agent/logs/*.log
