@@ -25,6 +25,7 @@ import {
   RIOT_SIGNIN_SUBMIT_SELECTORS,
   RIOT_SIGNIN_USERNAME_SELECTORS,
   RIOT_SPLIT_CODE_BOX_SELECTOR,
+  SIGNIN_CHALLENGE_WAIT_MS,
   SIGNIN_SETTLE_MS,
   SIGNIN_STEP_WAIT_MS,
 } from '../config/constants'
@@ -212,7 +213,7 @@ export class PlaywrightRiotDriver implements RiotWebDriver {
     }
     await password.fill(credentials.password)
 
-    if (await this.anyVisible(page, RIOT_CHALLENGE_FRAME_SELECTORS)) return { outcome: 'verification_required' }
+    // A captcha widget may already be on the form; submit anyway and let resolveSignIn wait for the operator.
     const submit = await this.firstVisible(page, RIOT_SIGNIN_SUBMIT_SELECTORS)
     if (submit) await submit.click()
     else await password.press('Enter')
@@ -241,14 +242,26 @@ export class PlaywrightRiotDriver implements RiotWebDriver {
 
   /** Watches the sign-in page until it lands signed in, shows an error/captcha, or asks for the e-mail code. */
   private async resolveSignIn(page: Page, hooks: SignInHooks): Promise<SignInResult> {
-    const deadline = this.clock.now().getTime() + SIGNIN_SETTLE_MS
+    let deadline = this.clock.now().getTime() + SIGNIN_SETTLE_MS
     let codeHandled = false
+    let challengeSeen = false
     while (this.clock.now().getTime() < deadline) {
       if (hooks.signal?.aborted) return { outcome: 'verification_required' }
       if (classifyRiotUrl(page.url()) === 'AUTHENTICATED') return { outcome: 'authenticated' }
       const credError = (await this.errorTexts(page)).find(text => /invalid|incorrect|wrong|credential|password|username|match/i.test(text))
       if (credError) return { outcome: 'rejected', message: credError }
-      if (await this.anyVisible(page, RIOT_CHALLENGE_FRAME_SELECTORS)) return { outcome: 'verification_required' }
+      if (await this.anyVisible(page, RIOT_CHALLENGE_FRAME_SELECTORS)) {
+        // Captcha stays with the operator: keep the window as is and wait for them to solve it, then carry on
+        // (code entry / sign-in detection) automatically. Only hand over if it is still unsolved at the deadline.
+        if (!challengeSeen) {
+          challengeSeen = true
+          deadline = Math.max(deadline, this.clock.now().getTime() + SIGNIN_CHALLENGE_WAIT_MS)
+          await page.bringToFront().catch(() => {})
+          this.logger.info('auto sign-in waiting for the operator to solve a captcha')
+        }
+        await sleep(DRIVER_URL_POLL_MS * 2, hooks.signal)
+        continue
+      }
       if (!codeHandled && (await this.signInCodeField(page))) {
         codeHandled = true
         const code = await hooks.requestCode()

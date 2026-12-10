@@ -868,3 +868,33 @@ describe('post-login reference hook (@ref:riot-after-login)', () => {
     assert.equal(cancelled.status, 'CANCELLED')
   })
 })
+
+describe('auto-login', () => {
+  test('signs in automatically and verifies the session (no stale-version conflict)', async () => {
+    const s = await setup()
+    const { operation } = await s.h.app.orchestrator.start(s.ctx, s.accountId, 'idem-key-0001')
+    assert.equal(operation.status, 'AUTHENTICATION_REQUIRED')
+    assert.ok(operation.allowedActions.includes('auto-login'))
+    const signed = await s.h.app.orchestrator.perform(s.ctx, operation.id, 'auto-login')
+    assert.ok(signed.checkpoints.sessionVerifiedAt)
+    assert.ok(signed.allowedActions.includes('generate-email'))
+    const { events } = await s.h.app.orchestrator.get(s.ctx, operation.id)
+    assert.ok(events.some(event => event.message === EVENT_MESSAGES.autoLoginVerified))
+  })
+
+  test('a captcha challenge hands over to VERIFICATION_REQUIRED', async () => {
+    const s = await setup()
+    const { operation } = await s.h.app.orchestrator.start(s.ctx, s.accountId, 'idem-key-0001')
+    s.h.driver.signInResult = { outcome: 'verification_required' }
+    const challenged = await s.h.app.orchestrator.perform(s.ctx, operation.id, 'auto-login')
+    assert.equal(challenged.status, 'VERIFICATION_REQUIRED')
+  })
+
+  test('a missing mail code fails with AUTOMATION_FAILED and keeps the step', async () => {
+    const s = await setup()
+    const { operation } = await s.h.app.orchestrator.start(s.ctx, s.accountId, 'idem-key-0001')
+    s.h.driver.signInResult = { outcome: 'code_unavailable' }
+    await rejectsWith(s.h.app.orchestrator.perform(s.ctx, operation.id, 'auto-login'), 'AUTOMATION_FAILED')
+    assert.equal(stored(s.h, operation.id).status, 'AUTHENTICATION_REQUIRED')
+  })
+})

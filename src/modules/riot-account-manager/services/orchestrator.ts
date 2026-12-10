@@ -69,7 +69,7 @@ export const EVENT_MESSAGES = {
   verificationDetected: 'Riot penceresi ek doğrulama bekliyor (captcha / kod); adımı pencerede tamamlayın.',
   sessionMissing: 'Riot oturumu bulunamadı; tarayıcıda giriş yapın.',
   sessionExpired: 'Riot oturumu sona erdi; yeniden giriş gerekiyor.',
-  autoLoginStarted: 'Sistem Riot girişini otomatik yapıyor…',
+  autoLoginStarted: 'Sistem Riot girişini otomatik yapıyor… Captcha çıkarsa Riot penceresinde çözün; sistem kaldığı yerden devam eder.',
   autoLoginVerified: 'Sistem Riot girişini otomatik tamamladı.',
   autoLoginChallenge: 'Riot giriş için captcha/ek doğrulama istiyor; adımı pencerede tamamlayın.',
   autoLoginCodeMissing: 'Riot doğrulama kodu istedi ama maildan okunamadı (mail şifresi/uygulama şifresi gerekli).',
@@ -489,7 +489,9 @@ export class OperationOrchestrator {
       ? this.cipher.decrypt(account.currentEmailPasswordEnc, credentialAad('riot_accounts', account.id, 'current_email_password'))
       : null
 
-    await this.transition(op, account, op.status, { patch: { errorCode: null, errorMessage: null }, event: EVENT_MESSAGES.autoLoginStarted })
+    const started = await this.transition(op, account, op.status, { patch: { errorCode: null, errorMessage: null }, event: EVENT_MESSAGES.autoLoginStarted })
+    op = started.operation
+    account = started.account
     const since = this.clock.now().getTime() - 120_000
     const controller = new AbortController()
     this.inflight.set(op.id, controller)

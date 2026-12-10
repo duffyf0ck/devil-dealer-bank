@@ -49,7 +49,7 @@ export class SupabaseAccountRepository implements AccountRepository {
         current_email_hint: record.currentEmailHint,
         current_email_enc: record.currentEmailEnc,
         current_password_enc: record.currentPasswordEnc,
-        current_email_password_enc: record.currentEmailPasswordEnc,
+        ...(record.currentEmailPasswordEnc ? { current_email_password_enc: record.currentEmailPasswordEnc } : {}),
       })
       .select('*')
       .single()

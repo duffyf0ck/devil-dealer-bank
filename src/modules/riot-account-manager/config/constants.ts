@@ -43,6 +43,8 @@ export const RIOT_SIGNIN_SUBMIT_SELECTORS: readonly string[] = [
 /** Riot sign-in loop timings. */
 export const SIGNIN_STEP_WAIT_MS = 30_000
 export const SIGNIN_SETTLE_MS = 90_000
+/** How long the sign-in waits for the operator to solve a captcha in the Riot window before handing over. */
+export const SIGNIN_CHALLENGE_WAIT_MS = 180_000
 
 // ── IMAP (auto sign-in 2FA code) ──────────────────────────────────────────
 export const IMAP_CONNECT_TIMEOUT_MS = 9_000
