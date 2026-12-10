@@ -7,6 +7,8 @@ import {
   type FormAutomationResult,
   type RiotWebDriver,
   type SessionProbe,
+  type SignInHooks,
+  type SignInResult,
 } from '../../riot/RiotWebDriver'
 import type { IdentityProvider, IdentityUser } from '../../services/auth.service'
 
@@ -38,6 +40,7 @@ export interface DriverCall {
     | 'resetSession'
     | 'closeSession'
     | 'shutdown'
+    | 'signIn'
     | 'requestEmailChange'
     | 'enterVerificationCode'
     | 'changePassword'
@@ -85,6 +88,19 @@ export class FakeRiotDriver implements RiotWebDriver {
   async openPortal(key: string): Promise<void> {
     this.calls.push({ method: 'openPortal', key })
     this.guard()
+  }
+
+  /** Scripted result of the next auto sign-in (default: authenticated, and the session becomes AUTHENTICATED). */
+  signInResult: SignInResult = { outcome: 'authenticated' }
+  /** When true, signIn calls hooks.requestCode() once (to exercise the IMAP path). */
+  signInRequestsCode = false
+
+  async signIn(key: string, _credentials: { username: string; password: string }, hooks: SignInHooks): Promise<SignInResult> {
+    this.calls.push({ method: 'signIn', key })
+    this.guard()
+    if (this.signInRequestsCode) await hooks.requestCode()
+    if (this.signInResult.outcome === 'authenticated') this.states.set(key, 'AUTHENTICATED')
+    return this.signInResult
   }
 
   async probeSession(key: string): Promise<SessionProbe> {

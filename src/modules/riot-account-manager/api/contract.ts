@@ -55,6 +55,8 @@ export const TERMINAL_STATUSES = ['COMPLETED', 'CANCELLED'] as const satisfies r
 export const OPERATION_ACTIONS = [
   'open-portal',
   'check-session',
+  /** The system fills the Riot sign-in form and types the e-mail 2FA code (read from IMAP). */
+  'auto-login',
   'generate-email',
   /** Use an address the operator owns instead of a provider mailbox (body: SetEmailRequest). */
   'set-email',
@@ -287,11 +289,14 @@ export interface AddAccountRequest {
   region: RiotRegion
   currentEmail?: string
   currentPassword?: string
+  /** Mail (IMAP) password used only for the auto sign-in 2FA code. */
+  currentEmailPassword?: string
 }
 export interface UpdateAccountRequest {
   region?: RiotRegion
   currentEmail?: string | null
   currentPassword?: string | null
+  currentEmailPassword?: string | null
 }
 export interface DeleteAccountRequest { confirmUsername: string }
 export interface AccountRevealRequest { field: AccountRevealField }

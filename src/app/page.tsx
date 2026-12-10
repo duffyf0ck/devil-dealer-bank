@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useMemo, useEffect, useCallback } from 'react'
+import Link from 'next/link'
 import { AccountCard } from '@/components/accounts/account-card'
 import { StatsBar } from '@/components/layout/stats-bar'
 import { FilterBar, Filters } from '@/components/layout/filter-bar'
@@ -172,15 +173,15 @@ export default function HomePage() {
             </div>
           </div>
           <div className="spacer" />
-          <button
+          <Link
+            href="/riot-accounts"
             className="ghost-btn"
-            style={{ padding: '9px 14px', borderColor: 'var(--blue)', color: 'var(--blue)' }}
-            onClick={() => setRawModalOpen(true)}
-            aria-label="Ham hesap kuyruğu"
-            title="Ham hesap kuyruğu"
+            style={{ padding: '9px 14px', borderColor: 'var(--blue)', color: 'var(--blue)', display: 'inline-flex', alignItems: 'center', gap: 6 }}
+            aria-label="Otomatik giriş · Riot Account Manager"
+            title="Hesap ekle, sistem otomatik giriş yapsın"
           >
-            <Zap size={14} aria-hidden="true" /> <span className="hidden sm:inline">HAM </span>HESAP
-          </button>
+            <Zap size={14} aria-hidden="true" /> <span className="hidden sm:inline">OTOMATİK </span>GİRİŞ
+          </Link>
           <button className="flame-btn" style={{ padding: '9px 14px' }} onClick={() => setModalOpen(true)} aria-label="Yeni hesap ekle" title="Yeni hesap ekle">
             <Plus size={14} strokeWidth={2.5} aria-hidden="true" /> <span className="hidden sm:inline">YENİ </span>HESAP
           </button>

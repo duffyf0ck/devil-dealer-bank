@@ -35,6 +35,7 @@ export const accountRowSchema = z.object({
   current_email_hint: z.string().nullable(),
   current_email_enc: z.string().nullable(),
   current_password_enc: z.string().nullable(),
+  current_email_password_enc: z.string().nullable().optional(),
   mailbox_id: uuid.nullable(),
   last_known_status: z.enum(ACCOUNT_LAST_KNOWN_STATUSES),
   last_success_at: nullableTimestamp,
@@ -119,6 +120,7 @@ export function toAccountRecord(raw: unknown): AccountRecord {
     currentEmailHint: row.current_email_hint,
     currentEmailEnc: row.current_email_enc,
     currentPasswordEnc: row.current_password_enc,
+    currentEmailPasswordEnc: row.current_email_password_enc ?? null,
     mailboxId: row.mailbox_id,
     lastKnownStatus: row.last_known_status,
     lastSuccessAt: row.last_success_at,
@@ -237,6 +239,7 @@ const ACCOUNT_UPDATE_COLUMNS: Readonly<Record<keyof AccountUpdate, string>> = {
   currentEmailHint: 'current_email_hint',
   currentEmailEnc: 'current_email_enc',
   currentPasswordEnc: 'current_password_enc',
+  currentEmailPasswordEnc: 'current_email_password_enc',
 }
 
 function toColumns<T extends object>(patch: T, columns: Readonly<Record<keyof T, string>>): Record<string, unknown> {

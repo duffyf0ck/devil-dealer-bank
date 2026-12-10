@@ -244,6 +244,7 @@ export function stepperSteps(
 export const ACTION_LABELS: Record<OperationAction, string> = {
   'open-portal': 'Riot portalını aç',
   'check-session': 'Oturumu kontrol et',
+  'auto-login': 'Otomatik giriş yap',
   'generate-email': 'E-posta üret',
   'set-email': 'Kendi e-postamı gir',
   'generate-password': 'Şifre üret',
@@ -564,7 +565,7 @@ export function createIdempotencyKey(source: RandomSource = globalThis.crypto): 
 // ── Otomatik ilerle ─────────────────────────────────────────────────────────
 
 /** Actions the auto-advance mode may run without any dialog. Never cancel / retry / reconcile / confirm-password-change. */
-export type AutoRunAction = 'generate-email' | 'generate-password' | 'auto-password-change' | 'final-verify-start'
+export type AutoRunAction = 'auto-login' | 'generate-email' | 'generate-password' | 'auto-password-change' | 'final-verify-start'
 /** Actions the auto-advance mode may call repeatedly while waiting for the operator or for Riot. */
 export type AutoPollAction = 'check-session' | 'final-verify' | 'confirm-email-change'
 /** Dialogs the auto-advance mode may open; the operator still fills and submits them. */
@@ -601,6 +602,13 @@ export function nextAutoStep(operation: AutoOperation, context: AutoAdvanceConte
   switch (operation.status) {
     case 'AUTHENTICATION_REQUIRED':
     case 'VERIFICATION_REQUIRED':
+      // The system signs in by itself before anything else. Only from AUTHENTICATION_REQUIRED: in
+      // VERIFICATION_REQUIRED a captcha / challenge is up, which only the operator can clear. A failed
+      // auto-login halts auto mode (never loops); a captcha moves to VERIFICATION_REQUIRED, where the
+      // check-session poll below takes over once the operator solves it.
+      if (operation.status === 'AUTHENTICATION_REQUIRED' && allowed('auto-login')) {
+        return { kind: 'run', action: 'auto-login' }
+      }
       // ── @ref:riot-after-login ── What "Otomatik ilerle" starts by itself right after the sign-in
       // (services/after-login.ts runs on the server just before this). To stop the automatic chain
       // after sign-in, return null once `operation.checkpoints.sessionVerifiedAt` is set — keep the

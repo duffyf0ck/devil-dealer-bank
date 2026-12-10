@@ -21,7 +21,12 @@ import {
   RIOT_NEW_PASSWORD_SELECTORS,
   RIOT_PASSWORD_CHANGE_TRIGGER_SELECTORS,
   RIOT_PORTAL_URL,
+  RIOT_SIGNIN_PASSWORD_SELECTORS,
+  RIOT_SIGNIN_SUBMIT_SELECTORS,
+  RIOT_SIGNIN_USERNAME_SELECTORS,
   RIOT_SPLIT_CODE_BOX_SELECTOR,
+  SIGNIN_SETTLE_MS,
+  SIGNIN_STEP_WAIT_MS,
 } from '../config/constants'
 import type { Clock } from '../infra/clock'
 import { systemClock } from '../infra/clock'
@@ -34,6 +39,8 @@ import {
   type FormAutomationResult,
   type RiotWebDriver,
   type SessionProbe,
+  type SignInHooks,
+  type SignInResult,
 } from './RiotWebDriver'
 import { classifyRiotPage, classifyRiotUrl } from './url-classifier'
 
@@ -175,6 +182,85 @@ export class PlaywrightRiotDriver implements RiotWebDriver {
       this.logger.warn('portal navigation did not finish', { error })
     }
     await page.bringToFront()
+  }
+
+  // ── Auto sign-in (Riot auth host) ──
+  async signIn(key: string, credentials: { username: string; password: string }, hooks: SignInHooks): Promise<SignInResult> {
+    const page = await this.workPage(key)
+    try {
+      await page.goto(RIOT_PORTAL_URL, { waitUntil: 'domcontentloaded', timeout: DRIVER_NAVIGATION_TIMEOUT_MS })
+    } catch (error) {
+      this.logger.warn('sign-in navigation failed', { error })
+    }
+    if (classifyRiotUrl(await this.settledUrl(page, hooks.signal)) === 'AUTHENTICATED') return { outcome: 'authenticated' }
+
+    const username = await this.waitForVisible(page, RIOT_SIGNIN_USERNAME_SELECTORS, SIGNIN_STEP_WAIT_MS, hooks.signal)
+    if (!username) {
+      if (await this.anyVisible(page, RIOT_CHALLENGE_FRAME_SELECTORS)) return { outcome: 'verification_required' }
+      return { outcome: 'form_not_found' }
+    }
+    await username.fill(credentials.username)
+
+    let password = await this.firstVisible(page, RIOT_SIGNIN_PASSWORD_SELECTORS)
+    if (!password) {
+      await username.press('Enter')
+      password = await this.waitForVisible(page, RIOT_SIGNIN_PASSWORD_SELECTORS, SIGNIN_STEP_WAIT_MS, hooks.signal)
+    }
+    if (!password) {
+      if (await this.anyVisible(page, RIOT_CHALLENGE_FRAME_SELECTORS)) return { outcome: 'verification_required' }
+      return { outcome: 'form_not_found' }
+    }
+    await password.fill(credentials.password)
+
+    if (await this.anyVisible(page, RIOT_CHALLENGE_FRAME_SELECTORS)) return { outcome: 'verification_required' }
+    const submit = await this.firstVisible(page, RIOT_SIGNIN_SUBMIT_SELECTORS)
+    if (submit) await submit.click()
+    else await password.press('Enter')
+
+    const result = await this.resolveSignIn(page, hooks)
+    this.logger.info('auto sign-in finished', { outcome: result.outcome })
+    return result
+  }
+
+  private async signInCodeField(page: Page): Promise<boolean> {
+    if (await this.firstVisible(page, RIOT_CODE_INPUT_SELECTORS)) return true
+    return (await page.locator(RIOT_SPLIT_CODE_BOX_SELECTOR).filter({ visible: true }).count()) >= 4
+  }
+
+  private async fillSignInCode(page: Page, code: string): Promise<boolean> {
+    const single = await this.firstVisible(page, RIOT_CODE_INPUT_SELECTORS)
+    if (single) {
+      await single.fill(code)
+      return true
+    }
+    const boxes = page.locator(RIOT_SPLIT_CODE_BOX_SELECTOR).filter({ visible: true })
+    if ((await boxes.count()) < code.length) return false
+    for (let index = 0; index < code.length; index += 1) await boxes.nth(index).fill(code.charAt(index))
+    return true
+  }
+
+  /** Watches the sign-in page until it lands signed in, shows an error/captcha, or asks for the e-mail code. */
+  private async resolveSignIn(page: Page, hooks: SignInHooks): Promise<SignInResult> {
+    const deadline = this.clock.now().getTime() + SIGNIN_SETTLE_MS
+    let codeHandled = false
+    while (this.clock.now().getTime() < deadline) {
+      if (hooks.signal?.aborted) return { outcome: 'verification_required' }
+      if (classifyRiotUrl(page.url()) === 'AUTHENTICATED') return { outcome: 'authenticated' }
+      const credError = (await this.errorTexts(page)).find(text => /invalid|incorrect|wrong|credential|password|username|match/i.test(text))
+      if (credError) return { outcome: 'rejected', message: credError }
+      if (await this.anyVisible(page, RIOT_CHALLENGE_FRAME_SELECTORS)) return { outcome: 'verification_required' }
+      if (!codeHandled && (await this.signInCodeField(page))) {
+        codeHandled = true
+        const code = await hooks.requestCode()
+        if (!code) return { outcome: 'code_unavailable' }
+        if (!(await this.fillSignInCode(page, code.trim()))) return { outcome: 'form_not_found' }
+        const submit = await this.firstVisible(page, RIOT_SIGNIN_SUBMIT_SELECTORS)
+        if (submit) await submit.click().catch(() => {})
+        else await page.keyboard.press('Enter').catch(() => {})
+      }
+      await sleep(DRIVER_URL_POLL_MS * 2, hooks.signal)
+    }
+    return classifyRiotUrl(page.url()) === 'AUTHENTICATED' ? { outcome: 'authenticated' } : { outcome: 'verification_required' }
   }
 
   private async settledUrl(page: Page, signal: AbortSignal | undefined): Promise<string> {

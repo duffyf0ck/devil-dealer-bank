@@ -51,7 +51,8 @@ import { isEmailProviderError, type EmailProvider, type MailboxStatus } from '..
 import type { AccountRepository } from '../repositories/account.repository'
 import type { MailboxRepository } from '../repositories/mailbox.repository'
 import type { OperationRepository } from '../repositories/operation.repository'
-import { DriverUnavailableError, type FormAutomationResult, type RiotWebDriver, type SessionProbe } from '../riot/RiotWebDriver'
+import { DriverUnavailableError, type FormAutomationResult, type RiotWebDriver, type SessionProbe, type SignInResult } from '../riot/RiotWebDriver'
+import type { MailCodeReader } from '../providers/mail-code/ImapCodeReader'
 import { afterLogin as defaultAfterLogin, type AfterLoginHook } from './after-login'
 import type { AuthService } from './auth.service'
 import type { OperationEventBus } from './event-bus'
@@ -68,6 +69,12 @@ export const EVENT_MESSAGES = {
   verificationDetected: 'Riot penceresi ek doğrulama bekliyor (captcha / kod); adımı pencerede tamamlayın.',
   sessionMissing: 'Riot oturumu bulunamadı; tarayıcıda giriş yapın.',
   sessionExpired: 'Riot oturumu sona erdi; yeniden giriş gerekiyor.',
+  autoLoginStarted: 'Sistem Riot girişini otomatik yapıyor…',
+  autoLoginVerified: 'Sistem Riot girişini otomatik tamamladı.',
+  autoLoginChallenge: 'Riot giriş için captcha/ek doğrulama istiyor; adımı pencerede tamamlayın.',
+  autoLoginCodeMissing: 'Riot doğrulama kodu istedi ama maildan okunamadı (mail şifresi/uygulama şifresi gerekli).',
+  autoLoginRejected: 'Otomatik giriş reddedildi; kullanıcı adı/şifre hatalı olabilir.',
+  autoLoginFailed: 'Otomatik giriş formu bulunamadı; tarayıcıda elle giriş yapın.',
   mailboxCreated: 'Yeni e-posta kutusu oluşturuldu.',
   mailboxRegenerated: 'Yeni e-posta kutusu oluşturuldu; önceki kutu bırakıldı.',
   mailboxFailed: 'E-posta kutusu oluşturulamadı.',
@@ -101,6 +108,7 @@ const SHUTDOWN_REASON = 'riot-am:shutdown'
 /** Actions handled by `perform` (the rest have dedicated methods with request bodies). */
 export const SIMPLE_ACTIONS = [
   'open-portal',
+  'auto-login',
   'generate-email',
   'generate-password',
   'auto-email-change',
@@ -124,6 +132,8 @@ export interface OrchestratorDeps {
   operations: OperationRepository
   provider: EmailProvider
   driver: RiotWebDriver
+  /** Reads the Riot e-mail 2FA code over IMAP during auto sign-in. Optional: omit to disable code reading. */
+  mailReader?: MailCodeReader
   cipher: CredentialCipher
   auth: AuthService
   events: OperationEventBus
@@ -169,6 +179,7 @@ export class OperationOrchestrator {
   private readonly operations: OperationRepository
   private readonly provider: EmailProvider
   private readonly driver: RiotWebDriver
+  private readonly mailReader: MailCodeReader | null
   private readonly cipher: CredentialCipher
   private readonly auth: AuthService
   private readonly events: OperationEventBus
@@ -188,6 +199,7 @@ export class OperationOrchestrator {
     this.operations = deps.operations
     this.provider = deps.provider
     this.driver = deps.driver
+    this.mailReader = deps.mailReader ?? null
     this.cipher = deps.cipher
     this.auth = deps.auth
     this.events = deps.events
@@ -402,6 +414,8 @@ export class OperationOrchestrator {
       switch (action) {
         case 'open-portal':
           return this.openPortal(current, account)
+        case 'auto-login':
+          return this.autoLogin(current, account)
         case 'generate-email':
           return this.generateEmail(current, account)
         case 'generate-password':
@@ -444,6 +458,81 @@ export class OperationOrchestrator {
       event: EVENT_MESSAGES.portalOpened,
     })
     return result.operation
+  }
+
+  /** Verifies and persists a fresh sign-in, then runs the post-login hook once (mirrors check-session AUTHENTICATED). */
+  private async markSignedIn(op: OperationRecord, account: AccountRecord, event: string): Promise<OperationRecord> {
+    const resumable = RESUMABLE_FROM.includes(op.status)
+    const target = resumable ? (resumeTargetOf(op) ?? op.status) : op.status
+    const announce = op.sessionVerifiedAt === null || target !== op.status
+    const result = await this.transition(op, account, target, {
+      patch: { sessionVerifiedAt: this.nowIso(), errorCode: null, errorMessage: null },
+      event: announce ? (target !== op.status ? EVENT_MESSAGES.sessionResumed : event) : null,
+    })
+    if (announce) await this.runAfterLogin(result.operation, result.account)
+    return result.operation
+  }
+
+  /**
+   * The system signs in on the Riot auth host: fills username + password and types the e-mail 2FA
+   * code (read from IMAP). Captcha / non-code challenges stay with the operator (VERIFICATION_REQUIRED).
+   */
+  private async autoLogin(op: OperationRecord, account: AccountRecord): Promise<OperationRecord> {
+    if (account.currentPasswordEnc === null) {
+      throw new RiotAmError('VALIDATION_ERROR', 'Hesabın Riot şifresi kayıtlı değil; girişi Riot penceresinde elle yapın.')
+    }
+    const password = this.cipher.decrypt(account.currentPasswordEnc, credentialAad('riot_accounts', account.id, 'current_password'))
+    const email = account.currentEmailEnc
+      ? this.cipher.decrypt(account.currentEmailEnc, credentialAad('riot_accounts', account.id, 'current_email'))
+      : null
+    const mailPassword = account.currentEmailPasswordEnc
+      ? this.cipher.decrypt(account.currentEmailPasswordEnc, credentialAad('riot_accounts', account.id, 'current_email_password'))
+      : null
+
+    await this.transition(op, account, op.status, { patch: { errorCode: null, errorMessage: null }, event: EVENT_MESSAGES.autoLoginStarted })
+    const since = this.clock.now().getTime() - 120_000
+    const controller = new AbortController()
+    this.inflight.set(op.id, controller)
+    let result: SignInResult
+    try {
+      result = await this.driver.signIn(
+        account.id,
+        { username: account.riotUsername, password },
+        {
+          signal: controller.signal,
+          requestCode: async () => {
+            if (!this.mailReader || !email || !mailPassword) return null
+            return this.mailReader.waitForCode(email, mailPassword, { since, signal: controller.signal })
+          },
+        },
+      )
+    } catch (error) {
+      if (controller.signal.aborted && controller.signal.reason === SHUTDOWN_REASON) throw error
+      if (error instanceof DriverUnavailableError) throw new RiotAmError('DRIVER_UNAVAILABLE', undefined, { cause: error })
+      if (isRiotAmError(error)) throw error
+      this.logger.warn('auto sign-in stopped', { operationId: op.id, error })
+      throw new RiotAmError('AUTOMATION_FAILED', undefined, { cause: error })
+    } finally {
+      this.inflight.delete(op.id)
+    }
+
+    if (result.outcome === 'authenticated') return this.markSignedIn(op, account, EVENT_MESSAGES.autoLoginVerified)
+    if (result.outcome === 'verification_required') {
+      const settled = await this.transition(op, account, 'VERIFICATION_REQUIRED', { patch: { sessionVerifiedAt: null }, event: EVENT_MESSAGES.autoLoginChallenge })
+      return settled.operation
+    }
+    // code_unavailable / rejected / form_not_found: record it and surface to the operator (auto mode stops).
+    const event =
+      result.outcome === 'code_unavailable'
+        ? EVENT_MESSAGES.autoLoginCodeMissing
+        : result.outcome === 'rejected'
+          ? EVENT_MESSAGES.autoLoginRejected
+          : EVENT_MESSAGES.autoLoginFailed
+    await this.transition(op, account, op.status, { patch: {}, event })
+    if (result.outcome === 'rejected') {
+      throw new RiotAmError('AUTOMATION_FAILED', `Otomatik giriş reddedildi${result.message ? `: “${result.message}”` : ''}. Riot penceresinde elle giriş yapabilirsiniz.`)
+    }
+    throw new RiotAmError('AUTOMATION_FAILED', `${event} Riot penceresinde elle giriş yapabilirsiniz.`)
   }
 
   async checkSession(ctx: AuthContext, operationId: string, userReportsVerification: boolean): Promise<{ operation: OperationView; session: SessionCheckView }> {

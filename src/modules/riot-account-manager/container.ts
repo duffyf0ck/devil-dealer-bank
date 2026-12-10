@@ -6,6 +6,7 @@ import { systemClock } from './infra/clock'
 import { createLogger, type Logger } from './infra/logger'
 import { withTimeout } from './infra/timeout'
 import { createDefaultEmailProviderRegistry } from './providers/email/registry'
+import { ImapCodeReader } from './providers/mail-code/ImapCodeReader'
 import { SupabaseAccountRepository } from './repositories/account.repository'
 import { SupabaseMailboxRepository } from './repositories/mailbox.repository'
 import { SupabaseOperationRepository } from './repositories/operation.repository'
@@ -81,6 +82,7 @@ export function buildRiotAmRuntime(env: EnvSource): RiotAmRuntime {
     }),
     provider: resolved.provider,
     driver: new PlaywrightRiotDriver({ channel: config.browserChannel, profileRoot: config.browserProfileDir, logger }),
+    mailReader: new ImapCodeReader({ logger: logger.child({ component: 'imap-code-reader' }) }),
     localOperator: config.localMode ? { userId: LOCAL_OPERATOR_ID, emailHint: LOCAL_OPERATOR_EMAIL_HINT } : null,
   })
 

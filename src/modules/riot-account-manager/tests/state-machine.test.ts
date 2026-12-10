@@ -120,7 +120,7 @@ describe('state machine — transitions', () => {
 describe('state machine — actions and resume', () => {
   test('allowedActions follows the workflow', () => {
     assert.deepEqual(allowedActions(op({ status: 'PENDING' })), ['open-portal', 'cancel'])
-    assert.deepEqual(allowedActions(op({ status: 'AUTHENTICATION_REQUIRED' })), ['open-portal', 'check-session', 'cancel'])
+    assert.deepEqual(allowedActions(op({ status: 'AUTHENTICATION_REQUIRED' })), ['open-portal', 'check-session', 'auto-login', 'cancel'])
     assert.ok(allowedActions(op({ status: 'AUTHENTICATION_REQUIRED', sessionVerifiedAt: '2026-11-25T10:00:00.000Z' })).includes('generate-email'))
     assert.deepEqual(
       allowedActions(op({ status: 'USER_APPROVAL_REQUIRED', approvedAt: '2026-11-25T10:00:00.000Z' })),

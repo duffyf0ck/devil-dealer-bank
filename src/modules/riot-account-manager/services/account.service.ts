@@ -98,6 +98,9 @@ export class AccountService {
       currentPasswordEnc: request.currentPassword
         ? this.cipher.encrypt(request.currentPassword, credentialAad('riot_accounts', id, 'current_password'))
         : null,
+      currentEmailPasswordEnc: request.currentEmailPassword
+        ? this.cipher.encrypt(request.currentEmailPassword, credentialAad('riot_accounts', id, 'current_email_password'))
+        : null,
     })
     this.logger.info('account added', { userId: ctx.userId, accountId: id, region: account.region })
     return toAccountView(account, null)
@@ -122,6 +125,11 @@ export class AccountService {
       if (request.currentPassword !== undefined) {
         update.currentPasswordEnc = request.currentPassword
           ? this.cipher.encrypt(request.currentPassword, credentialAad('riot_accounts', accountId, 'current_password'))
+          : null
+      }
+      if (request.currentEmailPassword !== undefined) {
+        update.currentEmailPasswordEnc = request.currentEmailPassword
+          ? this.cipher.encrypt(request.currentEmailPassword, credentialAad('riot_accounts', accountId, 'current_email_password'))
           : null
       }
       const updated = await this.accounts.update(ctx.userId, accountId, update)
