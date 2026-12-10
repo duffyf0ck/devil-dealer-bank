@@ -10,7 +10,9 @@
     "watch": "node riot-agent.js --watch",
     "legacy": "node agent.js",
     "enqueue": "node tools/queue-add.js",
-    "once": "node agent.js --once"
+    "once": "node agent.js --once",
+    "status": "node tools/queue-status.js",
+    "bulk": "node tools/queue-bulk.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.106.2",

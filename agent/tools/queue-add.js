@@ -15,6 +15,9 @@ const noLogin = a.includes('--no-login')
 const keepOpen = a.includes('--exit') ? false : true // --keep-open zaten varsayilan
 
 async function main() {
+  // Mukerrer engeli: ayni kullanici adi zaten pending/processing ise yeni satir acma
+  const dup = await db.sb.from('raw_accounts').select('id,status').ilike('username', u).in('status', ['pending', 'processing']).limit(1)
+  if (!dup.error && dup.data && dup.data.length) { console.log('zaten kuyrukta:', u, '|', dup.data[0].status, '| id:', dup.data[0].id); process.exit(0) }
   const { data, error } = await db.sb.from('raw_accounts').insert({
     username: u, password: p, current_email: m, current_email_password: mp,
     target_password: process.env.DEFAULT_TARGET_PASSWORD || 'Vinegar.42',
