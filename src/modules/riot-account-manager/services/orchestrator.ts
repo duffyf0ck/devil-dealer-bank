@@ -501,6 +501,7 @@ export class OperationOrchestrator {
         account.id,
         { username: account.riotUsername, password },
         {
+          proxyUrl: account.proxyUrl,
           signal: controller.signal,
           requestCode: async () => {
             if (!this.mailReader || !email || !mailPassword) return null

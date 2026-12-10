@@ -216,6 +216,12 @@ describe('provider registry', () => {
     browserProfileDir: '/tmp/profiles',
     supabaseUrl: 'https://x.supabase.co',
     supabasePublishableKey: 'p',
+    captchaMode: 'off',
+    captchaProvider: null,
+    captchaKey: null,
+    captchaTimeoutMs: 180_000,
+    stealthLevel: 'off',
+    proxyPool: [],
     supabaseServiceRoleKey: 's',
   })
   const deps = { clock: new FakeClock(), logger }

@@ -1,4 +1,5 @@
 import type { RiotSessionState } from '../api/contract'
+import type { Proxy } from '../stealth/proxy'
 
 export interface SessionProbe {
   state: RiotSessionState
@@ -32,6 +33,10 @@ export type FormAutomationResult =
 
 /** Hooks the driver calls during an auto sign-in. The code comes from the caller (IMAP); the driver never reads mail. */
 export interface SignInHooks extends DriverCallOptions {
+  /** Hesabın çıkış proxy'si; çözücü de aynı proxy'yi kullanır. */
+  proxyUrl?: string | null
+  /** Çözücüye verilecek hazır proxy (proxyUrl yerine). */
+  proxy?: Proxy | null
   /** Returns the Riot e-mail 2FA code when the sign-in page asks for one, or null if unavailable. */
   requestCode: () => Promise<string | null>
 }

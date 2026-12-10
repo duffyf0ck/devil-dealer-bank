@@ -206,6 +206,15 @@ export const DRIVER_NAVIGATION_TIMEOUT_MS = 30_000
 export const DRIVER_URL_SETTLE_MS = 1_500
 export const DRIVER_URL_POLL_MS = 250
 
+// ── Captcha solver ───────────────────────────────────────────────────────
+export const DEFAULT_CAPTCHA_TIMEOUT_MS = 180_000
+export const MIN_CAPTCHA_TIMEOUT_MS = 30_000
+export const MAX_CAPTCHA_TIMEOUT_MS = 600_000
+export const CAPTCHA_DETECT_TIMEOUT_MS = 15_000
+export const CAPTCHA_POLL_BASE_MS = 5_000
+export const CAPTCHA_POLL_MAX_MS = 15_000
+export const CAPTCHA_MIN_TOKEN_CHARS = 20
+
 // ── Process lifecycle ────────────────────────────────────────────────────
 export const SHUTDOWN_TIMEOUT_MS = 5_000
 /** A runtime that failed its config check is rebuilt at most this often, so a fixed .env.local is picked up without a restart. */

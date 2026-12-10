@@ -43,6 +43,10 @@ import {
   type SignInHooks,
   type SignInResult,
 } from './RiotWebDriver'
+import { solveCaptchaIfPresent } from '../captcha'
+import type { CaptchaConfig } from '../captcha/types'
+import { harden, launchOptions, type Proxy, type StealthLevel } from '../stealth'
+import { pickProxy } from '../stealth/proxy'
 import { classifyRiotPage, classifyRiotUrl } from './url-classifier'
 
 /** Built at runtime so bundlers never try to resolve or bundle the browser automation package. */
@@ -62,6 +66,9 @@ export interface PlaywrightDriverOptions {
   channel: string
   profileRoot: string
   logger: Logger
+  captcha?: CaptchaConfig
+  stealthLevel?: StealthLevel
+  proxyPool?: readonly string[]
   clock?: Clock
   /** Override for tests; defaults to resolving playwright-core from the project root. */
   loadModule?: () => PlaywrightModule
@@ -82,6 +89,11 @@ export class PlaywrightRiotDriver implements RiotWebDriver {
   private readonly loadModule: () => PlaywrightModule
   private module: PlaywrightModule | null = null
   private loadError: string | null = null
+  private readonly captcha: CaptchaConfig
+  private readonly stealthLevel: StealthLevel
+  private readonly proxyPool: readonly string[]
+  private readonly proxies = new Map<string, Proxy | null>()
+  private readonly launchedProxy = new Map<string, string | null>()
   private readonly contexts = new Map<string, BrowserContext>()
   private readonly launching = new Map<string, Promise<BrowserContext>>()
 
@@ -91,6 +103,9 @@ export class PlaywrightRiotDriver implements RiotWebDriver {
     this.logger = options.logger.child({ component: 'riot-driver' })
     this.clock = options.clock ?? systemClock
     this.loadModule = options.loadModule ?? defaultLoadModule
+    this.captcha = options.captcha ?? { mode: 'off', provider: null, key: null, timeoutMs: 180_000 }
+    this.stealthLevel = options.stealthLevel ?? 'off'
+    this.proxyPool = options.proxyPool ?? []
   }
 
   private playwright(): PlaywrightModule {
@@ -133,6 +148,7 @@ export class PlaywrightRiotDriver implements RiotWebDriver {
       const { chromium } = this.playwright()
       const dir = this.profileDir(key)
       await mkdir(dir, { recursive: true })
+      const proxy = this.proxies.get(key) ?? null
       let context: BrowserContext
       try {
         context = await chromium.launchPersistentContext(dir, {
@@ -140,6 +156,7 @@ export class PlaywrightRiotDriver implements RiotWebDriver {
           channel: this.channel,
           viewport: null,
           timeout: DRIVER_NAVIGATION_TIMEOUT_MS,
+          ...launchOptions(this.stealthLevel, proxy, key),
           // Signals are handled by the module's own graceful shutdown.
           handleSIGINT: false,
           handleSIGTERM: false,
@@ -149,6 +166,8 @@ export class PlaywrightRiotDriver implements RiotWebDriver {
         this.logger.error('browser launch failed', { error, channel: this.channel })
         throw new DriverUnavailableError('Browser could not be launched', { cause: error })
       }
+      if (this.stealthLevel === 'full') await context.addInitScript(harden)
+      this.launchedProxy.set(key, proxy?.server ?? null)
       context.on('close', () => {
         if (this.contexts.get(key) === context) this.contexts.delete(key)
       })
@@ -187,6 +206,11 @@ export class PlaywrightRiotDriver implements RiotWebDriver {
 
   // ── Auto sign-in (Riot auth host) ──
   async signIn(key: string, credentials: { username: string; password: string }, hooks: SignInHooks): Promise<SignInResult> {
+    const proxy = hooks.proxy ?? pickProxy(hooks.proxyUrl ?? null, this.proxyPool, credentials.username)
+    this.proxies.set(key, proxy)
+    if (this.contexts.has(key) && this.launchedProxy.get(key) !== (proxy?.server ?? null)) {
+      await this.closeSession(key, { deleteProfile: false })
+    }
     const page = await this.workPage(key)
     try {
       await page.goto(RIOT_PORTAL_URL, { waitUntil: 'domcontentloaded', timeout: DRIVER_NAVIGATION_TIMEOUT_MS })
@@ -218,7 +242,7 @@ export class PlaywrightRiotDriver implements RiotWebDriver {
     if (submit) await submit.click()
     else await password.press('Enter')
 
-    const result = await this.resolveSignIn(page, hooks)
+    const result = await this.resolveSignIn(page, hooks, proxy)
     this.logger.info('auto sign-in finished', { outcome: result.outcome })
     return result
   }
@@ -241,7 +265,7 @@ export class PlaywrightRiotDriver implements RiotWebDriver {
   }
 
   /** Watches the sign-in page until it lands signed in, shows an error/captcha, or asks for the e-mail code. */
-  private async resolveSignIn(page: Page, hooks: SignInHooks): Promise<SignInResult> {
+  private async resolveSignIn(page: Page, hooks: SignInHooks, proxy: Proxy | null): Promise<SignInResult> {
     let deadline = this.clock.now().getTime() + SIGNIN_SETTLE_MS
     let codeHandled = false
     let challengeSeen = false
@@ -256,8 +280,21 @@ export class PlaywrightRiotDriver implements RiotWebDriver {
         if (!challengeSeen) {
           challengeSeen = true
           deadline = Math.max(deadline, this.clock.now().getTime() + SIGNIN_CHALLENGE_WAIT_MS)
-          await page.bringToFront().catch(() => {})
-          this.logger.info('auto sign-in waiting for the operator to solve a captcha')
+          const result = await solveCaptchaIfPresent(page, this.captcha, {
+            proxy,
+            label: 'signin',
+            logger: this.logger,
+            onManual: async () => {
+              await page.bringToFront().catch(() => {})
+              this.logger.info('auto sign-in waiting for the operator to solve a captcha')
+            },
+          })
+          if (result === 'solved') {
+            const submit = await this.firstVisible(page, RIOT_SIGNIN_SUBMIT_SELECTORS)
+            if (submit) await submit.click().catch(() => {})
+            await sleep(DRIVER_URL_POLL_MS * 4, hooks.signal)
+            continue
+          }
         }
         await sleep(DRIVER_URL_POLL_MS * 2, hooks.signal)
         continue

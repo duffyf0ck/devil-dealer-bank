@@ -81,7 +81,19 @@ export function buildRiotAmRuntime(env: EnvSource): RiotAmRuntime {
       serviceRoleKey: config.supabaseServiceRoleKey,
     }),
     provider: resolved.provider,
-    driver: new PlaywrightRiotDriver({ channel: config.browserChannel, profileRoot: config.browserProfileDir, logger }),
+    driver: new PlaywrightRiotDriver({
+      channel: config.browserChannel,
+      profileRoot: config.browserProfileDir,
+      logger,
+      captcha: {
+        mode: config.captchaMode,
+        provider: config.captchaProvider,
+        key: config.captchaKey,
+        timeoutMs: config.captchaTimeoutMs,
+      },
+      stealthLevel: config.stealthLevel,
+      proxyPool: config.proxyPool,
+    }),
     mailReader: new ImapCodeReader({ logger: logger.child({ component: 'imap-code-reader' }) }),
     localOperator: config.localMode ? { userId: LOCAL_OPERATOR_ID, emailHint: LOCAL_OPERATOR_EMAIL_HINT } : null,
   })
