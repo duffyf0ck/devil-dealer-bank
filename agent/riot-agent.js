@@ -57,20 +57,35 @@ async function openSession(sub, proxyUrl) {
     viewport: { width: 1440, height: 900 },
     locale: 'en-US',
     timezoneId: process.env.TZ_ID || 'Europe/Istanbul',
-    args: ['--no-first-run', '--no-default-browser-check', '--hide-crash-restore-bubble'],
+    args: ['--no-first-run', '--no-default-browser-check', '--hide-crash-restore-bubble', '--disable-save-password-bubble'],
     ...(process.env.USER_AGENT ? { userAgent: process.env.USER_AGENT } : {}),
     ...((proxyUrl || process.env.PROXY) ? { proxy: parseProxy(proxyUrl || process.env.PROXY) } : {})
   }
   const channel = (process.env.BROWSER_CHANNEL || 'chrome').trim()
+  const opts = channel && channel !== 'chromium' ? { ...base, channel } : base
+  const clearLocks = () => {
+    for (const f of ['SingletonLock', 'SingletonCookie', 'SingletonSocket', 'lockfile']) {
+      try { fs.rmSync(path.join(dir, f), { force: true }) } catch (e) {}
+    }
+  }
   let ctx
   try {
-    ctx = await chromium.launchPersistentContext(dir, channel && channel !== 'chromium' ? { ...base, channel } : base)
+    ctx = await chromium.launchPersistentContext(dir, opts)
   } catch (e) {
-    log('chrome kanali acilmadi, gomulu chromium:', e.message.slice(0, 80))
-    ctx = await chromium.launchPersistentContext(dir, base)
+    if (/already in use|existing browser session/i.test(String(e.message))) {
+      log('profil kilitli, kilitler siliniyor')
+      clearLocks()
+      await new Promise((r) => setTimeout(r, 1500))
+      ctx = await chromium.launchPersistentContext(dir, opts)
+    } else {
+      log('chrome kanali acilmadi, gomulu chromium:', String(e.message).slice(0, 80))
+      clearLocks()
+      ctx = await chromium.launchPersistentContext(dir, base)
+    }
   }
   const pages = ctx.pages()
   const page = pages[pages.length - 1] || await ctx.newPage()
+  for (const p of pages) { if (p !== page) { try { await p.close() } catch (e) {} } }
   ctx.setDefaultTimeout(Number(process.env.STEP_TIMEOUT_MS || 25000))
   ctx.setDefaultNavigationTimeout(45000)
   return { ctx, page }

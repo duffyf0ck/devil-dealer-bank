@@ -1,11 +1,12 @@
 {
   "name": "devil-dealer-agent",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "private": true,
   "main": "agent.js",
   "scripts": {
-    "start": "node riot-login.js --claim --exit",
-    "enqueue": "node tools/queue-add.js"
+    "start": "node agent.js",
+    "enqueue": "node tools/queue-add.js",
+    "once": "node agent.js --once"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.106.2",

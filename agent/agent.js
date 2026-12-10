@@ -80,6 +80,7 @@ async function main() {
   for (const sig of ['SIGINT', 'SIGTERM']) {
     process.on(sig, () => { log('kapatılıyor...'); stopping = true; setTimeout(() => process.exit(0), 3000) })
   }
+  if (process.argv.includes('--once')) { await tick(); await new Promise((r) => setTimeout(r, 500)); return }
   while (!stopping) {
     await tick()
     await new Promise(r => setTimeout(r, POLL_MS))
