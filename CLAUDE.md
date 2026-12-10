@@ -13,3 +13,22 @@ Rules:
 - Read graphify-out/GRAPH_REPORT.md only for broad architecture review or when query/path/explain do not surface enough context.
 - After modifying code, run `graphify update .` to keep the graph current (AST-only, no API cost).
 - A committed graphify-out/graph.json is rewritten whole on every build, so a large diff to it in a pull request is expected. Do not flag it as churn or suggest skipping the graph rebuild or its hooks.
+
+## Ajan orkestrasyonu (ham hesap otomasyonu)
+
+Ana oturum **Opus** (`.claude/settings.json` → `model: opus`) ve SADECE yonetir + denetler. Operasyonel isi iki **Haiku** alt ajan yapar (`.claude/agents/`):
+
+| Alt ajan | Model | Ne zaman |
+|---|---|---|
+| `hesap-girisci` | haiku | Kullanici ham hesap verdiginde ("kuyruga ekle", `kullanici:sifre:mail:mailsifresi` satirlari). Dogrular, mukerrerleri atlar, `npm run bulk` ile ekler, dinleyiciyi kontrol eder. |
+| `kuyruk-denetci` | haiku | Durum sorulunca, ekleme sonrasi denetimde, bir giris takilinca. Hatalari siniflandirir, dinleyiciyi baslatir, takili satiri tek tek requeue eder. |
+
+Ana ajan kurallari:
+- Hesap ekleme ve kuyruk operasyonunu kendisi YAPMAZ; ilgili alt ajana devreder (Agent aracinda `subagent_type` = ajan adi). Iki ajanin bagimsiz isleri ayni mesajda paralel cagrilir.
+- Denetim: alt ajan raporundan sonra `cd agent && npm run -s status` ile tek komutla sonucu dogrular; rapor ile durum uyusmazsa duzeltmeyi ayni ajana geri gonderir.
+- Alt ajan `ANA_AJANA` satirinda kullanicidan bir sey istiyorsa (Gmail uygulama sifresi, captcha, yanlis sifre) bunu kullaniciya tek cumleyle iletir.
+- Kod degisikligi (agent/ ya da src/) gerekiyorsa bunu alt ajana vermez; kendisi planlar ve kullaniciya sunar.
+- Sifre/mail sifresi/2FA kodu hicbir rapora, loga, commit'e yazilmaz; `agent/.env` ve `data/` commit edilmez.
+
+Otomatik giris zinciri: panel ya da `hesap-girisci` → `raw_accounts` (pending) → `npm run listen` (riot-login.js --loop) birkac saniyede claim eder → kullanici adi/sifre → 2FA (IMAP) → hesap ekrani + snapshot → `step=login_done`.
+Ayrinti: `agent/CLAUDE.md`.
