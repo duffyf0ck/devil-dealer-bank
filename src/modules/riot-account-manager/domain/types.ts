@@ -18,6 +18,7 @@ export interface AccountRecord {
   currentPasswordEnc: string | null
   /** Mail (IMAP) password — read only internally for the auto sign-in 2FA code. Never revealed. */
   currentEmailPasswordEnc: string | null
+  proxyUrl: string | null
   mailboxId: string | null
   lastKnownStatus: AccountLastKnownStatus
   lastSuccessAt: string | null

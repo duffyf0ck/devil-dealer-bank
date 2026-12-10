@@ -2,13 +2,16 @@ import path from 'node:path'
 import {
   DEFAULT_BROWSER_CHANNEL,
   DEFAULT_BROWSER_PROFILE_DIR,
+  DEFAULT_CAPTCHA_TIMEOUT_MS,
   DEFAULT_EMAIL_TIMEOUT_MS,
   DEFAULT_LOG_LEVEL,
   DEFAULT_MAX_ACTIVE_OPERATIONS,
   DEFAULT_RATE_LIMIT_PER_MINUTE,
   MAX_EMAIL_TIMEOUT_MS,
+  MAX_CAPTCHA_TIMEOUT_MS,
   MAX_MAX_ACTIVE_OPERATIONS,
   MAX_RATE_LIMIT_PER_MINUTE,
+  MIN_CAPTCHA_TIMEOUT_MS,
   MIN_EMAIL_TIMEOUT_MS,
   MOCK_PROVIDER_NAME,
 } from './constants'
@@ -31,6 +34,12 @@ export interface RiotAmConfig {
   browserChannel: string
   /** Absolute path of the directory that holds one isolated browser profile per account. */
   browserProfileDir: string
+  captchaMode: 'off' | 'detect' | 'solve'
+  captchaProvider: 'twocaptcha' | 'capsolver' | null
+  captchaKey: string | null
+  captchaTimeoutMs: number
+  stealthLevel: 'off' | 'light' | 'full'
+  proxyPool: readonly string[]
   supabaseUrl: string
   supabasePublishableKey: string
   supabaseServiceRoleKey: string
@@ -124,6 +133,29 @@ export function loadRiotAmConfig(env: EnvSource, cwd: string = process.cwd()): C
   if (!CHANNEL_RE.test(browserChannel)) errors.push('RIOT_AM_BROWSER_CHANNEL')
   const browserProfileDir = path.resolve(cwd, read(env, 'RIOT_AM_BROWSER_PROFILE_DIR') ?? DEFAULT_BROWSER_PROFILE_DIR)
 
+  const rawCaptchaMode = (read(env, 'RIOT_AM_CAPTCHA_MODE') ?? 'off').toLowerCase()
+  const captchaMode = rawCaptchaMode === 'detect' || rawCaptchaMode === 'solve' ? rawCaptchaMode : 'off'
+
+  const captchaKeyTwocaptcha = read(env, 'RIOT_AM_2CAPTCHA_KEY')
+  const captchaKeyCapsolver = read(env, 'RIOT_AM_CAPSOLVER_KEY')
+  const explicitProvider = (read(env, 'RIOT_AM_CAPTCHA_PROVIDER') ?? '').toLowerCase()
+  const captchaProvider =
+    explicitProvider === 'twocaptcha' || explicitProvider === 'capsolver'
+      ? explicitProvider
+      : captchaKeyTwocaptcha !== null
+        ? 'twocaptcha'
+        : captchaKeyCapsolver !== null
+          ? 'capsolver'
+          : null
+  const captchaKey = captchaProvider === 'twocaptcha' ? captchaKeyTwocaptcha : captchaProvider === 'capsolver' ? captchaKeyCapsolver : null
+
+  const captchaTimeoutMs = readInt(env, 'RIOT_AM_CAPTCHA_TIMEOUT_MS', DEFAULT_CAPTCHA_TIMEOUT_MS, MIN_CAPTCHA_TIMEOUT_MS, MAX_CAPTCHA_TIMEOUT_MS, errors)
+
+  const rawStealthLevel = (read(env, 'RIOT_AM_STEALTH_LEVEL') ?? 'off').toLowerCase()
+  const stealthLevel = rawStealthLevel === 'light' || rawStealthLevel === 'full' ? rawStealthLevel : 'off'
+
+  const proxyPool = (read(env, 'RIOT_AM_PROXY_POOL') ?? '').split(',').map(entry => entry.trim()).filter(Boolean)
+
   const supabaseUrl = read(env, 'NEXT_PUBLIC_SUPABASE_URL')
   if (supabaseUrl === null || !isAllowedUrl(supabaseUrl)) errors.push('NEXT_PUBLIC_SUPABASE_URL')
   const supabasePublishableKey = read(env, 'NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY')
@@ -157,6 +189,12 @@ export function loadRiotAmConfig(env: EnvSource, cwd: string = process.cwd()): C
       localMode,
       browserChannel,
       browserProfileDir,
+      captchaMode,
+      captchaProvider,
+      captchaKey,
+      captchaTimeoutMs,
+      stealthLevel,
+      proxyPool,
       supabaseUrl,
       supabasePublishableKey,
       supabaseServiceRoleKey,

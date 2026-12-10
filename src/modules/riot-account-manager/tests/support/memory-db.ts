@@ -133,7 +133,7 @@ export class MemoryDatabase {
         if (this.accounts.has(record.id)) throw new RiotAmError('INTERNAL_ERROR', 'duplicate id')
         if (findUnique(record.userId, record.riotUsernameNorm, record.region, null)) throw new RiotAmError('ACCOUNT_EXISTS')
         const now = this.now()
-        const account: AccountRecord = { ...record, mailboxId: null, lastKnownStatus: 'NEW', lastSuccessAt: null, createdAt: now, updatedAt: now }
+        const account: AccountRecord = { ...record, proxyUrl: null, mailboxId: null, lastKnownStatus: 'NEW', lastSuccessAt: null, createdAt: now, updatedAt: now }
         this.accounts.set(account.id, account)
         return clone(account)
       },
