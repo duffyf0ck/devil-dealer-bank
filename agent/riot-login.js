@@ -150,20 +150,46 @@ async function main() {
     totp: arg('--totp') || process.env.RIOT_TOTP || null
   }
 
+  let row = null
+  if (a.includes('--claim')) {
+    const db = require('./lib/db')
+    await db.releaseStuck(Number(process.env.STUCK_MINUTES || 20)).catch(() => {})
+    row = await db.claim()
+    if (!row) { console.log('kuyrukta bekleyen hesap yok'); process.exit(3) }
+    acct.user = row.username
+    acct.pass = row.password
+    acct.mail = row.current_email || null
+    acct.mailpass = row.current_email_password || process.env.GMAIL_APP_PASSWORD || null
+    acct.totp = row.totp_secret || null
+    acct.proxy = row.proxy_url || null
+    log('kuyruktan alindi:', row.username, '| id:', row.id)
+  }
+
   if (!acct.user || !acct.pass) { console.error('kullanim: --user <u> --pass <p> --mail <adres> --mailpass <app-pass>'); process.exit(1) }
 
-  const { ctx, page } = await openSession(profileId(acct.user))
+  const { ctx, page } = await openSession(profileId(acct.user), acct.proxy)
+  const keepOpen = !a.includes('--exit')
   try {
     await login(page, acct)
+    if (row) await require('./lib/db').patch(row.id, { step: 'login_done', error_message: null }).catch(() => {})
     await page.bringToFront().catch(() => {})
     log('hesap yonetim ekranindayim, snapshot aliyorum')
     await readRun(page).catch((e) => log('okuma hatasi:', e.message))
-    log('HAZIR — ekranda bekliyorum, Ctrl+C ile cik')
-    setInterval(() => {}, 1 << 30)
+    if (keepOpen) { log('HAZIR — ekranda bekliyorum, Ctrl+C ile cik'); setInterval(() => {}, 1 << 30) }
+    else { log('TAMAM'); await ctx.close().catch(() => {}) }
   } catch (e) {
     log('HATA:', e.message)
+    if (row) {
+      const attempts = Number(row.attempts || 0) + 1
+      const retry = attempts < Number(process.env.MAX_ATTEMPTS || 3) && !/reddedildi/i.test(e.message)
+      await require('./lib/db').patch(row.id, {
+        status: retry ? 'pending' : 'failed', attempts, step: null,
+        error_message: e.message.slice(0, 300)
+      }).catch(() => {})
+    }
     await page.bringToFront().catch(() => {})
-    setInterval(() => {}, 1 << 30)
+    if (keepOpen) setInterval(() => {}, 1 << 30)
+    else await ctx.close().catch(() => {})
     throw e
   }
 }
