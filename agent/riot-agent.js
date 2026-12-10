@@ -49,7 +49,9 @@ function parseProxy(raw) {
   } catch (e) { return null }
 }
 
-async function openSession() {
+async function openSession(sub, proxyUrl) {
+  const dir = sub ? path.join(PROFILE, sub) : PROFILE
+  fs.mkdirSync(dir, { recursive: true })
   const base = {
     headless: process.env.HEADLESS === '1',
     viewport: { width: 1440, height: 900 },
@@ -57,15 +59,15 @@ async function openSession() {
     timezoneId: process.env.TZ_ID || 'Europe/Istanbul',
     args: ['--no-first-run', '--no-default-browser-check'],
     ...(process.env.USER_AGENT ? { userAgent: process.env.USER_AGENT } : {}),
-    ...(process.env.PROXY ? { proxy: parseProxy(process.env.PROXY) } : {})
+    ...((proxyUrl || process.env.PROXY) ? { proxy: parseProxy(proxyUrl || process.env.PROXY) } : {})
   }
   const channel = (process.env.BROWSER_CHANNEL || 'chrome').trim()
   let ctx
   try {
-    ctx = await chromium.launchPersistentContext(PROFILE, channel && channel !== 'chromium' ? { ...base, channel } : base)
+    ctx = await chromium.launchPersistentContext(dir, channel && channel !== 'chromium' ? { ...base, channel } : base)
   } catch (e) {
     log('chrome kanali acilmadi, gomulu chromium:', e.message.slice(0, 80))
-    ctx = await chromium.launchPersistentContext(PROFILE, base)
+    ctx = await chromium.launchPersistentContext(dir, base)
   }
   const pages = ctx.pages()
   const page = pages[pages.length - 1] || await ctx.newPage()
@@ -87,6 +89,20 @@ async function apiGet(page, p, etag) {
     if (r.status !== 304 && ct.includes('json')) out.json = await r.json().catch(() => null)
     return out
   }, [p, etag])
+}
+
+async function apiSend(page, method, p, body) {
+  return page.evaluate(async ([method, p, body]) => {
+    const csrf = document.querySelector('meta[name="csrf-token"]')
+    const headers = { Accept: 'application/json', 'Content-Type': 'application/json' }
+    if (csrf) headers['csrf-token'] = csrf.getAttribute('content')
+    const r = await fetch(p, { method, credentials: 'include', headers, body: body ? JSON.stringify(body) : undefined })
+    const ct = r.headers.get('content-type') || ''
+    const out = { status: r.status, ct }
+    if (ct.includes('json')) out.json = await r.json().catch(() => null)
+    else out.text = (await r.text().catch(() => '')).slice(0, 300)
+    return out
+  }, [method, p, body])
 }
 
 async function notify(text) {
@@ -308,5 +324,7 @@ async function main() {
   }
 }
 
+module.exports = { BASE, openSession, ensureLogin, apiSend, apiGet, log, readRun }
+
 process.on('SIGINT', () => { log('durduruldu'); process.exit(0) })
-main().catch((e) => { console.error('FATAL:', e.message); process.exit(e.message.includes('LOGIN_REQUIRED') ? 2 : 1) })
+if (require.main === module) main().catch((e) => { console.error('FATAL:', e.message); process.exit(e.message.includes('LOGIN_REQUIRED') ? 2 : 1) })

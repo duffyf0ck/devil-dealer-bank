@@ -4,7 +4,8 @@
   "private": true,
   "main": "agent.js",
   "scripts": {
-    "start": "node riot-login.js --claim --exit"
+    "start": "node riot-login.js --claim --exit",
+    "enqueue": "node tools/queue-add.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.106.2",
