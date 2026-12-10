@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useCallback, useRef } from 'react'
-import { X, Copy, Check, Eye, EyeOff, Pencil } from 'lucide-react'
+import { X, Copy, Check, Eye, EyeOff, Pencil, Diamond, CircleDot, Flame } from 'lucide-react'
 import { Account, AccountStatus } from '@/types'
 import { useCopy } from '@/hooks/use-copy'
 import { useBombaTimer } from '@/hooks/use-bomba-timer'
@@ -45,7 +45,7 @@ function CredRow({
     }}>
       {/* Label */}
       <span style={{
-        fontFamily: 'var(--font-pixel)', fontSize: '6px',
+        fontFamily: 'var(--font-mono)', fontSize: '11px', fontWeight: 600,
         color: 'var(--mid-fg)', letterSpacing: '0.1em',
         width: '52px', flexShrink: 0, textTransform: 'uppercase',
       }}>{label}</span>
@@ -161,7 +161,7 @@ export function AccountDetailModal({
           </span>
           <StatusBadge status={account.status} />
           {account.status === 'bomba' && account.bomba_marked_at && (
-            <span className={cn('timer', isPulsing && 'crit')} style={{ fontFamily: 'var(--font-pixel)', fontSize: '8px', color: 'var(--pink)' }}>
+            <span className={cn('timer', isPulsing && 'crit')} style={{ fontFamily: 'var(--font-pixel)', fontSize: '9px', color: 'var(--pink)' }}>
               ⏱ {elapsed}{days >= 7 && <span style={{ color: 'var(--gold)' }}> ▲{days}G</span>}
             </span>
           )}
@@ -195,14 +195,14 @@ export function AccountDetailModal({
           {account.has_battlepass && (
             <>
               <span style={{ color: 'var(--border)', fontFamily: 'var(--font-mono)' }}>·</span>
-              <span style={{ fontFamily: 'var(--font-pixel)', fontSize: '7px', color: 'var(--gold)' }}>BP ✓</span>
+              <span style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', fontWeight: 600, color: 'var(--gold)', display: 'inline-flex', alignItems: 'center', gap: '3px' }}>BP <Check size={12} strokeWidth={3} aria-hidden="true" /></span>
             </>
           )}
         </div>
 
         {/* ── Credentials ── */}
         <div style={{ padding: '4px 20px 0' }}>
-          <div style={{ fontFamily: 'var(--font-pixel)', fontSize: '6px', color: 'var(--dim-fg)', letterSpacing: '0.12em', padding: '10px 0 4px', textTransform: 'uppercase' }}>
+          <div style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', fontWeight: 600, color: 'var(--mid-fg)', letterSpacing: '0.12em', padding: '10px 0 4px', textTransform: 'uppercase' }}>
             KREDENSİYELLER
           </div>
           <CredRow label="USER"  value={account.username}       copyKey={`du-user-${account.id}`}  />
@@ -219,7 +219,7 @@ export function AccountDetailModal({
         }}>
           <PriceChip label="ALIŞ"  value={`$${account.buy_price_usd}`}  color="var(--mid-fg)" />
           <PriceChip label="SATIŞ" value={`$${account.sell_price_usd}`} color="var(--text)" />
-          <PriceChip label="KÂR"   value={`+$${account.profit_usd}`}    color={account.profit_usd > 0 ? 'var(--green)' : 'var(--mid-fg)'} />
+          <PriceChip label="KÂR"   value={`${account.profit_usd < 0 ? '−' : '+'}$${Math.abs(account.profit_usd).toLocaleString()}`}    color={account.profit_usd > 0 ? 'var(--green)' : account.profit_usd < 0 ? 'var(--pink)' : 'var(--mid-fg)'} />
         </div>
 
         {/* ── Skins + Tags ── */}
@@ -227,7 +227,7 @@ export function AccountDetailModal({
           <div style={{ padding: '12px 20px', borderBottom: '1px solid var(--border-dim)' }}>
             {account.skins.length > 0 && (
               <div style={{ marginBottom: account.tags.length > 0 ? '8px' : 0 }}>
-                <div style={{ fontFamily: 'var(--font-pixel)', fontSize: '6px', color: 'var(--dim-fg)', letterSpacing: '0.1em', marginBottom: '6px' }}>SKİNLER</div>
+                <div style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', fontWeight: 600, color: 'var(--mid-fg)', letterSpacing: '0.1em', marginBottom: '6px' }}>SKİNLER</div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px' }}>
                   {account.skins.map(s => (
                     <span key={s.id} style={{
@@ -241,7 +241,7 @@ export function AccountDetailModal({
             )}
             {account.tags.length > 0 && (
               <div>
-                <div style={{ fontFamily: 'var(--font-pixel)', fontSize: '6px', color: 'var(--dim-fg)', letterSpacing: '0.1em', marginBottom: '6px' }}>ETİKETLER</div>
+                <div style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', fontWeight: 600, color: 'var(--mid-fg)', letterSpacing: '0.1em', marginBottom: '6px' }}>ETİKETLER</div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px' }}>
                   {account.tags.map(t => (
                     <span key={t.id} className="tag">{t.tag_name}</span>
@@ -255,7 +255,7 @@ export function AccountDetailModal({
         {/* ── Notes ── */}
         {account.notes && (
           <div style={{ padding: '12px 20px', borderBottom: '1px solid var(--border-dim)' }}>
-            <div style={{ fontFamily: 'var(--font-pixel)', fontSize: '6px', color: 'var(--dim-fg)', letterSpacing: '0.1em', marginBottom: '6px' }}>NOT</div>
+            <div style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', fontWeight: 600, color: 'var(--mid-fg)', letterSpacing: '0.1em', marginBottom: '6px' }}>NOT</div>
             <p style={{ fontFamily: 'var(--font-mono)', fontSize: '12px', color: 'var(--text-dim)', margin: 0 }}>{account.notes}</p>
           </div>
         )}
@@ -269,7 +269,7 @@ export function AccountDetailModal({
           padding: '12px 20px 16px',
         }}>
           {/* Copy all */}
-          <button onClick={handleCopyAll} className="ghost-btn ghost-btn-purple" style={{ fontSize: '10px' }}>
+          <button onClick={handleCopyAll} className="ghost-btn ghost-btn-purple" style={{ fontSize: '11px' }}>
             <Copy size={12} /> TÜM BİLGİLER
           </button>
 
@@ -281,25 +281,25 @@ export function AccountDetailModal({
               <button onClick={() => { onMarkBomba(account.id); onClose() }}
                 className="bomba-btn-small">BOMBA</button>
               <button onClick={() => { onMarkReserved(account.id); onClose() }}
-                className="ghost-btn ghost-btn-gold" style={{ fontSize: '10px' }}>◆ REZERVE</button>
+                className="ghost-btn ghost-btn-gold" style={{ fontSize: '11px' }}><Diamond size={13} aria-hidden="true" /> REZERVE</button>
             </>
           )}
           {account.status === 'bomba' && (
             <button onClick={() => { onMoveToStock(account.id); onClose() }}
-              className="ghost-btn ghost-btn-green" style={{ fontSize: '10px' }}>✕ BOMBA KALDIR</button>
+              className="ghost-btn ghost-btn-green" style={{ fontSize: '11px' }}><X size={13} aria-hidden="true" /> BOMBA KALDIR</button>
           )}
           {account.status === 'reserved' && (
             <button onClick={() => { onMoveToStock(account.id); onClose() }}
-              className="ghost-btn ghost-btn-green" style={{ fontSize: '10px' }}>● STOKA AL</button>
+              className="ghost-btn ghost-btn-green" style={{ fontSize: '11px' }}><CircleDot size={13} aria-hidden="true" /> STOKA AL</button>
           )}
           {account.status !== 'sold' && (
             <button onClick={() => { onMarkSold(account.id); onClose() }}
-              className="flame-btn-small" style={{ padding: '8px 14px' }}>🔥 SAT</button>
+              className="flame-btn-small" style={{ padding: '8px 14px' }}><Flame size={13} aria-hidden="true" /> SAT</button>
           )}
 
           {/* Edit */}
           <button onClick={() => { onEdit(account.id); onClose() }}
-            className="ghost-btn" style={{ fontSize: '10px' }}>
+            className="ghost-btn" style={{ fontSize: '11px' }}>
             <Pencil size={12} /> DÜZENLE
           </button>
         </div>
@@ -315,7 +315,7 @@ function PriceChip({ label, value, color }: { label: string; value: string; colo
       background: 'var(--border-dim)', padding: '8px 12px', flex: 1,
       border: '1px solid var(--border)',
     }}>
-      <span style={{ fontFamily: 'var(--font-pixel)', fontSize: '5.5px', color: 'var(--mid-fg)', letterSpacing: '0.1em' }}>{label}</span>
+      <span style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', fontWeight: 600, color: 'var(--mid-fg)', letterSpacing: '0.1em' }}>{label}</span>
       <span style={{ fontFamily: 'var(--font-pixel)', fontSize: '10px', color }}>{value}</span>
     </div>
   )
