@@ -1,0 +1,19 @@
+# Third-party skills and generated design docs: not project code
+.claude/
+design-system/
+
+# Dependencies, builds, logs
+node_modules/
+agent/node_modules/
+agent/logs/
+agent/screenshots/
+.next/
+public/
+
+# Secrets
+.env*
+agent/.env*
+
+# Lockfiles
+package-lock.json
+agent/package-lock.json

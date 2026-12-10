@@ -190,13 +190,13 @@ export function SkinPicker({ selected, onChange }: SkinPickerProps) {
           <div style={{ overflowY: 'auto', flex: 1 }}>
             {loading ? (
               <div style={{ padding: '16px', textAlign: 'center',
-                fontFamily: 'var(--font-pixel)', fontSize: '7px',
+                fontFamily: 'var(--font-mono)', fontSize: '11px', fontWeight: 600,
                 color: 'var(--mid-fg)', letterSpacing: '0.1em' }}>
                 YÜKLENİYOR...
               </div>
             ) : filtered.length === 0 ? (
               <div style={{ padding: '16px', textAlign: 'center',
-                fontFamily: 'var(--font-pixel)', fontSize: '7px',
+                fontFamily: 'var(--font-mono)', fontSize: '11px', fontWeight: 600,
                 color: 'var(--mid-fg)', letterSpacing: '0.1em' }}>
                 SKIN BULUNAMADI
               </div>
@@ -255,7 +255,7 @@ export function SkinPicker({ selected, onChange }: SkinPickerProps) {
                       </span>
                       <span style={{
                         display: 'block',
-                        fontFamily: 'var(--font-pixel)', fontSize: '6px',
+                        fontFamily: 'var(--font-mono)', fontSize: '11px', fontWeight: 600,
                         color: tierColor, opacity: 0.8, letterSpacing: '0.08em',
                         marginTop: '2px',
                       }}>
@@ -266,7 +266,7 @@ export function SkinPicker({ selected, onChange }: SkinPickerProps) {
                     {/* Seçili işareti */}
                     {isSelected && (
                       <span style={{
-                        fontFamily: 'var(--font-pixel)', fontSize: '7px',
+                        fontFamily: 'var(--font-mono)', fontSize: '11px', fontWeight: 600,
                         color: 'var(--purple)', letterSpacing: '0.1em', flexShrink: 0,
                       }}>
                         ✓
@@ -282,7 +282,7 @@ export function SkinPicker({ selected, onChange }: SkinPickerProps) {
           <div style={{
             padding: '5px 10px',
             borderTop: '1px solid var(--border-dim)',
-            fontFamily: 'var(--font-pixel)', fontSize: '6px',
+            fontFamily: 'var(--font-mono)', fontSize: '11px', fontWeight: 600,
             color: 'var(--mid-fg)', letterSpacing: '0.08em',
             display: 'flex', justifyContent: 'space-between',
           }}>

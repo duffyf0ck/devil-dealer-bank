@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
-import { X, Trash2, RefreshCw, Clock, CheckCircle, XCircle, Loader2 } from 'lucide-react'
+import { X, Trash2, RefreshCw, Clock, CheckCircle, XCircle, Loader2, Zap, AlertTriangle, Check } from 'lucide-react'
 
 interface RawAccount {
   id: string
@@ -158,8 +158,8 @@ export function RawQueueModal({ open, onClose }: Props) {
           display: 'flex', alignItems: 'center', gap: '10px',
           padding: '18px 20px 14px', borderBottom: '1px solid var(--border-dim)',
         }}>
-          <span style={{ fontFamily: 'var(--font-pixel)', fontSize: '8px', color: 'var(--blue)', letterSpacing: '0.1em' }}>
-            ⚡ HAM HESAP İŞLEYİCİ
+          <span style={{ fontFamily: 'var(--font-pixel)', fontSize: '9px', color: 'var(--blue)', letterSpacing: '0.1em' }}>
+            <Zap size={14} aria-hidden="true" style={{ display: 'inline', verticalAlign: '-2px' }} /> HAM HESAP İŞLEYİCİ
           </span>
           <span style={{ flex: 1 }} />
           <button onClick={onClose} className="icon-btn"><X size={10} /></button>
@@ -173,7 +173,7 @@ export function RawQueueModal({ open, onClose }: Props) {
               onClick={() => { setTab(t); if (t === 'queue') loadQueue() }}
               style={{
                 flex: 1, padding: '10px',
-                fontFamily: 'var(--font-pixel)', fontSize: '7px', letterSpacing: '0.1em',
+                fontFamily: 'var(--font-mono)', fontSize: '11px', fontWeight: 600, letterSpacing: '0.1em',
                 background: tab === t ? 'var(--border-dim)' : 'transparent',
                 border: 'none', cursor: 'pointer',
                 color: tab === t ? 'var(--blue)' : 'var(--mid-fg)',
@@ -227,7 +227,7 @@ export function RawQueueModal({ open, onClose }: Props) {
             </RawGrid>
 
             <div style={{ borderTop: '1px dashed var(--border-dim)', paddingTop: '14px' }}>
-              <div style={{ fontFamily: 'var(--font-pixel)', fontSize: '6px', color: 'var(--dim-fg)', letterSpacing: '0.1em', marginBottom: '12px' }}>
+              <div style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', fontWeight: 600, color: 'var(--mid-fg)', letterSpacing: '0.1em', marginBottom: '12px' }}>
                 DEĞİŞTİRİLECEK BİLGİLER
               </div>
               <RawGrid>
@@ -241,7 +241,7 @@ export function RawQueueModal({ open, onClose }: Props) {
                       onClick={() => set('target_password', 'Vinegar.42')}
                       style={{
                         position: 'absolute', right: '6px', top: '50%', transform: 'translateY(-50%)',
-                        fontFamily: 'var(--font-pixel)', fontSize: '5px', padding: '2px 5px',
+                        fontFamily: 'var(--font-mono)', fontSize: '11px', fontWeight: 600, padding: '2px 5px',
                         background: 'var(--purple-dim)', border: '1px solid var(--purple)',
                         color: 'var(--purple)', cursor: 'pointer',
                       }}
@@ -268,13 +268,13 @@ export function RawQueueModal({ open, onClose }: Props) {
             </RawField>
 
             {error && (
-              <p style={{ fontFamily: 'var(--font-pixel)', fontSize: '6px', color: 'var(--pink)', letterSpacing: '0.08em' }}>{error}</p>
+              <p style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', fontWeight: 600, color: 'var(--pink)', letterSpacing: '0.08em' }}>{error}</p>
             )}
 
             <div style={{ display: 'flex', gap: '8px', paddingTop: '4px', borderTop: '1px dashed var(--border-dim)' }}>
               <button type="button" onClick={onClose} className="ghost-btn" style={{ flex: 1 }}>İPTAL</button>
               <button type="submit" disabled={saving} className="flame-btn-small" style={{ flex: 2, padding: '10px 14px', opacity: saving ? 0.6 : 1 }}>
-                {saving ? 'KUYRUĞA EKLENİYOR...' : '⚡ KUYRUĞA EKLE'}
+                {saving ? 'KUYRUĞA EKLENİYOR...' : 'KUYRUĞA EKLE'}
               </button>
             </div>
           </form>
@@ -291,7 +291,7 @@ export function RawQueueModal({ open, onClose }: Props) {
                     background: 'var(--border-dim)', border: '1px solid var(--border)',
                   }}>
                     <div style={{ fontFamily: 'var(--font-pixel)', fontSize: '11px', color: meta.color }}>{count}</div>
-                    <div style={{ fontFamily: 'var(--font-pixel)', fontSize: '5px', color: 'var(--dim-fg)', marginTop: '2px' }}>{meta.label}</div>
+                    <div style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', fontWeight: 600, color: 'var(--mid-fg)', marginTop: '2px' }}>{meta.label}</div>
                   </div>
                 )
               })}
@@ -315,7 +315,7 @@ export function RawQueueModal({ open, onClose }: Props) {
 
             {/* Queue list */}
             {queue.length === 0 ? (
-              <div style={{ textAlign: 'center', padding: '32px 0', fontFamily: 'var(--font-pixel)', fontSize: '7px', color: 'var(--dim-fg)' }}>
+              <div style={{ textAlign: 'center', padding: '32px 0', fontFamily: 'var(--font-mono)', fontSize: '11px', fontWeight: 600, color: 'var(--mid-fg)' }}>
                 KUYRUK BOŞ
               </div>
             ) : (
@@ -335,7 +335,7 @@ export function RawQueueModal({ open, onClose }: Props) {
                         <span style={{ fontFamily: 'var(--font-mono)', fontSize: '13px', color: 'var(--text)', flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                           {r.username}
                         </span>
-                        <span style={{ fontFamily: 'var(--font-pixel)', fontSize: '6px', color: meta.color }}>{meta.label}</span>
+                        <span style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', fontWeight: 600, color: meta.color }}>{meta.label}</span>
                         {r.status === 'failed' && (
                           <button onClick={() => handleRetry(r.id)} className="ghost-btn ghost-btn-gold" style={{ fontSize: '9px', padding: '3px 8px' }}>
                             TEKRAR
@@ -353,12 +353,12 @@ export function RawQueueModal({ open, onClose }: Props) {
                       </div>
                       {r.error_message && (
                         <div style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', color: 'var(--pink)', marginTop: '4px', paddingLeft: '21px' }}>
-                          ⚠ {r.error_message}
+                          <AlertTriangle size={12} aria-hidden="true" style={{ display: 'inline', verticalAlign: '-2px' }} /> {r.error_message}
                         </div>
                       )}
                       {r.status === 'done' && r.result_account_id && (
-                        <div style={{ fontFamily: 'var(--font-pixel)', fontSize: '6px', color: 'var(--green)', marginTop: '6px', paddingLeft: '21px' }}>
-                          ✓ STOKA ALINDI
+                        <div style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', fontWeight: 600, color: 'var(--green)', marginTop: '6px', paddingLeft: '21px' }}>
+                          <Check size={12} aria-hidden="true" style={{ display: 'inline', verticalAlign: '-2px' }} /> STOKA ALINDI
                         </div>
                       )}
                     </div>
@@ -376,7 +376,7 @@ export function RawQueueModal({ open, onClose }: Props) {
 function RawField({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
-      <span style={{ fontFamily: 'var(--font-pixel)', fontSize: '6px', color: 'var(--dim-fg)', letterSpacing: '0.1em' }}>{label}</span>
+      <span style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', fontWeight: 600, color: 'var(--mid-fg)', letterSpacing: '0.1em' }}>{label}</span>
       {children}
     </div>
   )

@@ -200,7 +200,7 @@ export function AddAccountModal({ open, onClose, onSaved, editAccount }: AddAcco
 
         {/* Header */}
         <div className="flex items-center gap-3 px-5 pt-5 pb-4 border-b border-dashed border-[var(--border-dim)]">
-          <span className="font-pixel text-[8px] text-[var(--purple)] tracking-widest">
+          <span className="font-pixel text-[9px] text-[var(--purple)] tracking-widest">
             {isEdit ? 'HESAP DÜZENLE' : 'YENİ HESAP'}
           </span>
           {isEdit && (
@@ -235,7 +235,7 @@ export function AddAccountModal({ open, onClose, onSaved, editAccount }: AddAcco
             </Field>
             <div className="flex flex-col gap-1">
               <div className="flex items-center justify-between">
-                <span className="font-pixel text-[6px] text-[var(--dim-fg)] tracking-widest">PASSWORD *</span>
+                <span className="font-mono text-[11px] font-semibold text-[var(--mid-fg)] tracking-widest">PASSWORD *</span>
                 <button
                   type="button"
                   onClick={() => set('password', 'Vinegar.42')}
@@ -294,7 +294,7 @@ export function AddAccountModal({ open, onClose, onSaved, editAccount }: AddAcco
             <input type="checkbox" checked={form.has_battlepass}
               onChange={e => set('has_battlepass', e.target.checked)}
               className="accent-[var(--gold)]" />
-            <span className="font-pixel text-[7px] text-[var(--text-dim)] tracking-widest">BATTLEPASS VAR</span>
+            <span className="font-mono text-[11px] font-semibold text-[var(--text-dim)] tracking-widest">BATTLEPASS VAR</span>
           </label>
 
           {/* Prices */}
@@ -310,7 +310,7 @@ export function AddAccountModal({ open, onClose, onSaved, editAccount }: AddAcco
                 onChange={e => set('sell_price_usd', e.target.value)} placeholder="0" />
             </Field>
             <div className="flex flex-col gap-1">
-              <span className="font-pixel text-[6px] text-[var(--dim-fg)] tracking-widest">KÂR</span>
+              <span className="font-mono text-[11px] font-semibold text-[var(--mid-fg)] tracking-widest">KÂR</span>
               <span className="font-pixel text-[10px]"
                 style={{ color: profit !== '—' && parseFloat(profit) > 0 ? 'var(--green)' : 'var(--mid-fg)' }}>
                 {profit !== '—' ? `$${profit}` : '—'}
@@ -328,7 +328,7 @@ export function AddAccountModal({ open, onClose, onSaved, editAccount }: AddAcco
 
           {/* Tags */}
           <div>
-            <span className="font-pixel text-[6px] text-[var(--dim-fg)] tracking-widest block mb-2">ETİKETLER</span>
+            <span className="font-mono text-[11px] font-semibold text-[var(--mid-fg)] tracking-widest block mb-2">ETİKETLER</span>
             <div className="flex flex-wrap gap-1.5 mb-2">
               {allTags.map(tag => (
                 <button
@@ -370,7 +370,7 @@ export function AddAccountModal({ open, onClose, onSaved, editAccount }: AddAcco
           </Field>
 
           {error && (
-            <p className="font-pixel text-[6px] text-[var(--pink)] tracking-widest">{error}</p>
+            <p className="font-mono text-[11px] font-semibold text-[var(--pink)] tracking-widest">{error}</p>
           )}
 
           {/* Actions */}
@@ -380,7 +380,7 @@ export function AddAccountModal({ open, onClose, onSaved, editAccount }: AddAcco
               style={{ padding: '10px 14px', opacity: saving ? 0.6 : 1 }}>
               {saving
                 ? (isEdit ? 'GÜNCELLENİYOR...' : 'KAYDEDİLİYOR...')
-                : (isEdit ? '✏️ GÜNCELLE' : '🔥 KAYDET')
+                : (isEdit ? 'GÜNCELLE' : 'KAYDET')
               }
             </button>
           </div>
@@ -393,7 +393,7 @@ export function AddAccountModal({ open, onClose, onSaved, editAccount }: AddAcco
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex flex-col gap-1">
-      <span className="font-pixel text-[6px] text-[var(--dim-fg)] tracking-widest">{label}</span>
+      <span className="font-mono text-[11px] font-semibold text-[var(--mid-fg)] tracking-widest">{label}</span>
       {children}
     </div>
   )
