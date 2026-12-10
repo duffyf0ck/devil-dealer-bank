@@ -102,26 +102,28 @@ async function login(page, acct) {
   if (await isLoggedIn(page)) { log('oturum zaten acik'); return }
   await dismissCookies(page)
 
-  await human.waitAny(page, [USER, PASS, HCAP], 30000)
-  await captcha.handle(page, { label: 'login', proxy: acct.proxy })
+  await human.waitAny(page, [USER, PASS], 30000)
 
   if (await page.locator(USER).first().isVisible().catch(() => false)) {
-    await human.type(page.locator(USER).first(), acct.user)
+    await page.locator(USER).first().fill(acct.user).catch(() => {})
     log('kullanici adi yazildi')
-    await human.idle(page)
   }
 
   if (!(await page.locator(PASS).first().isVisible().catch(() => false))) {
     await page.locator(USER).first().press('Enter').catch(() => {})
     log('kullanici adi gonderildi')
-    await human.waitAny(page, [PASS, HCAP], 25000)
-    await captcha.handle(page, { label: 'login', proxy: acct.proxy })
+    await human.waitAny(page, [PASS], 25000)
   }
 
   if (!(await page.locator(PASS).first().isVisible().catch(() => false))) throw new Error('sifre alani acilmadi')
-  await human.type(page.locator(PASS).first(), acct.pass)
+  await page.locator(PASS).first().fill(acct.pass).catch(() => {})
   log('sifre yazildi')
-  await human.idle(page)
+
+  if (await captcha.detect(page)) {
+    log('captcha submit oncesi')
+    await captcha.handle(page, { label: 'login', proxy: acct.proxy })
+  }
+
   await submit(page)
   log('giris gonderildi |', page.url())
 

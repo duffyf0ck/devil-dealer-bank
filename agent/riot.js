@@ -41,6 +41,9 @@ async function verifyFresh(page, row, expectedEmail) {
 
 async function processAccount(row, db) {
   const targetPassword = row.target_password && row.target_password.length >= 10 ? row.target_password : generatePassword()
+  try { await require('./lib/mailbox').verify(row.current_email, row.current_email_password) }
+  catch (e) { throw new Error('MAIL_ERISIM: ' + String(e.message).slice(0, 160)) }
+
   const session = await openSession(pid(row.username), row.proxy_url)
   const page = session.page
   const ctx = { proxy: session.proxy, db }
@@ -49,6 +52,12 @@ async function processAccount(row, db) {
   try {
     if (!(await isLoggedIn(page))) await login(page, acct(row))
     if (!row.step) await db.patch(row.id, { step: 'login_done' })
+
+    if (process.env.LOGIN_ONLY === '1') {
+      await shot(page, 'account')
+      log('hesap yonetim ekranina ulasildi, giris modu')
+      return { password: row.password, email: row.current_email, emailPassword: row.current_email_password }
+    }
 
     if (row.step !== 'password_done') {
       stage = 'password'

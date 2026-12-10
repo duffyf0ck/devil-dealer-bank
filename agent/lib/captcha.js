@@ -6,36 +6,62 @@ const ARKOSE = 'iframe[src*="arkoselabs"], iframe[src*="funcaptcha"]'
 const HINT = 'text=/verify you are (a )?human|complete the .*path|drag the/i'
 
 async function detect(page) {
-  for (const [sel, kind] of [[HCAP, 'hcaptcha'], [ARKOSE, 'arkose']]) {
-    const l = page.locator(sel).first()
-    if (await l.isVisible().catch(() => false)) return kind
+  const hit = await page.evaluate(() => {
+    const visible = (el) => {
+      const r = el.getBoundingClientRect()
+      if (r.width < 40 || r.height < 40) return false
+      if (el.checkVisibility && !el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) return false
+      return true
+    }
+    for (const f of document.querySelectorAll('iframe')) {
+      const src = String(f.src || '')
+      if (!/hcaptcha/.test(src)) continue
+      if (!visible(f)) continue
+      if (/frame=challenge/.test(src)) return 'challenge'
+      if (f.getBoundingClientRect().width > 80) return 'widget'
+    }
+    return null
+  }).catch(() => null)
+  if (hit) return 'hcaptcha'
+
+  for (const sel of [ARKOSE]) {
+    if (await page.locator(sel).first().isVisible().catch(() => false)) return 'arkose'
   }
+  if (await page.locator('text=/click the (item|object|image)|select all (the )?/i').first().isVisible().catch(() => false)) return 'hcaptcha'
   if (await page.locator(HINT).first().isVisible().catch(() => false)) return 'unknown'
   return null
 }
 
 async function siteKey(page) {
   for (let i = 0; i < 20; i++) {
+    const visibleKey = await page.evaluate(() => {
+      const frames = Array.from(document.querySelectorAll('iframe')).filter((f) => {
+        const r = f.getBoundingClientRect()
+        return r.width > 40 && r.height > 40
+      })
+      for (const f of frames) {
+        const src = String(f.src || '')
+        const m = src.match(/sitekey=([^&#]+)/)
+        if (m) return decodeURIComponent(m[1])
+      }
+      return null
+    }).catch(() => null)
+    if (visibleKey) { console.log('    [2captcha] sitekey kaynagi: gorunur iframe'); return visibleKey }
+
     const attr = await page.evaluate(() => {
       const el = document.querySelector('[data-sitekey]')
       return el ? el.getAttribute('data-sitekey') : null
     }).catch(() => null)
-    if (attr) return attr
+    if (attr) { console.log('    [2captcha] sitekey kaynagi: data-sitekey'); return attr }
 
-    const fromIframe = await page.evaluate(() => {
+    const anyFrame = await page.evaluate(() => {
       for (const f of document.querySelectorAll('iframe')) {
         const m = String(f.src || '').match(/sitekey=([^&#]+)/)
         if (m) return decodeURIComponent(m[1])
       }
       return null
     }).catch(() => null)
-    if (fromIframe) return fromIframe
-
-    const fromHtml = await page.evaluate(() => {
-      const m = document.documentElement.innerHTML.match(/sitekey["'=:\s]+([a-f0-9-]{30,45})/i)
-      return m ? m[1] : null
-    }).catch(() => null)
-    if (fromHtml) return fromHtml
+    if (anyFrame) { console.log('    [2captcha] sitekey kaynagi: herhangi iframe'); return anyFrame }
 
     if (i === 5) console.log('    [2captcha] sitekey bekleniyor...')
     await page.waitForTimeout(500)
@@ -180,9 +206,18 @@ async function handle(page, opts) {
   if (process.env.TWOCAPTCHA_KEY || process.env.CAPSOLVER_KEY) {
     try {
       await (process.env.TWOCAPTCHA_KEY ? solve2captcha(page, o.proxy) : solve(page, o.proxy))
+      let ok = false
       for (let i = 0; i < 12; i++) {
-        if ((await token(page)).length > 20) { log('[' + label + '] token enjekte edildi'); return 'solved' }
+        if ((await token(page)).length > 20) { ok = true; break }
         await page.waitForTimeout(500)
+      }
+      if (ok) {
+        log('[' + label + '] token enjekte edildi, widget kapanmasini bekle')
+        for (let i = 0; i < 8; i++) {
+          if (!(await detect(page))) break
+          await page.waitForTimeout(500)
+        }
+        return 'solved'
       }
       log('[' + label + '] token dogrulanamadi, manuel')
     } catch (e) {
