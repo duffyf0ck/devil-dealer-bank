@@ -5,6 +5,24 @@ Ham hesap kuyruğundan otomatik Riot girişi. Giriş sonrası hesap yönetim ekr
 ## Akış
 `raw_accounts` satırı → claim → kullanıcı adı → şifre → hCaptcha (2Captcha) → 2FA kodu (IMAP) → `account.riotgames.com` → snapshot → çıkış.
 
+## Tetikleyici: kuyruğa ekle = giriş
+"Ham hesapta kuyruğa ekle" tek komuttur; ayrı `npm start` beklenmez:
+
+```
+npm run enqueue -- --user U --pass P --mail M --mailpass MP
+```
+
+Satır eklenir, aynı satır `claimById` ile atomik olarak alınır (`status='pending'` guard'ı), `riot-login.js` içindeki `runRow(row)` girişi yapar, snapshot alır ve hesap yönetim ekranında bekler.
+
+| Bayrak | Etki |
+|---|---|
+| `--no-login` | Sadece kuyruğa ekle (eski davranış), exit 0 |
+| `--exit` | Giriş sonrası tarayıcıyı kapat ve çık |
+| `--keep-open` | Ekranda bekle (varsayılan) |
+| `--totp T`, `--notes N` | Satıra yazılır |
+
+Satır zaten başka bir `npm start` tarafından alındıysa `zaten isleniyor` yazılır, exit 0. Tek seferlik kurulum: `sql/02_claim_by_id.sql` (RPC `claim_raw_account_by_id`); kurulmamışsa aynı guard'lı tek UPDATE kullanılır.
+
 ## Gereksinimler
 `.env`:
 - `SUPABASE_URL`, `SUPABASE_KEY` — kuyruk
@@ -15,9 +33,12 @@ Ham hesap kuyruğundan otomatik Riot girişi. Giriş sonrası hesap yönetim ekr
 `npx patchright install chrome` bir kez çalıştırılmalı.
 
 ## Komutlar
-- `npm start` — claim + giriş + snapshot, bitince kapanır
-- `npm run login -- --user U --pass P --mail M --mailpass MP` — tek hesap
-- `npm run enqueue -- --user U --pass P --mail M --mailpass MP` — kuyruğa ekle
+- `npm run listen` — kuyruğu dinler; panelden “Ham hesap ekle” ile eklenen her satır birkaç saniye içinde alınıp giriş yapılır (`POLL_SEC`, vars. 5). Aynı kullanıcı adından ikinci satır `failed` işaretlenir.
+- `npm start` — en eski pending'i claim + giriş + snapshot, ekranda bekler (`--exit` ile kapanır)
+- `npm run login -- --user U --pass P --mail M --mailpass MP` — tek hesap, kuyruğa dokunmaz
+- `npm run login -- --claim` — `npm start` ile aynı
+- `npm run enqueue -- --user U --pass P --mail M --mailpass MP` — kuyruğa ekle + hemen giriş
+- `npm run enqueue -- --no-login -- --user U ...` — sadece kuyruğa ekle
 - `npm run watch` — aralıklı sadece okuma
 - `npm run legacy` — eski DOM akışı (agent.js)
 
@@ -25,11 +46,12 @@ Ham hesap kuyruğundan otomatik Riot girişi. Giriş sonrası hesap yönetim ekr
 `0` başarılı | `1` hata | `2` giriş doğrulanamadı | `3` kuyruk boş
 
 ## Yapı
-- `riot-login.js` — giriş akışı, claim, checkpoint
+- `riot-login.js` — giriş akışı (`login`), satır işleme (`runRow`), claim, checkpoint
 - `riot-agent.js` — oturum, API okuma, snapshot, rapor
 - `lib/captcha.js` — hCaptcha tespiti, 2Captcha, token enjeksiyonu, manuel yedek
 - `lib/mailbox.js` — IMAP çözücü (MX, sağlayıcı tablosu, Spam taraması)
-- `tools/` — kuyruk ekleme, requeue, mail testi
+- `tools/` — kuyruk ekleme (+ otomatik giriş), requeue, mail testi
+- `sql/` — `raw_accounts` uzantıları, `claim_raw_account_by_id` RPC
 - `tools/patches/` — uygulanmış yamalar (tarihsel)
 - `lib/legacy/` — kullanılmayan eski modüller
 

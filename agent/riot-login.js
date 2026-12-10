@@ -1,7 +1,7 @@
 'use strict'
 require('dotenv').config()
 const crypto = require('crypto')
-const { BASE, openSession, readRun, log } = require('./riot-agent')
+const { BASE, openSession, readRun, apiGet, log } = require('./riot-agent')
 const human = require('./lib/human')
 const mailbox = require('./lib/mailbox')
 const totp = require('./lib/totp')
@@ -26,7 +26,10 @@ function onAuthPage(url) {
 
 async function isLoggedIn(page) {
   if (page.url().indexOf('account.riotgames.com') === -1) return false
-  return page.locator('a[href*="logout"], button:has-text("Sign out"), text=/sign out/i').first().isVisible().catch(() => false)
+  if (await page.locator('a[href*="logout"], button:has-text("Sign out"), text=/sign out/i').first().isVisible().catch(() => false)) return true
+  // Cikis linki menude gizli olabilir: riot-agent.ensureLogin ile ayni API dogrulamasi
+  const probe = await apiGet(page, '/api/account/v1/user').catch(() => null)
+  return !!(probe && probe.status === 200 && probe.json)
 }
 
 async function dismissCookies(page) {
@@ -204,37 +207,42 @@ async function login(page, acct) {
   log('GIRIS BASARILI')
 }
 
-async function main() {
-  const a = process.argv.slice(2)
-  const arg = (k) => (a.includes(k) ? a[a.indexOf(k) + 1] : null)
-
-  const acct = {
-    user: arg('--user') || process.env.RIOT_USER,
-    pass: arg('--pass') || process.env.RIOT_PASS,
-    mail: arg('--mail') || process.env.RIOT_MAIL,
-    mailpass: arg('--mailpass') || process.env.GMAIL_APP_PASSWORD,
-    totp: arg('--totp') || process.env.RIOT_TOTP || null
+// raw_accounts satirindan giris bilgisi (claim yolu ile birebir ayni eslestirme)
+function acctFromRow(row) {
+  return {
+    user: row.username,
+    pass: row.password,
+    mail: row.current_email || null,
+    mailpass: row.current_email_password || process.env.GMAIL_APP_PASSWORD || null,
+    totp: row.totp_secret || null,
+    proxy: row.proxy_url || null
   }
+}
 
-  let row = null
-  if (a.includes('--claim')) {
-    const db = require('./lib/db')
-    await db.releaseStuck(Number(process.env.STUCK_MINUTES || 20)).catch(() => {})
-    row = await db.claim()
-    if (!row) { console.log('kuyrukta bekleyen hesap yok'); process.exit(3) }
-    acct.user = row.username
-    acct.pass = row.password
-    acct.mail = row.current_email || null
-    acct.mailpass = row.current_email_password || process.env.GMAIL_APP_PASSWORD || null
-    acct.totp = row.totp_secret || null
-    acct.proxy = row.proxy_url || null
-    log('kuyruktan alindi:', row.username, '| id:', row.id)
+// Hata: attempts +1, MAX_ATTEMPTS'ta (varsayilan 3) ya da 'reddedildi'de failed, aksi halde pending.
+// Satir processing'de kilitli birakilmaz.
+async function failRow(row, e) {
+  if (!row) return
+  const attempts = Number(row.attempts || 0) + 1
+  const retry = attempts < Number(process.env.MAX_ATTEMPTS || 3) && !/reddedildi/i.test(e.message)
+  await require('./lib/db').patch(row.id, {
+    status: retry ? 'pending' : 'failed', attempts, step: null,
+    error_message: e.message.slice(0, 300)
+  }).catch(() => {})
+}
+
+// Claim sonrasi blok: openSession -> login -> step=login_done -> readRun snapshot -> basari/hata -> ctx.close
+// row null ise (dogrudan --user ile giris) kuyruga hic dokunulmaz.
+async function run(acct, row, { keepOpen = true, closeOnError = false } = {}) {
+  let session
+  try {
+    session = await openSession(profileId(acct.user), acct.proxy)
+  } catch (e) {
+    log('HATA:', e.message)
+    await failRow(row, e)
+    throw e
   }
-
-  if (!acct.user || !acct.pass) { console.error('kullanim: --user <u> --pass <p> --mail <adres> --mailpass <app-pass>'); process.exit(1) }
-
-  const { ctx, page } = await openSession(profileId(acct.user), acct.proxy)
-  const keepOpen = !a.includes('--exit')
+  const { ctx, page } = session
   try {
     await login(page, acct)
     if (row) await require('./lib/db').patch(row.id, { step: 'login_done', error_message: null }).catch(() => {})
@@ -245,22 +253,79 @@ async function main() {
     else { log('TAMAM'); await ctx.close().catch(() => {}) }
   } catch (e) {
     log('HATA:', e.message)
-    if (row) {
-      const attempts = Number(row.attempts || 0) + 1
-      const retry = attempts < Number(process.env.MAX_ATTEMPTS || 3) && !/reddedildi/i.test(e.message)
-      await require('./lib/db').patch(row.id, {
-        status: retry ? 'pending' : 'failed', attempts, step: null,
-        error_message: e.message.slice(0, 300)
-      }).catch(() => {})
-    }
+    await failRow(row, e)
     await page.bringToFront().catch(() => {})
-    if (keepOpen) setInterval(() => {}, 1 << 30)
+    if (keepOpen && !closeOnError) setInterval(() => {}, 1 << 30)
     else await ctx.close().catch(() => {})
     throw e
   }
 }
 
-module.exports = { login, isLoggedIn }
+// Claim edilmis (status=processing) bir raw_accounts satiri icin otomatik giris.
+// keepOpen varsayilan true: basarida hesap yonetim ekraninda bekler.
+async function runRow(row, opts) {
+  if (!row || !row.id) throw new Error('runRow: gecersiz satir')
+  const acct = acctFromRow(row)
+  if (!acct.user || !acct.pass) {
+    const e = new Error('satirda kullanici adi/sifre yok')
+    await failRow(row, e)
+    throw e
+  }
+  return run(acct, row, opts)
+}
+
+async function main() {
+  const a = process.argv.slice(2)
+  const arg = (k) => (a.includes(k) ? a[a.indexOf(k) + 1] : null)
+  const keepOpen = !a.includes('--exit')
+
+  // Kuyruk dinleyici: panelden (ya da enqueue --no-login ile) eklenen her pending satiri sirayla alir.
+  if (a.includes('--loop')) {
+    const db = require('./lib/db')
+    const every = Number(process.env.POLL_SEC || 5) * 1000
+    await db.releaseStuck(Number(process.env.STUCK_MINUTES || 20)).catch(() => {})
+    const active = new Set()
+    log('kuyruk dinleniyor (' + every / 1000 + 'sn), Ctrl+C ile cik')
+    for (;;) {
+      const row = await db.claim().catch((e) => { log('claim hatasi:', e.message); return null })
+      if (!row) { await new Promise((r) => setTimeout(r, every)); continue }
+      const key = String(row.username || '').toLowerCase()
+      if (active.has(key)) {
+        log('ayni hesap zaten acik, tekrar satir atlandi:', row.username, '| id:', row.id)
+        await db.patch(row.id, { status: 'failed', step: null, error_message: 'ayni hesap bu agentta zaten acik (tekrar satir)' }).catch(() => {})
+        continue
+      }
+      log('kuyruktan alindi:', row.username, '| id:', row.id)
+      active.add(key)
+      const ok = await runRow(row, { keepOpen, closeOnError: true }).then(() => true, (e) => { log('satir basarisiz:', e.message); return false })
+      if (!keepOpen || !ok) active.delete(key) // hata: pencere kapandi, profil serbest; tekrar denenebilir
+      if (!ok) await new Promise((r) => setTimeout(r, every))
+    }
+  }
+
+  if (a.includes('--claim')) {
+    const db = require('./lib/db')
+    await db.releaseStuck(Number(process.env.STUCK_MINUTES || 20)).catch(() => {})
+    const row = await db.claim()
+    if (!row) { console.log('kuyrukta bekleyen hesap yok'); process.exit(3) }
+    log('kuyruktan alindi:', row.username, '| id:', row.id)
+    const acct = acctFromRow(row)
+    if (!acct.user || !acct.pass) { console.error('kullanim: --user <u> --pass <p> --mail <adres> --mailpass <app-pass>'); process.exit(1) }
+    return runRow(row, { keepOpen })
+  }
+
+  const acct = {
+    user: arg('--user') || process.env.RIOT_USER,
+    pass: arg('--pass') || process.env.RIOT_PASS,
+    mail: arg('--mail') || process.env.RIOT_MAIL,
+    mailpass: arg('--mailpass') || process.env.GMAIL_APP_PASSWORD,
+    totp: arg('--totp') || process.env.RIOT_TOTP || null
+  }
+  if (!acct.user || !acct.pass) { console.error('kullanim: --user <u> --pass <p> --mail <adres> --mailpass <app-pass>'); process.exit(1) }
+  return run(acct, null, { keepOpen })
+}
+
+module.exports = { login, isLoggedIn, runRow }
 
 process.on('SIGINT', () => { log('durduruldu'); process.exit(0) })
 if (require.main === module) main().catch((e) => { console.error('FATAL:', e.message); process.exit(1) })
