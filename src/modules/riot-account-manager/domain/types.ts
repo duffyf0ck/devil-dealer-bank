@@ -16,6 +16,8 @@ export interface AccountRecord {
   currentEmailHint: string | null
   currentEmailEnc: string | null
   currentPasswordEnc: string | null
+  /** Mail (IMAP) password — read only internally for the auto sign-in 2FA code. Never revealed. */
+  currentEmailPasswordEnc: string | null
   mailboxId: string | null
   lastKnownStatus: AccountLastKnownStatus
   lastSuccessAt: string | null
@@ -166,6 +168,7 @@ export interface NewAccountRecord {
   currentEmailHint: string | null
   currentEmailEnc: string | null
   currentPasswordEnc: string | null
+  currentEmailPasswordEnc: string | null
 }
 
 /** Direct account edits (PATCH /accounts/:id) — only allowed without an open operation. */
@@ -173,6 +176,7 @@ export interface AccountUpdate {
   region?: RiotRegion
   currentEmailHint?: string | null
   currentEmailEnc?: string | null
+  currentEmailPasswordEnc?: string | null
   currentPasswordEnc?: string | null
 }
 

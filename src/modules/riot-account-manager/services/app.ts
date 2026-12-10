@@ -7,6 +7,7 @@ import { KeyedMutex } from '../infra/keyed-mutex'
 import type { Logger } from '../infra/logger'
 import { SlidingWindowRateLimiter } from '../infra/rate-limit'
 import type { EmailProvider } from '../providers/email/EmailProvider'
+import type { MailCodeReader } from '../providers/mail-code/ImapCodeReader'
 import type { AccountRepository } from '../repositories/account.repository'
 import type { MailboxRepository } from '../repositories/mailbox.repository'
 import type { OperationRepository } from '../repositories/operation.repository'
@@ -37,6 +38,8 @@ export interface RiotAmAppDeps {
   identity: IdentityProvider
   provider: EmailProvider
   driver: RiotWebDriver
+  /** Reads the Riot e-mail 2FA code over IMAP during auto sign-in. Optional. */
+  mailReader?: MailCodeReader
   passwordPolicy?: PasswordPolicy
   /** When set, the module runs in single-operator local mode. */
   localOperator?: LocalOperator | null
@@ -81,6 +84,7 @@ export function createRiotAmApp(deps: RiotAmAppDeps): RiotAmApp {
     operations: deps.repositories.operations,
     provider: deps.provider,
     driver: deps.driver,
+    mailReader: deps.mailReader,
     cipher: deps.cipher,
     auth,
     events,

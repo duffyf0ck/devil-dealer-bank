@@ -38,6 +38,7 @@ export const addAccountSchema = z.strictObject({
   region: z.enum(RIOT_REGIONS),
   currentEmail: email.optional(),
   currentPassword: accountPassword.optional(),
+  currentEmailPassword: accountPassword.optional(),
 }) satisfies z.ZodType<AddAccountRequest>
 
 export const updateAccountSchema = z
@@ -45,6 +46,7 @@ export const updateAccountSchema = z
     region: z.enum(RIOT_REGIONS).optional(),
     currentEmail: email.nullable().optional(),
     currentPassword: accountPassword.nullable().optional(),
+    currentEmailPassword: accountPassword.nullable().optional(),
   })
   .refine(value => Object.values(value).some(item => item !== undefined), 'empty update') satisfies z.ZodType<UpdateAccountRequest>
 

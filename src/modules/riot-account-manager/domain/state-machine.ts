@@ -124,6 +124,8 @@ export function allowedActions(op: OperationRecord): OperationAction[] {
     case 'AUTHENTICATION_REQUIRED':
     case 'VERIFICATION_REQUIRED':
       actions.push('open-portal', 'check-session')
+      // The system can sign in itself while the operator has not yet done so.
+      if (op.sessionVerifiedAt === null) actions.push('auto-login')
       // ── @ref:riot-after-login ── First steps the server offers once the sign-in is verified.
       if (op.sessionVerifiedAt !== null && resumeTargetOf(op) === null) actions.push('generate-email', 'set-email')
       break

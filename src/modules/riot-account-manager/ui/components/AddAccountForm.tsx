@@ -27,6 +27,7 @@ export function AddAccountForm({ account, onClose, onSaved }: AddAccountFormProp
   const [region, setRegion] = useState<string>(account?.region ?? 'EU')
   const [currentEmail, setCurrentEmail] = useState('')
   const [currentPassword, setCurrentPassword] = useState('')
+  const [currentEmailPassword, setCurrentEmailPassword] = useState('')
   const [clearEmail, setClearEmail] = useState(false)
   const [clearPassword, setClearPassword] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
@@ -55,6 +56,7 @@ export function AddAccountForm({ account, onClose, onSaved }: AddAccountFormProp
       else if (email) body.currentEmail = email
       if (clearPassword) body.currentPassword = null
       else if (currentPassword) body.currentPassword = currentPassword
+      if (currentEmailPassword) body.currentEmailPassword = currentEmailPassword
       if (Object.keys(body).length === 0) {
         setError('Kaydedilecek bir değişiklik yok.')
         return
@@ -64,6 +66,7 @@ export function AddAccountForm({ account, onClose, onSaved }: AddAccountFormProp
       const body: AddAccountRequest = { riotUsername: riotUsername.trim(), region: region as RiotRegion }
       if (email) body.currentEmail = email
       if (currentPassword) body.currentPassword = currentPassword
+      if (currentEmailPassword) body.currentEmailPassword = currentEmailPassword
       save = () => riotAmApi.createAccount(body)
     }
 
@@ -71,6 +74,7 @@ export function AddAccountForm({ account, onClose, onSaved }: AddAccountFormProp
     try {
       const result = await save()
       setCurrentPassword('')
+      setCurrentEmailPassword('')
       onSaved(result.account)
     } catch (err) {
       setError(describeError(err))
@@ -191,6 +195,25 @@ export function AddAccountForm({ account, onClose, onSaved }: AddAccountFormProp
               Kayıtlı şifreyi kaldır
             </label>
           ) : null}
+        </div>
+
+        <div className="flex flex-col gap-1">
+          <FieldLabel htmlFor="riot-am-mailpass">Mail şifresi (otomatik giriş · 2FA)</FieldLabel>
+          <input
+            id="riot-am-mailpass"
+            className="pixel-input w-full"
+            type="password"
+            autoComplete="new-password"
+            maxLength={MAX_SECRET_LENGTH}
+            value={currentEmailPassword}
+            onChange={event => setCurrentEmailPassword(event.target.value)}
+            placeholder={isEdit ? 'değiştirmek için girin' : 'isteğe bağlı · Gmail uygulama şifresi'}
+            style={{ textTransform: 'none' }}
+          />
+          <p className="font-mono" style={{ fontSize: 10, color: 'var(--text-dim)', lineHeight: 1.4 }}>
+            Sistem giriş yaparken Riot&apos;un e-posta koduna buradan erişir. Gmail için normal şifre değil
+            <strong> uygulama şifresi</strong> gerekir. Şifreli saklanır, hiçbir yere gösterilmez.
+          </p>
         </div>
 
         {isEdit && account?.openOperationId ? (

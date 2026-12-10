@@ -18,6 +18,7 @@ export type CipherTable = 'riot_accounts' | 'riot_operations' | 'riot_mailboxes'
 export type CipherField =
   | 'current_email'
   | 'current_password'
+  | 'current_email_password'
   | 'new_email'
   | 'new_password'
   | 'previous_password'

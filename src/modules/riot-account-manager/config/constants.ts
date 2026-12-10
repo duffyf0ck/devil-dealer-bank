@@ -25,6 +25,46 @@ export const RIOT_CODE_INPUT_SELECTORS: readonly string[] = [
   'input[name="verificationCode"]',
 ]
 
+// ── Auto sign-in (Riot auth host) ─────────────────────────────────────────
+// The system fills username + password on Riot's sign-in page and types the e-mail 2FA code
+// (read from IMAP). Captcha and any non-code challenge stay with the operator. Heuristics carried
+// over from agent/riot-login.js; not verified against live Riot pages.
+export const RIOT_SIGNIN_USERNAME_SELECTORS: readonly string[] = [
+  'input[name="username"]',
+  'input[autocomplete="username"]',
+]
+export const RIOT_SIGNIN_PASSWORD_SELECTORS: readonly string[] = [
+  'input[name="password"]',
+  'input[type="password"]',
+]
+export const RIOT_SIGNIN_SUBMIT_SELECTORS: readonly string[] = [
+  'button[type="submit"]',
+]
+/** Riot sign-in loop timings. */
+export const SIGNIN_STEP_WAIT_MS = 30_000
+export const SIGNIN_SETTLE_MS = 90_000
+
+// ── IMAP (auto sign-in 2FA code) ──────────────────────────────────────────
+export const IMAP_CONNECT_TIMEOUT_MS = 9_000
+export const IMAP_POLL_INTERVAL_MS = 4_000
+/** How long to wait for the Riot 2FA code to arrive in the inbox. */
+export const IMAP_CODE_WAIT_MS = 180_000
+export const IMAP_PROVIDERS: Readonly<Record<string, readonly (readonly [string, number])[]>> = {
+  'gmail.com': [['imap.gmail.com', 993]],
+  'googlemail.com': [['imap.gmail.com', 993]],
+  'outlook.com': [['outlook.office365.com', 993]],
+  'hotmail.com': [['outlook.office365.com', 993]],
+  'live.com': [['outlook.office365.com', 993]],
+  'yahoo.com': [['imap.mail.yahoo.com', 993]],
+  'icloud.com': [['imap.mail.me.com', 993]],
+  'me.com': [['imap.mail.me.com', 993]],
+  'yandex.com': [['imap.yandex.com', 993]],
+  'mail.ru': [['imap.mail.ru', 993]],
+  'gmx.com': [['imap.gmx.com', 993]],
+  'zoho.com': [['imap.zoho.com', 993]],
+  'aol.com': [['imap.aol.com', 993]],
+}
+
 // ── Form automation on the signed-in portal (after the operator's own sign-in) ──
 // Heuristics carried over from agent/riot.js; not verified against live Riot pages. When none
 // match, the driver reports `form_not_found` and the operator completes the step by hand.
