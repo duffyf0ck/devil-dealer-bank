@@ -57,7 +57,7 @@ async function openSession(sub, proxyUrl) {
     viewport: { width: 1440, height: 900 },
     locale: 'en-US',
     timezoneId: process.env.TZ_ID || 'Europe/Istanbul',
-    args: ['--no-first-run', '--no-default-browser-check'],
+    args: ['--no-first-run', '--no-default-browser-check', '--hide-crash-restore-bubble'],
     ...(process.env.USER_AGENT ? { userAgent: process.env.USER_AGENT } : {}),
     ...((proxyUrl || process.env.PROXY) ? { proxy: parseProxy(proxyUrl || process.env.PROXY) } : {})
   }

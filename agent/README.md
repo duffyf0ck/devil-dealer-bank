@@ -1,30 +1,39 @@
-# Devil Dealer Agent v2
+# Devil Dealer Agent v3
 
-Ham Riot hesabı → yeni cPanel mailbox → şifre değişimi → email değişimi → doğrulama → stok.
+Ham hesap kuyruğundan otomatik Riot girişi. Giriş sonrası hesap yönetim ekranında durur, hesap özetini snapshot olarak kaydeder.
 
-## Kurulum
-1. `sql/01_extend_raw_accounts.sql` dosyasını Supabase'de bir kez çalıştır.
-2. `.env.example` → `.env`, doldur.
-3. `npm i && npx patchright install chrome`
-4. `npm start`
+## Akış
+`raw_accounts` satırı → claim → kullanıcı adı → şifre → hCaptcha (2Captcha) → 2FA kodu (IMAP) → `account.riotgames.com` → snapshot → çıkış.
 
-## Katmanlar
-- **Önleme:** patchright + hesap başına kalıcı profil + sticky residential proxy + tutarlı fingerprint.
-- **Otomatik çözüm:** CapSolver üzerinden hCaptcha/Arkose token, proxy'li task, form enjeksiyonu.
-- **Düşüş:** `CAPSOLVER_KEY` yoksa pencere öne alınır, `MANUAL_CAPTCHA_TIMEOUT_SEC` kadar beklenir, akış devam eder.
+## Gereksinimler
+`.env`:
+- `SUPABASE_URL`, `SUPABASE_KEY` — kuyruk
+- `TWOCAPTCHA_KEY` — hCaptcha
+- `GMAIL_APP_PASSWORD` — Gmail için yedek uygulama şifresi
+- `BROWSER_CHANNEL=chrome`, `HEADLESS=0`
 
-## State machine
-`login → login_done → password_done → email_done → verified`
+`npx patchright install chrome` bir kez çalıştırılmalı.
 
-Şifre değiştiği anda `raw_accounts.password` yeni şifreye yazılır; crash sonrası retry doğru şifreyle sürer.
-`claim_raw_account()` atomik sahiplenir, `release_stuck_raw_accounts()` 20 dk sonra kilitleri açar.
+## Komutlar
+- `npm start` — claim + giriş + snapshot, bitince kapanır
+- `npm run login -- --user U --pass P --mail M --mailpass MP` — tek hesap
+- `npm run enqueue -- --user U --pass P --mail M --mailpass MP` — kuyruğa ekle
+- `npm run watch` — aralıklı sadece okuma
+- `npm run legacy` — eski DOM akışı (agent.js)
 
-## v2 değişiklikleri
-- imap.js sözdizimi hatası giderildi → lib/mailbox.js
-- captcha tespiti + solver + manuel fallback
-- TOTP 2FA desteği
-- email akışı doğru sıraya alındı (mevcut mail kodu → yeni mail onay linki)
-- değişim sonrası re-login doğrulaması
-- proxy / kalıcı profil / fingerprint sertleştirme
-- atomik kuyruk, stuck-reaper, checkpoint, otomatik şifre üretimi
-- cPanel local-part sanitizasyonu, hesap kodu için sequence
+## Çıkış kodları
+`0` başarılı | `1` hata | `2` giriş doğrulanamadı | `3` kuyruk boş
+
+## Yapı
+- `riot-login.js` — giriş akışı, claim, checkpoint
+- `riot-agent.js` — oturum, API okuma, snapshot, rapor
+- `lib/captcha.js` — hCaptcha tespiti, 2Captcha, token enjeksiyonu, manuel yedek
+- `lib/mailbox.js` — IMAP çözücü (MX, sağlayıcı tablosu, Spam taraması)
+- `tools/` — kuyruk ekleme, requeue, mail testi
+- `tools/patches/` — uygulanmış yamalar (tarihsel)
+- `lib/legacy/` — kullanılmayan eski modüller
+
+## Notlar
+- Profil `data/profile/<hash>` — hesap başına izole, cihaz 30 gün hatırlanır
+- Şifre/kod loglanmaz, `data/` commit edilmez
+- Şifre ve email değiştirme henüz yok, sadece giriş + okuma
