@@ -5,6 +5,7 @@ const { BASE, openSession, readRun, log } = require('./riot-agent')
 const human = require('./lib/human')
 const mailbox = require('./lib/mailbox')
 const totp = require('./lib/totp')
+const captcha = require('./lib/captcha')
 
 const USER = 'input[name="username"]'
 const PASS = 'input[name="password"]'
@@ -12,6 +13,7 @@ const CODE = 'input[name="code"], input[autocomplete="one-time-code"], input[max
 const SUBMIT = 'button[type="submit"]'
 const ERR = '[class*="error"]:visible, [role="alert"]:visible'
 const HCAP = 'iframe[src*="hcaptcha.com"]'
+const CODE_HINT = 'text=/verification (required|code)|enter the code|check your (email|inbox)/i'
 
 const profileId = (u) => crypto.createHash('sha1').update(String(u).toLowerCase()).digest('hex').slice(0, 16)
 
@@ -66,6 +68,28 @@ async function captchaManual(page, label) {
   throw new Error('captcha cozulmedi')
 }
 
+async function codeBox(page) {
+  for (const sel of [CODE, 'input[type="text"]:visible', 'input:not([type]):visible', 'input[type="tel"]:visible']) {
+    const l = page.locator(sel).first()
+    if (await l.isVisible().catch(() => false)) return l
+  }
+  return null
+}
+
+async function fillCode(page, code) {
+  const segs = page.locator('input[maxlength="1"]:visible')
+  const n = await segs.count().catch(() => 0)
+  if (n >= 4) {
+    await segs.first().click().catch(() => {})
+    await page.keyboard.type(code, { delay: 90 })
+    return true
+  }
+  const box = await codeBox(page)
+  if (!box) return false
+  await human.type(box, code)
+  return true
+}
+
 async function submit(page) {
   const btn = page.locator(SUBMIT).first()
   if (await btn.isVisible().catch(() => false)) await human.clickHuman(page, btn).catch(() => {})
@@ -79,7 +103,7 @@ async function login(page, acct) {
   await dismissCookies(page)
 
   await human.waitAny(page, [USER, PASS, HCAP], 30000)
-  await captchaManual(page, 'login')
+  await captcha.handle(page, { label: 'login', proxy: acct.proxy })
 
   if (await page.locator(USER).first().isVisible().catch(() => false)) {
     await human.type(page.locator(USER).first(), acct.user)
@@ -91,7 +115,7 @@ async function login(page, acct) {
     await page.locator(USER).first().press('Enter').catch(() => {})
     log('kullanici adi gonderildi')
     await human.waitAny(page, [PASS, HCAP], 25000)
-    await captchaManual(page, 'login')
+    await captcha.handle(page, { label: 'login', proxy: acct.proxy })
   }
 
   if (!(await page.locator(PASS).first().isVisible().catch(() => false))) throw new Error('sifre alani acilmadi')
@@ -101,39 +125,62 @@ async function login(page, acct) {
   await submit(page)
   log('giris gonderildi |', page.url())
 
-  for (let i = 1; i <= 5; i++) {
-    const hit = await human.waitAny(page, [HCAP, CODE, ERR, 'a[href*="logout"]'], 30000)
+  let cachedCode = null
+  let cachedAt = 0
+
+  for (let i = 1; i <= 8; i++) {
+    const hit = await human.waitAny(page, [HCAP, CODE, CODE_HINT, ERR, 'a[href*="logout"]'], 90000)
     log('sonuc ' + i + ':', hit || 'yok')
-    if (!hit) break
+    if (!hit) {
+      if (onAuthPage(page.url()) && i < 8) { log('ekran gelmedi, beklemeye devam'); continue }
+      break
+    }
 
-    if (hit === HCAP) { await captchaManual(page, 'login'); await submit(page); continue }
+    if (hit === HCAP) { await captcha.handle(page, { label: 'login', proxy: acct.proxy }); await submit(page); continue }
 
-    if (hit === CODE) {
+    if (hit === CODE || hit === CODE_HINT) {
       log('2FA kodu isteniyor')
-      let code = null
-      if (acct.totp) code = totp.code(acct.totp)
+      let code = cachedCode && Date.now() - cachedAt < 90000 ? cachedCode : null
+      if (code) log('onbellekteki kod kullaniliyor')
+      if (!code && acct.totp) code = totp.code(acct.totp)
       else if (acct.mail && acct.mailpass) {
-        const got = await mailbox.waitForRiot(acct.mail, acct.mailpass, { since: Date.now() - 120000, timeoutMs: 150000 })
+        const got = await mailbox.waitForRiot(acct.mail, acct.mailpass, { since: Date.now() - 600000, timeoutMs: 300000 })
         code = typeof got === 'string' ? got : null
+        if (code) { cachedCode = code; cachedAt = Date.now() }
       }
-      if (!code) throw new Error('2FA kodu alinamadi')
+      if (!code) throw new Error('2FA kodu alinamadi (imap)')
       log('2FA kodu alindi')
-      await human.type(page.locator(CODE).first(), code)
+      const cb = page.locator('input[type="checkbox"]').first()
+      if (await cb.isVisible().catch(() => false)) { await cb.check().catch(() => {}) }
+
+      const filled = await fillCode(page, code)
+      if (!filled) { log('kod alani bulunamadi'); await page.waitForTimeout(2000); continue }
+
+      const segs = page.locator('input[maxlength="1"]:visible')
+      const nseg = await segs.count().catch(() => 0)
+      if (nseg >= 4) {
+        const lastVal = await segs.nth(nseg - 1).inputValue().catch(() => '')
+        if (!lastVal) { await segs.first().click().catch(() => {}); await page.keyboard.type(code, { delay: 140 }) }
+      }
+
+      await page.waitForTimeout(700)
+      await page.keyboard.press('Enter').catch(() => {})
       await submit(page)
+      await page.waitForTimeout(2500)
       continue
     }
 
     if (hit === ERR) {
       const t = (await page.locator(ERR).first().innerText().catch(() => '')) || ''
       log('hata metni:', t.trim().slice(0, 120))
-      if (/captcha/i.test(t)) { await captchaManual(page, 'login'); continue }
+      if (/captcha/i.test(t)) { await captcha.handle(page, { label: 'login', proxy: acct.proxy }); continue }
       if (/credentials|password|username/i.test(t)) throw new Error('giris reddedildi: ' + t.trim())
     }
 
     if (await isLoggedIn(page)) break
   }
 
-  await page.waitForURL('**/account.riotgames.com/**', { timeout: 45000 }).catch(() => {})
+  await page.waitForURL('**/account.riotgames.com/**', { timeout: 60000 }).catch(() => {})
   if (!(await isLoggedIn(page))) throw new Error('giris dogrulanamadi (' + page.url() + ')')
   log('GIRIS BASARILI')
 }

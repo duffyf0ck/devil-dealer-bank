@@ -1,159 +1,195 @@
 'use strict'
-const { logStep } = require('./util')
-const human = require('./human')
+const { log } = require('./util')
 
-const HCAPTCHA_IFRAME = 'iframe[src*="hcaptcha.com"]'
-const ARKOSE_IFRAME = 'iframe[src*="arkoselabs"], iframe[src*="funcaptcha"]'
-const HUMAN_HINT = 'text=/verify you are (a )?human/i'
+const HCAP = 'iframe[src*="hcaptcha.com"]'
+const ARKOSE = 'iframe[src*="arkoselabs"], iframe[src*="funcaptcha"]'
+const HINT = 'text=/verify you are (a )?human|complete the .*path|drag the/i'
 
 async function detect(page) {
-  for (const sel of [HCAPTCHA_IFRAME, ARKOSE_IFRAME]) {
-    const loc = page.locator(sel).first()
-    if (await loc.count().catch(() => 0)) {
-      if (await loc.isVisible().catch(() => false)) {
-        return sel === HCAPTCHA_IFRAME ? 'hcaptcha' : 'arkose'
-      }
-    }
+  for (const [sel, kind] of [[HCAP, 'hcaptcha'], [ARKOSE, 'arkose']]) {
+    const l = page.locator(sel).first()
+    if (await l.isVisible().catch(() => false)) return kind
   }
-  if (await page.locator(HUMAN_HINT).first().isVisible().catch(() => false)) return 'unknown'
+  if (await page.locator(HINT).first().isVisible().catch(() => false)) return 'unknown'
   return null
 }
 
-async function hcaptchaSiteKey(page) {
-  const fromAttr = await page.evaluate(() => {
-    const el = document.querySelector('[data-sitekey]')
-    return el ? el.getAttribute('data-sitekey') : null
-  }).catch(() => null)
-  if (fromAttr) return fromAttr
-  return page.evaluate(() => {
-    const f = Array.from(document.querySelectorAll('iframe')).find(i => i.src.indexOf('hcaptcha.com') !== -1)
-    if (!f) return null
-    const m = f.src.match(/sitekey=([^&#]+)/)
-    return m ? decodeURIComponent(m[1]) : null
-  }).catch(() => null)
+async function siteKey(page) {
+  for (let i = 0; i < 20; i++) {
+    const attr = await page.evaluate(() => {
+      const el = document.querySelector('[data-sitekey]')
+      return el ? el.getAttribute('data-sitekey') : null
+    }).catch(() => null)
+    if (attr) return attr
+
+    const fromIframe = await page.evaluate(() => {
+      for (const f of document.querySelectorAll('iframe')) {
+        const m = String(f.src || '').match(/sitekey=([^&#]+)/)
+        if (m) return decodeURIComponent(m[1])
+      }
+      return null
+    }).catch(() => null)
+    if (fromIframe) return fromIframe
+
+    const fromHtml = await page.evaluate(() => {
+      const m = document.documentElement.innerHTML.match(/sitekey["'=:\s]+([a-f0-9-]{30,45})/i)
+      return m ? m[1] : null
+    }).catch(() => null)
+    if (fromHtml) return fromHtml
+
+    if (i === 5) console.log('    [2captcha] sitekey bekleniyor...')
+    await page.waitForTimeout(500)
+  }
+  return null
 }
 
-async function capSolverCreate(payload) {
-  const res = await fetch('https://api.capsolver.com/createTask', {
+async function token(page) {
+  return page.evaluate(() => {
+    const t = document.querySelector('[name="h-captcha-response"], #h-captcha-response, textarea[name="g-recaptcha-response"]')
+    return t ? t.value : ''
+  }).catch(() => '')
+}
+
+async function post(pathname, body) {
+  const r = await fetch('https://api.capsolver.com/' + pathname, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ clientKey: process.env.CAPSOLVER_KEY, task: payload })
+    body: JSON.stringify(body)
   })
-  return res.json()
+  return r.json()
 }
 
-async function capSolverPoll(taskId, timeoutMs = 120000) {
-  const deadline = Date.now() + timeoutMs
-  while (Date.now() < deadline) {
-    await new Promise(r => setTimeout(r, 4000))
-    const res = await fetch('https://api.capsolver.com/getTaskResult', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ clientKey: process.env.CAPSOLVER_KEY, taskId })
-    })
-    const data = await res.json()
-    if (data.status === 'ready') return data.solution
-    if (data.status === 'failed' || data.errorId) throw new Error(`CapSolver: ${data.errorDescription || data.errorId}`)
+async function poll(id, ms) {
+  const end = Date.now() + (ms || 150000)
+  while (Date.now() < end) {
+    await new Promise((r) => setTimeout(r, 4000))
+    const d = await post('getTaskResult', { clientKey: process.env.CAPSOLVER_KEY, taskId: id })
+    if (d.status === 'ready') return d.solution.gRecaptchaResponse || d.solution.token
+    if (d.status === 'failed' || d.errorId) throw new Error(d.errorDescription || String(d.errorId))
   }
-  throw new Error('CapSolver zaman aşımı')
+  throw new Error('solver zaman asimi')
 }
 
-function proxyFields(proxy) {
-  if (!proxy) return {}
-  try {
-    const u = new URL(proxy.server)
-    const out = { proxyType: u.protocol.replace(':', ''), proxyAddress: u.hostname, proxyPort: Number(u.port) }
-    if (proxy.username) { out.proxyLogin = proxy.username; out.proxyPassword = proxy.password }
-    return out
-  } catch (e) { return {} }
-}
-
-async function injectHcaptcha(page, token) {
-  await page.evaluate((t) => {
-    const fire = (el) => {
-      el.value = t
+async function inject(page, t) {
+  await page.evaluate((tok) => {
+    const set = (el) => {
+      el.value = tok
       el.dispatchEvent(new Event('input', { bubbles: true }))
       el.dispatchEvent(new Event('change', { bubbles: true }))
     }
-    document.querySelectorAll('textarea[name="h-captcha-response"], textarea[name="g-recaptcha-response"], input[name="h-captcha-response"], input[name="g-recaptcha-response"]').forEach(fire)
-  }, token)
-}
-
-async function injectArkose(page, token) {
-  await page.evaluate((t) => {
-    const fire = (el) => {
-      el.value = t
-      el.dispatchEvent(new Event('input', { bubbles: true }))
-      el.dispatchEvent(new Event('change', { bubbles: true }))
-    }
-    document.querySelectorAll('input[name="fc-token"], #FunCaptcha-Token, input[name="funcaptcha-token"], textarea[name="fc-token"]').forEach(fire)
-  }, token)
-}
-
-/** Dönüş: 'none' | 'solved' | 'manual' */
-async function handle(page, opts) {
-  const options = opts || {}
-  const label = options.label || 'captcha'
-  const proxy = options.proxy || null
-
-  const kind = await detect(page)
-  if (!kind) return 'none'
-
-  logStep(label, `captcha tespit edildi: ${kind}`)
-
-  if (process.env.CAPSOLVER_KEY) {
+    document.querySelectorAll('[name="h-captcha-response"], #h-captcha-response, [name="g-recaptcha-response"], #g-recaptcha-response').forEach(set)
+    const holder = document.querySelector('[data-callback]')
+    const cb = holder && holder.getAttribute('data-callback')
+    if (cb && typeof window[cb] === 'function') { try { window[cb](tok) } catch (e) {} }
     try {
-      let solution
-      if (kind === 'hcaptcha') {
-        const siteKey = await hcaptchaSiteKey(page)
-        if (!siteKey) throw new Error('hCaptcha sitekey okunamadı')
-        const task = Object.assign({
-          type: proxy ? 'HCaptchaTask' : 'HCaptchaTaskProxyLess',
-          websiteURL: page.url(),
-          websiteKey: siteKey,
-          userAgent: await page.evaluate(() => navigator.userAgent)
-        }, proxyFields(proxy))
-        const created = await capSolverCreate(task)
-        if (created.errorId) throw new Error(created.errorDescription)
-        solution = await capSolverPoll(created.taskId)
-        const token = solution.gRecaptchaResponse || solution.token
-        if (!token) throw new Error('hCaptcha token boş')
-        await injectHcaptcha(page, token)
-      } else {
-        const task = Object.assign({
-          type: proxy ? 'FunCaptchaTask' : 'FunCaptchaTaskProxyLess',
-          websiteURL: page.url(),
-          websitePublicKey: process.env.ARKOSE_PUBLIC_KEY
-        }, proxyFields(proxy))
-        const created = await capSolverCreate(task)
-        if (created.errorId) throw new Error(created.errorDescription)
-        solution = await capSolverPoll(created.taskId)
-        if (!solution.token) throw new Error('Arkose token boş')
-        await injectArkose(page, solution.token)
+      const cfg = window.___grecaptcha_cfg
+      if (cfg && cfg.clients) {
+        Object.values(cfg.clients).forEach((c) => Object.values(c).forEach((v) => {
+          if (v && typeof v.callback === 'function') { try { v.callback(tok) } catch (e) {} }
+        }))
       }
-      await page.waitForTimeout(800)
-      logStep(label, 'captcha token enjekte edildi')
-      return 'solved'
-    } catch (err) {
-      logStep(label, `solver başarısız (${err.message}) -> manuel moda düşülüyor`)
+    } catch (e) {}
+  }, t)
+}
+
+async function solve(page, proxy) {
+  const key = await siteKey(page)
+  if (!key) throw new Error('sitekey okunamadi')
+  console.log('    [2captcha] sitekey: ' + key)
+  const ua = await page.evaluate(() => navigator.userAgent)
+  const task = { type: proxy ? 'HCaptchaTask' : 'HCaptchaTaskProxyLess', websiteURL: page.url(), websiteKey: key, userAgent: ua }
+  if (proxy) {
+    const u = new URL(proxy.server)
+    task.proxyType = u.protocol.replace(':', '')
+    task.proxyAddress = u.hostname
+    task.proxyPort = Number(u.port)
+    if (proxy.username) { task.proxyLogin = proxy.username; task.proxyPassword = proxy.password }
+  }
+  const created = await post('createTask', { clientKey: process.env.CAPSOLVER_KEY, task })
+  if (created.errorId) throw new Error(created.errorDescription || String(created.errorId))
+  const tok = await poll(created.taskId)
+  if (!tok) throw new Error('token bos')
+  await inject(page, tok)
+}
+
+async function solve2captcha(page, proxy) {
+  const key = await siteKey(page)
+  if (!key) throw new Error('sitekey okunamadi')
+  console.log('    [2captcha] sitekey: ' + key.slice(0, 12) + '...')
+  const ua = await page.evaluate(() => navigator.userAgent)
+
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    const form = new URLSearchParams({
+      key: process.env.TWOCAPTCHA_KEY,
+      method: 'hcaptcha',
+      sitekey: key,
+      pageurl: page.url(),
+      json: '1',
+      userAgent: ua
+    })
+    if (proxy) {
+      const u = new URL(proxy.server)
+      form.set('proxy', u.hostname + ':' + u.port)
+      form.set('proxytype', u.protocol.replace(':', '').toUpperCase())
+      if (proxy.username) { form.set('proxy_user', proxy.username); form.set('proxy_password', proxy.password) }
+    }
+    const r = await fetch('https://2captcha.com/in.php', { method: 'POST', body: form })
+    const j = await r.json()
+    console.log('    [2captcha] gonderim: ' + JSON.stringify(j).slice(0, 120))
+    if (j.status !== 1) {
+      if (/UNSOLVABLE|ERROR/.test(String(j.request)) && attempt < 2) continue
+      throw new Error('2captcha gonderim: ' + j.request)
+    }
+    const id = j.request
+    const end = Date.now() + 180000
+    while (Date.now() < end) {
+      await new Promise((r2) => setTimeout(r2, 5000))
+      const q = new URLSearchParams({ key: process.env.TWOCAPTCHA_KEY, action: 'get', id, json: '1' })
+      const rr = await fetch('https://2captcha.com/res.php?' + q.toString())
+      const jj = await rr.json().catch(() => ({}))
+      if (jj.status === 1) { console.log('    [2captcha] token alindi'); return inject(page, jj.request) }
+      if (jj.request === 'CAPCHA_NOT_READY') continue
+      console.log('    [2captcha] durum: ' + jj.request)
+      if (/UNSOLVABLE/.test(String(jj.request)) && attempt < 2) break
+      throw new Error('2captcha sonuc: ' + jj.request)
     }
   }
+  throw new Error('2captcha denemeler tukendi')
+}
 
+async function manual(page, label) {
   const limit = Number(process.env.MANUAL_CAPTCHA_TIMEOUT_SEC || 180) * 1000
-  const deadline = Date.now() + limit
   await page.bringToFront().catch(() => {})
-  logStep(label, `MANUEL: pencereyi çöz, ${limit / 1000}s bekliyorum...`)
-
-  while (Date.now() < deadline) {
-    if (!(await detect(page))) { logStep(label, 'captcha çözüldü'); return 'manual' }
+  log('[' + label + '] MANUEL — coz, ' + limit / 1000 + 'sn')
+  const end = Date.now() + limit
+  while (Date.now() < end) {
+    const vis = await page.locator(HCAP).first().isVisible().catch(() => false)
+    if ((await token(page)).length > 20 || !vis) { log('[' + label + '] captcha gecti'); return 'manual' }
     await page.waitForTimeout(1500)
   }
-  throw new Error('Captcha çözülemedi (manuel zaman aşımı)')
+  throw new Error('captcha cozulmedi')
 }
 
-async function submitAfterSolve(page, submitLocator) {
-  await human.idle(page, 400, 900)
-  await human.clickHuman(page, submitLocator)
+async function handle(page, opts) {
+  const o = opts || {}
+  const label = o.label || 'captcha'
+  const kind = await detect(page)
+  if (!kind) return 'none'
+  log('[' + label + '] captcha: ' + kind)
+
+  if (process.env.TWOCAPTCHA_KEY || process.env.CAPSOLVER_KEY) {
+    try {
+      await (process.env.TWOCAPTCHA_KEY ? solve2captcha(page, o.proxy) : solve(page, o.proxy))
+      for (let i = 0; i < 12; i++) {
+        if ((await token(page)).length > 20) { log('[' + label + '] token enjekte edildi'); return 'solved' }
+        await page.waitForTimeout(500)
+      }
+      log('[' + label + '] token dogrulanamadi, manuel')
+    } catch (e) {
+      log('[' + label + '] solver: ' + String(e.message).slice(0, 120))
+    }
+  }
+  return manual(page, label)
 }
 
-module.exports = { HCAPTCHA_IFRAME, ARKOSE_IFRAME, detect, handle, submitAfterSolve }
+module.exports = { HCAP, ARKOSE, detect, handle }

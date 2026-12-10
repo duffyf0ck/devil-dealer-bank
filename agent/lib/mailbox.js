@@ -1,85 +1,235 @@
 'use strict'
+const fs = require('fs')
+const path = require('path')
+const dns = require('dns').promises
 const { ImapFlow } = require('imapflow')
 
-const DOMAINS = {
-  'gmail.com': 'imap.gmail.com',
-  'googlemail.com': 'imap.gmail.com',
-  'outlook.com': 'outlook.office365.com',
-  'hotmail.com': 'outlook.office365.com',
-  'live.com': 'outlook.office365.com',
-  'yahoo.com': 'imap.mail.yahoo.com',
-  'ymail.com': 'imap.mail.yahoo.com',
-  'icloud.com': 'imap.mail.me.com',
-  'me.com': 'imap.mail.me.com',
-  'mac.com': 'imap.mail.me.com'
+const CACHE = path.join(__dirname, '..', '.imap-cache.json')
+const TIMEOUT = Number(process.env.IMAP_TIMEOUT_MS || 9000)
+
+const PROVIDERS = {
+  'gmail.com': [['imap.gmail.com', 993]],
+  'googlemail.com': [['imap.gmail.com', 993]],
+  'outlook.com': [['outlook.office365.com', 993]],
+  'hotmail.com': [['outlook.office365.com', 993]],
+  'live.com': [['outlook.office365.com', 993]],
+  'yahoo.com': [['imap.mail.yahoo.com', 993]],
+  'ymail.com': [['imap.mail.yahoo.com', 993]],
+  'icloud.com': [['imap.mail.me.com', 993]],
+  'me.com': [['imap.mail.me.com', 993]],
+  'mac.com': [['imap.mail.me.com', 993]],
+  'yandex.com': [['imap.yandex.com', 993]],
+  'yandex.ru': [['imap.yandex.com', 993]],
+  'mail.ru': [['imap.mail.ru', 993]],
+  'bk.ru': [['imap.mail.ru', 993]],
+  'inbox.ru': [['imap.mail.ru', 993]],
+  'list.ru': [['imap.mail.ru', 993]],
+  'gmx.com': [['imap.gmx.com', 993]],
+  'gmx.net': [['imap.gmx.net', 993]],
+  'web.de': [['imap.web.de', 993]],
+  'zoho.com': [['imap.zoho.com', 993]],
+  'aol.com': [['imap.aol.com', 993]]
 }
 
-function imapHost(email) {
+function cacheRead() { try { return JSON.parse(fs.readFileSync(CACHE, 'utf8')) } catch (e) { return {} } }
+function cacheWrite(domain, c) { const m = cacheRead(); m[domain] = c; try { fs.writeFileSync(CACHE, JSON.stringify(m, null, 2)) } catch (e) {} }
+
+async function mxHosts(domain) {
+  try {
+    const recs = await dns.resolveMx(domain)
+    return recs.sort((a, b) => a.priority - b.priority).map((r) => String(r.exchange).replace(/\.$/, '')).slice(0, 3)
+  } catch (e) { return [] }
+}
+
+async function candidates(email) {
   const domain = (email.split('@')[1] || '').toLowerCase()
-  if (DOMAINS[domain]) return DOMAINS[domain]
-  if (process.env.CPANEL_DOMAIN && domain === process.env.CPANEL_DOMAIN.toLowerCase()) {
-    return process.env.CPANEL_IMAP_HOST || `mail.${domain}`
+  const out = []
+  const push = (host, port) => { if (host) out.push([host, Number(port || 993)]) }
+
+  const cached = cacheRead()[domain]
+  if (cached && cached.host) push(cached.host, cached.port)
+
+  for (const pair of (process.env.IMAP_MAP || '').split(',').map((s) => s.trim()).filter(Boolean)) {
+    const [d, h] = pair.split('=')
+    if (d && h && d.toLowerCase() === domain) { const [host, port] = h.split(':'); push(host, port) }
   }
-  return `imap.${domain}`
+
+  if (PROVIDERS[domain]) for (const [h, p] of PROVIDERS[domain]) push(h, p)
+
+  if (process.env.CPANEL_DOMAIN && domain === process.env.CPANEL_DOMAIN.toLowerCase()) {
+    push(process.env.CPANEL_IMAP_HOST || 'mail.' + domain, 993)
+  }
+
+  const dedupe = () => {
+    const seen = new Set()
+    return out.filter(([h, p]) => { const k = h + ':' + p; if (seen.has(k)) return false; seen.add(k); return true })
+  }
+
+  if (PROVIDERS[domain]) return dedupe()
+
+  for (const mx of await mxHosts(domain)) {
+    push(mx, 993)
+    push('mail.' + mx.replace(/^mail\./, ''), 993)
+  }
+
+  for (const h of ['mail.' + domain, 'imap.' + domain, domain]) { push(h, 993); push(h, 143) }
+
+  return dedupe()
 }
 
 async function connect(email, password) {
+  const domain = (email.split('@')[1] || '').toLowerCase()
   let pass = password
-  if (/@(gmail|googlemail)\.com$/i.test(email) && process.env.GMAIL_APP_PASSWORD) {
-    pass = process.env.GMAIL_APP_PASSWORD
+  if (/@(gmail|googlemail)\.com$/i.test(email) && process.env.GMAIL_APP_PASSWORD) pass = process.env.GMAIL_APP_PASSWORD
+
+  const errs = []
+  for (const [host, port] of await candidates(email)) {
+    const secure = port === 993
+    const client = new ImapFlow({
+      host, port, secure,
+      auth: { user: email, pass },
+      logger: false,
+      tls: { rejectUnauthorized: false, servername: host },
+      connectionTimeout: TIMEOUT,
+      greetingTimeout: TIMEOUT,
+      socketTimeout: 30000,
+      ...(secure ? {} : { requireTLS: true })
+    })
+    try {
+      await client.connect()
+      cacheWrite(domain, { host, port })
+      return client
+    } catch (err) {
+      const raw = String(err.responseText || err.message || err.code || '')
+      const tag = /auth|invalid|credential|command failed|login/i.test(raw) ? 'AUTH' : (err.code || 'ERR')
+      errs.push(host + ':' + port + ' ' + tag)
+      try { await client.logout() } catch (e) {}
+    }
   }
-  const client = new ImapFlow({
-    host: imapHost(email),
-    port: 993,
-    secure: true,
-    auth: { user: email, pass },
-    logger: false,
-    tls: { rejectUnauthorized: false }
-  })
-  await client.connect()
-  return client
+  const allAuth = errs.length > 0 && errs.every((x) => x.endsWith(' AUTH'))
+  const e = new Error('IMAP baglanamadi -> ' + errs.join(' | ') + (allAuth ? ' (sifre reddedildi: uygulama sifresi gerekli)' : ''))
+  e.code = 'NO_IMAP'
+  throw e
 }
 
-/** Dönüş: '123456' | { type:'link', url } | null */
-async function waitForRiot(email, password, opts) {
-  const options = opts || {}
-  const sinceDate = new Date(options.since || Date.now() - 60000)
-  const timeoutMs = options.timeoutMs || 120000
-  const intervalMs = options.intervalMs || 6000
-  const deadline = Date.now() + timeoutMs
+async function verify(email, password) {
+  const client = await connect(email, password)
+  try {
+    const lock = await client.getMailboxLock('INBOX')
+    const uids = await client.search({ since: new Date(Date.now() - 86400000) })
+    lock.release()
+    return { host: client.options ? undefined : undefined, ok: true, son24saat: uids.length }
+  } finally { try { await client.logout() } catch (e) {} }
+}
 
-  while (Date.now() < deadline) {
-    let client, lock
-    try {
-      client = await connect(email, password)
-      lock = await client.getMailboxLock('INBOX')
-      const uids = await client.search({ from: 'noreply@riotgames.com', since: sinceDate })
-
-      for (const uid of uids.reverse()) {
-        const msg = await client.fetchOne(String(uid), { source: true })
-        const text = (msg && msg.source && msg.source.toString('utf8')) || ''
-        const patterns = [
-          /verification code[^\d]{0,40}(\d{6})/i,
-          /code[^\d]{0,15}(\d{6})/i,
-          /\b(\d{6})\b/
-        ]
-        for (const re of patterns) {
-          const m = text.match(re)
-          if (m) return m[1]
-        }
-        const link = text.match(/https:\/\/account\.riotgames\.com\/[^\s"'<>]+/i)
-        if (link) return { type: 'link', url: link[0] }
-      }
-    } catch (err) {
-      console.warn(`    [imap] ${err.message}`)
-    } finally {
-      try { if (lock) lock.release() } catch (e) {}
-      try { if (client) await client.logout() } catch (e) {}
+async function boxesToScan(client) {
+  const out = ['INBOX']
+  try {
+    const list = await client.list()
+    for (const b of list) {
+      if (b.path === 'INBOX') continue
+      const su = String(b.specialUse || '').toLowerCase()
+      if (su.indexOf('junk') !== -1 || su.indexOf('spam') !== -1 || /(^|\/)(spam|junk)$/i.test(b.path)) out.push(b.path)
     }
-    const left = Math.round((deadline - Date.now()) / 1000)
-    if (left > 0) await new Promise(r => setTimeout(r, intervalMs))
+  } catch (e) {}
+  return out
+}
+
+function normalize(raw) {
+  let t = String(raw).replace(/=\r?\n/g, '')
+  t = t.replace(/<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' ')
+  t = t.replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&')
+  const b64 = t.match(/[A-Za-z0-9+/]{120,}={0,2}/g)
+  if (b64) {
+    for (const chunk of b64) {
+      try {
+        const dec = Buffer.from(chunk, 'base64').toString('utf8')
+        if (/[\x20-\x7e]{20,}/.test(dec)) t += '\n' + dec
+      } catch (e) {}
+    }
+  }
+  return t
+}
+
+async function scanBox(client, box, sinceDate) {
+  let lock
+  try {
+    lock = await client.getMailboxLock(box)
+    let uids = []
+    try { uids = await client.search({ from: 'riotgames' }) } catch (e) { uids = [] }
+    if (!uids.length) { try { uids = await client.search({ since: sinceDate }) } catch (e) {} }
+    console.log('    [imap] ' + box + ': ' + uids.length + ' aday')
+    for (const uid of uids.slice(-25).reverse()) {
+      const msg = await client.fetchOne(String(uid), { envelope: true, source: true })
+      const when = msg && msg.envelope && msg.envelope.date ? new Date(msg.envelope.date).getTime() : 0
+      if (when && when < sinceDate.getTime() - 180000) continue
+      const from = ((msg && msg.envelope && msg.envelope.from) || []).map((a) => (a.address || '').toLowerCase()).join(',')
+      const subj = String((msg && msg.envelope && msg.envelope.subject) || '')
+      const body = normalize((msg && msg.source && msg.source.toString('utf8')) || '')
+      const hay = (from + ' ' + subj + ' ' + body).toLowerCase()
+      if (hay.indexOf('riot') === -1) continue
+      const txt = subj + '\n' + body
+      for (const re of [/verification code[^\d]{0,60}(\d{6})/i, /code[^\d]{0,20}(\d{6})/i, /(?:^|[^\d])(\d{6})(?![\d])/]) {
+        const m = txt.match(re)
+        if (m) return { code: m[1], box, subj }
+      }
+      const link = txt.match(/https:\/\/account\.riotgames\.com\/[^\s"'<>]+/i)
+      if (link) return { link: link[0], box }
+    }
+  } finally {
+    try { if (lock) lock.release() } catch (e) {}
   }
   return null
 }
 
-module.exports = { waitForRiot, imapHost }
+async function waitForRiot(email, password, opts) {
+  const o = opts || {}
+  const sinceDate = new Date(o.since || Date.now() - 600000)
+  const timeoutMs = o.timeoutMs || 120000
+  const intervalMs = o.intervalMs || 4000
+  const deadline = Date.now() + timeoutMs
+  let client = null
+  let boxes = ['INBOX']
+  let errs = 0
+  let tick = 0
+
+  try {
+    while (Date.now() < deadline) {
+      if (!client) {
+        try {
+          client = await connect(email, password)
+          boxes = await boxesToScan(client)
+          console.log('    [imap] taranacak: ' + boxes.join(', '))
+          errs = 0
+        } catch (err) {
+          errs++
+          console.warn('    [imap] ' + (err.code || '') + ' ' + String(err.message).slice(0, 140))
+          if (errs >= 3) return null
+          await new Promise((r) => setTimeout(r, intervalMs))
+          continue
+        }
+      }
+      try {
+        for (const box of boxes) {
+          const hit = await scanBox(client, box, sinceDate)
+          if (hit) {
+            if (hit.code) { console.log('    [imap] kod bulundu: ' + hit.box + ' | ' + String(hit.subj || '').slice(0, 60)); return hit.code }
+            if (hit.link) return { type: 'link', url: hit.link }
+          }
+        }
+      } catch (err) {
+        console.warn('    [imap] tarama hatasi: ' + String(err.message).slice(0, 120))
+        try { await client.logout() } catch (e) {}
+        client = null
+      }
+      tick++
+      if (tick % 4 === 0) console.log('    [imap] kod bekleniyor (' + Math.round((deadline - Date.now()) / 1000) + ' sn)')
+      if (Date.now() < deadline) await new Promise((r) => setTimeout(r, intervalMs))
+    }
+  } finally {
+    try { if (client) await client.logout() } catch (e) {}
+  }
+  return null
+}
+
+module.exports = { waitForRiot, connect, verify, candidates }
