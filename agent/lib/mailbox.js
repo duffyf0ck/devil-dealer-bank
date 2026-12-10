@@ -212,7 +212,7 @@ async function waitForRiot(email, password, opts) {
         for (const box of boxes) {
           const hit = await scanBox(client, box, sinceDate)
           if (hit) {
-            if (hit.code) { console.log('    [imap] kod bulundu: ' + hit.box + ' | ' + String(hit.subj || '').slice(0, 60)); return hit.code }
+            if (hit.code) { console.log('    [imap] kod bulundu: ' + hit.box + ' | ' + String(hit.subj || '').replace(/\d{4,8}/g, '******').slice(0, 60)); return hit.code }
             if (hit.link) return { type: 'link', url: hit.link }
           }
         }

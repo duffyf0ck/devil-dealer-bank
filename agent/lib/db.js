@@ -11,6 +11,20 @@ async function claim() {
   return Array.isArray(data) ? data[0] || null : data || null
 }
 
+// Belirli satiri atomik claim: status='pending' ise processing + locked_at=now(), aksi halde null.
+// Tercih: sql/02_claim_by_id.sql RPC. RPC henuz kurulmadiysa ayni guard'li tek UPDATE'e duser.
+async function claimById(id) {
+  const { data, error } = await sb.rpc('claim_raw_account_by_id', { p_id: id })
+  if (!error) return Array.isArray(data) ? data[0] || null : data || null
+  if (!['PGRST202', '42883'].includes(String(error.code))) throw error // sadece 'fonksiyon yok' durumunda yedege dus
+  const r = await sb.from('raw_accounts')
+    .update({ status: 'processing', locked_at: new Date().toISOString() })
+    .eq('id', id).eq('status', 'pending')
+    .select().maybeSingle()
+  if (r.error) throw r.error
+  return r.data || null
+}
+
 async function patch(id, fields) {
   const { error } = await sb.from('raw_accounts').update(fields).eq('id', id)
   if (error) throw error
@@ -34,4 +48,4 @@ async function insertAccount(payload) {
   return data
 }
 
-module.exports = { sb, claim, patch, releaseStuck, nextCode, insertAccount }
+module.exports = { sb, claim, claimById, patch, releaseStuck, nextCode, insertAccount }

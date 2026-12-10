@@ -4,7 +4,11 @@
   "private": true,
   "main": "agent.js",
   "scripts": {
-    "start": "node agent.js",
+    "start": "node riot-login.js --claim",
+    "listen": "node riot-login.js --loop",
+    "login": "node riot-login.js",
+    "watch": "node riot-agent.js --watch",
+    "legacy": "node agent.js",
     "enqueue": "node tools/queue-add.js",
     "once": "node agent.js --once"
   },
