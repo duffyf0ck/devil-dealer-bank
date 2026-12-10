@@ -129,8 +129,15 @@ async function login(page, acct) {
   let cachedAt = 0
 
   for (let i = 1; i <= 8; i++) {
+    if (await captcha.detect(page)) {
+      await captcha.handle(page, { label: 'login', proxy: acct.proxy })
+      await submit(page)
+      await page.waitForTimeout(1200)
+      continue
+    }
     const hit = await human.waitAny(page, [HCAP, CODE, CODE_HINT, ERR, 'a[href*="logout"]'], 90000)
     log('sonuc ' + i + ':', hit || 'yok')
+    if (await isLoggedIn(page)) { log('giris dogrulandi'); break }
     if (!hit) {
       if (onAuthPage(page.url()) && i < 8) { log('ekran gelmedi, beklemeye devam'); continue }
       break
@@ -150,6 +157,10 @@ async function login(page, acct) {
       }
       if (!code) throw new Error('2FA kodu alinamadi (imap)')
       log('2FA kodu alindi')
+      if (await captcha.detect(page)) {
+        await captcha.handle(page, { label: 'login', proxy: acct.proxy })
+        await page.waitForTimeout(800)
+      }
       const cb = page.locator('input[type="checkbox"]').first()
       if (await cb.isVisible().catch(() => false)) { await cb.check().catch(() => {}) }
 
@@ -166,7 +177,15 @@ async function login(page, acct) {
       await page.waitForTimeout(700)
       await page.keyboard.press('Enter').catch(() => {})
       await submit(page)
-      await page.waitForTimeout(2500)
+
+      let done = false
+      for (let w = 0; w < 40; w++) {
+        await page.waitForTimeout(500)
+        if (await isLoggedIn(page)) { done = true; break }
+        if (page.url().indexOf('account.riotgames.com') !== -1 && w > 6) { done = true; break }
+      }
+      if (done) { log('giris dogrulandi'); break }
+      await page.waitForTimeout(1200)
       continue
     }
 
@@ -241,5 +260,7 @@ async function main() {
   }
 }
 
+module.exports = { login, isLoggedIn }
+
 process.on('SIGINT', () => { log('durduruldu'); process.exit(0) })
-main().catch((e) => { console.error('FATAL:', e.message); process.exit(1) })
+if (require.main === module) main().catch((e) => { console.error('FATAL:', e.message); process.exit(1) })

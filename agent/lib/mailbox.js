@@ -101,7 +101,7 @@ async function connect(email, password) {
       return client
     } catch (err) {
       const raw = String(err.responseText || err.message || err.code || '')
-      const tag = /auth|invalid|credential|command failed|login/i.test(raw) ? 'AUTH' : (err.code || 'ERR')
+      const tag = /auth|invalid|credential|command failed|login/i.test(raw) ? 'AUTH' : (err.code || String(err.message || 'ERR').slice(0, 70))
       errs.push(host + ':' + port + ' ' + tag)
       try { await client.logout() } catch (e) {}
     }
@@ -203,9 +203,8 @@ async function waitForRiot(email, password, opts) {
           errs = 0
         } catch (err) {
           errs++
-          console.warn('    [imap] ' + (err.code || '') + ' ' + String(err.message).slice(0, 140))
-          if (errs >= 3) return null
-          await new Promise((r) => setTimeout(r, intervalMs))
+          console.warn('    [imap] ' + (err.code || '') + ' ' + String(err.message).slice(0, 200))
+          await new Promise((r) => setTimeout(r, errs >= 3 ? 10000 : intervalMs))
           continue
         }
       }

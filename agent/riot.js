@@ -1,36 +1,54 @@
 'use strict'
 const path = require('path')
 const fs = require('fs')
-const { openSession } = require('./lib/browser')
-const { login, isLoggedIn } = require('./flows/login')
+const crypto = require('crypto')
+const { openSession } = require('./riot-agent')
+const { login, isLoggedIn } = require('./riot-login')
 const { changePassword } = require('./flows/password')
 const { changeEmail } = require('./flows/email')
-const { verify } = require('./flows/verify')
 const { createEmailAccount } = require('./cpanel')
-const { generatePassword } = require('./lib/util')
+const { generatePassword, log, assert } = require('./lib/util')
 
 const SHOTS = path.join(__dirname, 'screenshots')
 fs.mkdirSync(SHOTS, { recursive: true })
+const pid = (u) => crypto.createHash('sha1').update(String(u).toLowerCase()).digest('hex').slice(0, 16)
 
 async function shot(page, tag) {
-  const file = path.join(SHOTS, `${Date.now()}-${tag}.png`)
-  await page.screenshot({ path: file, fullPage: true }).catch(() => {})
-  return file
+  const f = path.join(SHOTS, Date.now() + '-' + tag + '.png')
+  await page.screenshot({ path: f, fullPage: true }).catch(() => {})
+  return f
+}
+
+const acct = (row) => ({
+  user: row.username,
+  pass: row.password,
+  mail: row.current_email,
+  mailpass: row.current_email_password,
+  totp: row.totp_secret || null,
+  proxy: null
+})
+
+async function verifyFresh(page, row, expectedEmail) {
+  await page.context().clearCookies().catch(() => {})
+  await page.goto('https://account.riotgames.com/', { waitUntil: 'domcontentloaded' }).catch(() => {})
+  await page.waitForTimeout(1200)
+  await login(page, acct(row))
+  assert(await isLoggedIn(page), 'dogrulama girisi basarisiz — yeni sifre calismiyor')
+  const body = (await page.locator('body').innerText().catch(() => '')) || ''
+  assert(body.toLowerCase().indexOf(String(expectedEmail).toLowerCase()) !== -1, 'yeni email sayfada gorunmuyor')
+  log('dogrulandi')
 }
 
 async function processAccount(row, db) {
-  const targetPassword = (row.target_password && row.target_password.length >= 8)
-    ? row.target_password
-    : generatePassword()
-
-  const session = await openSession(row)
-  const ctx = Object.assign({}, session, { db })
+  const targetPassword = row.target_password && row.target_password.length >= 10 ? row.target_password : generatePassword()
+  const session = await openSession(pid(row.username), row.proxy_url)
   const page = session.page
+  const ctx = { proxy: session.proxy, db }
   let stage = row.step || 'login'
 
   try {
-    if (!(await isLoggedIn(page))) await login(page, row, ctx)
-    if (stage === 'login') await db.patch(row.id, { step: 'login_done' })
+    if (!(await isLoggedIn(page))) await login(page, acct(row))
+    if (!row.step) await db.patch(row.id, { step: 'login_done' })
 
     if (row.step !== 'password_done') {
       stage = 'password'
@@ -52,7 +70,7 @@ async function processAccount(row, db) {
     }
 
     stage = 'verify'
-    await verify(page, row, ctx, targetEmail)
+    await verifyFresh(page, row, targetEmail)
 
     return { password: row.password, email: targetEmail, emailPassword: targetEmailPassword }
   } catch (err) {
@@ -60,7 +78,7 @@ async function processAccount(row, db) {
     err.screenshot = await shot(page, 'error')
     throw err
   } finally {
-    await session.close()
+    await session.ctx.close().catch(() => {})
   }
 }
 
