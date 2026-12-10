@@ -34,4 +34,22 @@ async function insertAccount(payload) {
   return data
 }
 
-module.exports = { sb, claim, patch, releaseStuck, nextCode, insertAccount }
+async function dedupe() {
+  const { data, error } = await sb
+    .from('raw_accounts')
+    .select('id,username,created_at')
+    .eq('status', 'pending')
+    .order('created_at', { ascending: false })
+  if (error || !data) return 0
+  const seen = new Set()
+  const kill = []
+  for (const r of data) {
+    if (seen.has(r.username)) kill.push(r.id)
+    else seen.add(r.username)
+  }
+  if (!kill.length) return 0
+  const { error: e2 } = await sb.from('raw_accounts').delete().in('id', kill)
+  return e2 ? 0 : kill.length
+}
+
+module.exports = { dedupe, sb, claim, patch, releaseStuck, nextCode, insertAccount }

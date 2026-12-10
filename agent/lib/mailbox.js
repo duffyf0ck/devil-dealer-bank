@@ -77,10 +77,20 @@ async function candidates(email) {
   return dedupe()
 }
 
+function passOverride(email) {
+  const key = String(email).toLowerCase()
+  for (const pair of (process.env.MAIL_PASS_MAP || '').split(',').map((x) => x.trim()).filter(Boolean)) {
+    const i = pair.indexOf('=')
+    if (i < 1) continue
+    if (pair.slice(0, i).toLowerCase() === key) return pair.slice(i + 1)
+  }
+  if (/@(gmail|googlemail)\.com$/i.test(email) && process.env.GMAIL_APP_PASSWORD) return process.env.GMAIL_APP_PASSWORD
+  return null
+}
+
 async function connect(email, password) {
   const domain = (email.split('@')[1] || '').toLowerCase()
-  let pass = password
-  if (/@(gmail|googlemail)\.com$/i.test(email) && process.env.GMAIL_APP_PASSWORD) pass = process.env.GMAIL_APP_PASSWORD
+  const pass = passOverride(email) || password
 
   const errs = []
   for (const [host, port] of await candidates(email)) {

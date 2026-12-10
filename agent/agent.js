@@ -64,6 +64,8 @@ async function fail(row, err) {
 async function tick() {
   if (stopping) return
   await db.releaseStuck(STUCK_MIN).catch(() => {})
+  const dup = await db.dedupe().catch(() => 0)
+  if (dup) log(`mukerrer satir silindi: ${dup}`)
   while (active < CONCURRENCY) {
     const row = await db.claim().catch(err => { log(`claim hatası: ${err.message}`); return null })
     if (!row) break
