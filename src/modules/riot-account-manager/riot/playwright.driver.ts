@@ -84,6 +84,11 @@ export class PlaywrightRiotDriver implements RiotWebDriver {
   private loadError: string | null = null
   private readonly contexts = new Map<string, BrowserContext>()
   private readonly launching = new Map<string, Promise<BrowserContext>>()
+  /**
+   * Profiles whose window the operator closed. Background session checks never relaunch them (that
+   * popped a Riot sign-in window up every few seconds); an explicit action (open portal / sign in) does.
+   */
+  private readonly closedByOperator = new Set<string>()
 
   constructor(options: PlaywrightDriverOptions) {
     this.channel = options.channel
@@ -150,7 +155,10 @@ export class PlaywrightRiotDriver implements RiotWebDriver {
         throw new DriverUnavailableError('Browser could not be launched', { cause: error })
       }
       context.on('close', () => {
-        if (this.contexts.get(key) === context) this.contexts.delete(key)
+        if (this.contexts.get(key) === context) {
+          this.contexts.delete(key)
+          this.closedByOperator.add(key)
+        }
       })
       this.contexts.set(key, context)
       return context
@@ -173,6 +181,7 @@ export class PlaywrightRiotDriver implements RiotWebDriver {
   }
 
   async openPortal(key: string, options: DriverCallOptions = {}): Promise<void> {
+    this.closedByOperator.delete(key)
     const context = await this.context(key)
     if (options.signal?.aborted) return
     const page = context.pages()[0] ?? (await context.newPage())
@@ -327,6 +336,11 @@ export class PlaywrightRiotDriver implements RiotWebDriver {
   }
 
   async probeSession(key: string, options: DriverCallOptions = {}): Promise<SessionProbe> {
+    // The operator closed this account's window: a status check must not pop a new browser up.
+    // "Riot portalını aç" / "Otomatik giriş yap" reopen it explicitly.
+    if (this.closedByOperator.has(key) && !this.contexts.has(key) && !this.launching.has(key)) {
+      return { state: 'UNKNOWN', checkedAt: this.clock.now().toISOString() }
+    }
     const context = await this.context(key)
     // Checked first: opening a probe tab while Riot waits for a captcha or code could restart
     // the operator's sign-in, and the answer is already known.
@@ -358,6 +372,7 @@ export class PlaywrightRiotDriver implements RiotWebDriver {
 
   /** The operator's own window (first tab of the profile), brought to the front so they can watch. */
   private async workPage(key: string): Promise<Page> {
+    this.closedByOperator.delete(key)
     const context = await this.context(key)
     const page = context.pages()[0] ?? (await context.newPage())
     await page.bringToFront()
@@ -513,6 +528,7 @@ export class PlaywrightRiotDriver implements RiotWebDriver {
       this.contexts.delete(key)
       await context.close()
     }
+    this.closedByOperator.delete(key)
     if (options.deleteProfile) await rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
   }
 

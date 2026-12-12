@@ -243,6 +243,8 @@ async function run(acct, row, { keepOpen = true, closeOnError = false } = {}) {
     throw e
   }
   const { ctx, page } = session
+  try { module.exports.hooks = module.exports.hooks || {}; if (module.exports.hooks.onSession) module.exports.hooks.onSession(ctx, page) } catch (e) {}
+  try { module.exports.hooks = module.exports.hooks || {}; if (module.exports.hooks.onSession) module.exports.hooks.onSession(ctx, page) } catch (e) {}
   try {
     await login(page, acct)
     if (row) await require('./lib/db').patch(row.id, { step: 'login_done', error_message: null }).catch(() => {})

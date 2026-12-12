@@ -42,6 +42,8 @@ class FakePage {
     this.currentUrl = this.landsOn
   }
 
+  async bringToFront(): Promise<void> {}
+
   async close(): Promise<void> {}
 }
 
@@ -64,7 +66,16 @@ class FakeContext {
     return page
   }
 
-  on(): void {}
+  private readonly closeHandlers: Array<() => void> = []
+
+  on(event: string, handler: () => void): void {
+    if (event === 'close') this.closeHandlers.push(handler)
+  }
+
+  /** Simulates the operator closing the browser window. */
+  closeByOperator(): void {
+    for (const handler of this.closeHandlers) handler()
+  }
 
   async close(): Promise<void> {}
 }
@@ -146,5 +157,30 @@ describe('Playwright driver: verification in the operator window', () => {
     const probe = await driverFor(context).probeSession(KEY)
     assert.equal(probe.state, 'AUTHENTICATED')
     assert.equal(context.opened.length, 0)
+  })
+})
+
+describe('Playwright driver: closed operator window', () => {
+  test('background session checks never relaunch a window the operator closed', async () => {
+    let launches = 0
+    const context = new FakeContext([new FakePage(LOGIN_URL)])
+    const chromium = { launchPersistentContext: async () => { launches += 1; return context } } as unknown as BrowserType
+    const driver = new PlaywrightRiotDriver({
+      channel: 'chrome',
+      profileRoot,
+      logger: createLogger({ level: 'error' }),
+      clock: tickingClock(),
+      loadModule: () => ({ chromium }),
+    })
+    assert.equal((await driver.probeSession(KEY)).state, 'LOGIN_REQUIRED')
+    assert.equal(launches, 1)
+
+    context.closeByOperator()
+    for (let i = 0; i < 3; i++) assert.equal((await driver.probeSession(KEY)).state, 'UNKNOWN')
+    assert.equal(launches, 1, 'no new browser window while the operator keeps it closed')
+
+    await driver.openPortal(KEY)
+    assert.equal(launches, 2, 'an explicit action reopens it')
+    assert.equal((await driver.probeSession(KEY)).state, 'LOGIN_REQUIRED')
   })
 })

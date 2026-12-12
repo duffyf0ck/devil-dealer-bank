@@ -68,6 +68,7 @@ async function openSession(sub, proxyUrl) {
       try { fs.rmSync(path.join(dir, f), { force: true }) } catch (e) {}
     }
   }
+  clearLocks()
   let ctx
   try {
     ctx = await chromium.launchPersistentContext(dir, opts)

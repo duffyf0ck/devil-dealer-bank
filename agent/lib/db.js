@@ -1,9 +1,11 @@
 'use strict'
 const { createClient } = require('@supabase/supabase-js')
 
-const sb = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_KEY, {
-  auth: { persistSession: false }
-})
+const sb = (process.env.SUPABASE_URL && process.env.SUPABASE_KEY)
+  ? createClient(process.env.SUPABASE_URL, process.env.SUPABASE_KEY, {
+      auth: { persistSession: false }
+    })
+  : null
 
 async function claim() {
   const { data, error } = await sb.rpc('claim_raw_account')
@@ -26,6 +28,7 @@ async function claimById(id) {
 }
 
 async function patch(id, fields) {
+  if (!sb || process.env.MEM_ONLY === '1') return
   const { error } = await sb.from('raw_accounts').update(fields).eq('id', id)
   if (error) throw error
 }

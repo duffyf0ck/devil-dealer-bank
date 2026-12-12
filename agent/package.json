@@ -1,9 +1,10 @@
 {
   "name": "devil-dealer-agent",
-  "version": "3.1.0",
+  "version": "3.2.0",
   "private": true,
   "main": "agent.js",
   "scripts": {
+    "serve": "node server.js",
     "start": "node riot-login.js --claim",
     "listen": "node riot-login.js --loop",
     "login": "node riot-login.js",

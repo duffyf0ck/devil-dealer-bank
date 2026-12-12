@@ -4,6 +4,7 @@ import { useState, useMemo, useEffect, useCallback } from 'react'
 import Link from 'next/link'
 import { AccountCard } from '@/components/accounts/account-card'
 import { StatsBar } from '@/components/layout/stats-bar'
+import { VersionBadge } from '@/components/layout/version-badge'
 import { FilterBar, Filters } from '@/components/layout/filter-bar'
 import { RankBar } from '@/components/layout/rank-bar'
 import { AddAccountModal } from '@/components/accounts/add-account-modal'
@@ -171,8 +172,18 @@ export default function HomePage() {
             <div style={{ fontFamily: 'var(--font-mono)', fontSize: '10px', color: 'var(--mid-fg)', letterSpacing: '0.1em' }}>
               BANK · TERMİNAL
             </div>
+            <VersionBadge />
           </div>
           <div className="spacer" />
+          <button
+            className="ghost-btn"
+            style={{ padding: '9px 14px', borderColor: 'var(--blue)', color: 'var(--blue)' }}
+            onClick={() => setRawModalOpen(true)}
+            aria-label="Ham hesap kuyruğu"
+            title="Ham hesap ekle — dinleyici (npm run listen) otomatik giriş yapar"
+          >
+            <Zap size={14} aria-hidden="true" /> <span className="hidden sm:inline">HAM </span>HESAP
+          </button>
           <Link
             href="/riot-accounts"
             className="ghost-btn"
@@ -180,7 +191,7 @@ export default function HomePage() {
             aria-label="Otomatik giriş · Riot Account Manager"
             title="Hesap ekle, sistem otomatik giriş yapsın"
           >
-            <Zap size={14} aria-hidden="true" /> <span className="hidden sm:inline">OTOMATİK </span>GİRİŞ
+            <span className="hidden sm:inline">RIOT </span>AM
           </Link>
           <button className="flame-btn" style={{ padding: '9px 14px' }} onClick={() => setModalOpen(true)} aria-label="Yeni hesap ekle" title="Yeni hesap ekle">
             <Plus size={14} strokeWidth={2.5} aria-hidden="true" /> <span className="hidden sm:inline">YENİ </span>HESAP

@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { AppTabs } from '@/components/layout/app-tabs'
+import { VersionBadge } from '@/components/layout/version-badge'
 import { RiotAccountManagerTab } from '@/modules/riot-account-manager/ui/RiotAccountManagerTab'
 
 export const metadata: Metadata = {
@@ -16,6 +17,7 @@ export default function RiotAccountsPage() {
             <div style={{ fontFamily: 'var(--font-mono)', fontSize: '10px', color: 'var(--mid-fg)', letterSpacing: '0.1em' }}>
               BANK · RIOT ACCOUNT MANAGER
             </div>
+            <VersionBadge />
           </div>
         </header>
         <div className="my-5" />

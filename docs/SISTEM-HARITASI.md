@@ -44,3 +44,13 @@ Riot penceresini öne getirir ve operatörün çözmesini bekler. Bu bilinçli b
 - Düzeltme: otomatik girişte bayat sürüm yüzünden "İşlem başka bir istek tarafından değiştirildi" çakışması
 - Captcha görülünce vazgeçmek yerine operatörü bekleyip devam etme
 - Migration çalışmadan da hesap eklenebilir (boş mail şifresi sütunu gönderilmez)
+
+## Paneli başlatma (tek kopya)
+
+- Masaüstündeki `devil-dealer-bank-baslat.cmd`'ye çift tıklayın. Panel zaten açıksa yalnızca tarayıcıyı açar; değilse paneli başlatır ve hazır olunca tarayıcıyı açar.
+- `npm run dev` öncesi `scripts/panel-guard.mjs` (predev) çalışır ve şu durumlarda başlatmayı durdurur:
+  - port 3000 zaten kullanılıyorsa (ikinci kopya açılmaz),
+  - `.env.local` ya da Supabase anahtarları eksikse ("Supabase yapılandırılmamış" hatasının önüne geçer),
+  - komut eski bir git worktree kopyasından (ör. `devil-dealer-bank-enqueue`) çalıştırılıyorsa.
+- Çalışan sürüm başlıkta görünür: `v<package sürümü> <dal>@<commit>`; commit edilmemiş değişiklik varsa `+değişiklik`.
+  Bilgi panel başlarken okunur (`next.config.ts`), yeni sürüm için paneli yeniden başlatın.
