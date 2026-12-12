@@ -82,6 +82,10 @@ export function RawQueueModal({ open, onClose }: Props) {
       setError('Zorunlu alanları doldurun')
       return
     }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.current_email.trim())) {
+      setError('Mevcut mail tam adres olmalı (ör. ad@gmail.com); 2FA kodu bu adresin sunucusundan okunur')
+      return
+    }
     setSaving(true)
     try {
       const res = await fetch('/api/raw-accounts', {
@@ -108,7 +112,11 @@ export function RawQueueModal({ open, onClose }: Props) {
   }
 
   const handleDelete = async (id: string) => {
-    await fetch(`/api/raw-accounts/${id}`, { method: 'DELETE' })
+    const res = await fetch(`/api/raw-accounts/${id}`, { method: 'DELETE' })
+    if (!res.ok) {
+      loadQueue()
+      return
+    }
     setQueue(q => q.filter(r => r.id !== id))
   }
 
@@ -303,7 +311,7 @@ export function RawQueueModal({ open, onClose }: Props) {
               border: '1px solid rgba(59,130,246,0.15)', borderRadius: '4px',
               fontFamily: 'var(--font-mono)', fontSize: '11px', color: 'var(--mid-fg)',
             }}>
-              Agent çalıştır: <span style={{ color: 'var(--blue)' }}>cd agent && npm start</span>
+              Agent çalıştır: <span style={{ color: 'var(--blue)' }}>cd agent && npm run listen</span>
             </div>
 
             {/* Refresh */}
@@ -341,11 +349,17 @@ export function RawQueueModal({ open, onClose }: Props) {
                             TEKRAR
                           </button>
                         )}
-                        {(r.status === 'done' || r.status === 'failed' || r.status === 'pending') && (
-                          <button onClick={() => handleDelete(r.id)} className="icon-btn" title="Sil">
-                            <Trash2 size={11} />
-                          </button>
-                        )}
+                        <button
+                          onClick={() => {
+                            if (r.status === 'processing' && !window.confirm(`${r.username} şu an işleniyor. Kuyruktan silinsin mi? (Açık tarayıcı penceresi kendiliğinden kapanmaz.)`)) return
+                            handleDelete(r.id)
+                          }}
+                          className="icon-btn"
+                          title="Kuyruktan sil"
+                          aria-label={`${r.username} kuyruktan sil`}
+                        >
+                          <Trash2 size={11} />
+                        </button>
                       </div>
                       <div style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', color: 'var(--mid-fg)', marginTop: '4px', paddingLeft: '21px' }}>
                         {r.current_email}

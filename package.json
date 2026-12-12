@@ -1,9 +1,10 @@
 {
   "name": "devil-dealer-bank",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "predev": "node scripts/panel-guard.mjs",
+    "dev": "next dev -p 3000",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",

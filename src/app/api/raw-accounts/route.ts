@@ -1,47 +1,61 @@
 import { NextResponse } from 'next/server'
-import { getSupabase } from '@/lib/supabase-server'
 
 export const dynamic = 'force-dynamic'
 
+const AGENT = 'http://127.0.0.1:8788'
+const KEY = process.env.AGENT_API_KEY || 'test123'
+const H = { 'content-type': 'application/json', 'x-api-key': KEY }
+
+const pick = (...v: any[]) => {
+  for (const x of v) if (typeof x === 'string' && x.trim()) return x.trim()
+  return ''
+}
+
+function toUi(r: any) {
+  return {
+    id: r.id, username: r.username, password: '',
+    current_email: r.mail ?? '', current_email_password: '',
+    target_password: 'Vinegar.42', target_email: null, notes: null,
+    status: r.status, error_message: r.error ?? null,
+    created_at: r.created_at ?? new Date().toISOString(),
+    processed_at: r.status === 'done' ? r.created_at : null,
+    result_account_id: null,
+  }
+}
+
 export async function GET() {
-  const sb = getSupabase()
-  if (!sb) return NextResponse.json({ error: 'Supabase yapılandırılmamış' }, { status: 503 })
-
-  const { data, error } = await sb
-    .from('raw_accounts')
-    .select('*')
-    .order('created_at', { ascending: false })
-
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
-  return NextResponse.json(data ?? [])
+  try {
+    const res = await fetch(AGENT + '/api/queue', { headers: H, cache: 'no-store' })
+    const d = await res.json()
+    return NextResponse.json((Array.isArray(d.items) ? d.items : []).map(toUi))
+  } catch {
+    return NextResponse.json({ error: 'Agent kapali' }, { status: 503 })
+  }
 }
 
 export async function POST(request: Request) {
-  const sb = getSupabase()
-  if (!sb) return NextResponse.json({ error: 'Supabase yapılandırılmamış' }, { status: 503 })
+  let b: any = {}
+  try { b = await request.json() } catch { return NextResponse.json({ error: 'govde okunamadi' }, { status: 400 }) }
 
-  const body = await request.json()
-  const { username, password, current_email, current_email_password, target_password, target_email, notes } = body
-
-  if (!username || !password || !current_email || !current_email_password) {
-    return NextResponse.json({ error: 'Zorunlu alanlar eksik' }, { status: 400 })
+  const payload = {
+    username: pick(b.username, b.user, b.riotUsername, b.riot_username),
+    password: pick(b.password, b.pass, b.riotPassword),
+    mail: pick(b.current_email, b.mail, b.email),
+    mailpass: pick(b.current_email_password, b.mailpass, b.mail_password, b.email_password),
+    target_password: pick(b.target_password, b.new_password),
+    new_email: pick(b.new_email, b.target_email),
+    new_email_password: pick(b.new_email_password),
   }
+  const missing = Object.entries(payload).filter(([, v]) => !v).map(([k]) => k)
+  if (missing.length) return NextResponse.json({ error: 'eksik alan: ' + missing.join(', ') }, { status: 400 })
 
-  const { data, error } = await sb
-    .from('raw_accounts')
-    .insert({
-      username,
-      password,
-      current_email,
-      current_email_password,
-      target_password: target_password || 'Vinegar.42',
-      target_email: target_email || null,
-      notes: notes || null,
-      status: 'pending',
-    })
-    .select()
-    .single()
-
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
-  return NextResponse.json(data, { status: 201 })
+  try {
+    const res = await fetch(AGENT + '/api/queue', { method: 'POST', headers: H, body: JSON.stringify(payload) })
+    const d = await res.json()
+    if (!res.ok) return NextResponse.json({ error: d.error ?? 'Agent hatasi' }, { status: res.status })
+    if (d.duplicate && d.duplicate.length) return NextResponse.json({ error: 'Bu kullanici zaten kuyrukta' }, { status: 409 })
+    return NextResponse.json({ ok: true }, { status: 201 })
+  } catch {
+    return NextResponse.json({ error: 'Agent kapali' }, { status: 503 })
+  }
 }
