@@ -44,9 +44,53 @@ async function waitText(page, re, timeout) {
   return null
 }
 
+// Sekme secicileri Riot'un dil ve duzen degisikliklerine karsi gevsetilir.
+const TAB_SELECTORS = [
+  'text=/riot account sign-in/i', 'a:has-text("RIOT ACCOUNT SIGN-IN")',
+  'a:has-text("Sign-In")', 'a:has-text("sign-in")',
+  'li:has-text("Sign-In") a', 'nav a:has-text("Security")',
+  'text=/^security$/i', 'a:has-text("SECURITY")',
+  '[data-testid*="sign-in" i]', '[data-testid*="security" i]'
+]
+
+// Giris formu gorunduysa oturum dusmus demektir: once yeniden giris yap.
+async function backToSignedIn(page, it, label) {
+  const t = await page.locator('body').innerText().catch(() => '')
+  if (!/stay signed in|can't sign in/i.test(t || '')) return true
+  LOG(label, 'oturum dusmus, yeniden giris yapiliyor')
+  await page.goto('https://account.riotgames.com/', { waitUntil: 'domcontentloaded' }).catch(() => {})
+  await human.idle(page, 1500, 2500)
+  const { loginWithRetry } = require('../riot-login')
+  await loginWithRetry(page, { user: it.username, pass: it.password }).catch(() => {})
+  return !/stay signed in|can't sign in/i.test(await page.locator('body').innerText().catch(() => ''))
+}
+
+async function openTab(page, selectors, label, it) {
+  if (await clickAny(page, selectors, 12000)) return true
+  // Dogrudan sekme adresleri: menude gorunmese de calisir.
+  for (const u of ['/account/security', '/account/riot-account-sign-in', '/account/sign-in']) {
+    await page.goto('https://account.riotgames.com' + u, { waitUntil: 'domcontentloaded' }).catch(() => {})
+    await human.idle(page, 900, 1500)
+    if (await clickAny(page, selectors, 5000)) return true
+  }
+  // Oturum dusmusse giris yapip bir kez daha dene.
+  if (await backToSignedIn(page, it, label) && await clickAny(page, selectors, 12000)) return true
+  const t = await page.locator('body').innerText().catch(() => '')
+  LOG(label, 'menu metni:', (t || '').replace(/\s+/g, ' ').slice(0, 220))
+  return false
+}
+
 async function changeEmail(page, it, label) {
   LOG(label, 'mail degistirme basladi ->', it.new_email)
-  if (!(await clickAny(page, ['text=/personal information/i', 'a:has-text("PERSONAL INFORMATION")']))) {
+  // Mevcut adres girilmis olmali: Riot once gecerli adresi ister, sonra yeniyi.
+  if (it.mail) {
+    await fillAny(page, [
+      'input[name*="current" i][name*="email" i]',
+      'input[name*="existing" i][name*="email" i]',
+      'input[type="password"][name*="password" i]'
+    ], it.mail).catch(() => {})
+  }
+  if (!(await openTab(page, ['text=/personal information/i', 'a:has-text("PERSONAL INFORMATION")', 'a:has-text("Personal Information")'], label, it))) {
     throw new Error('kisisel bilgiler sekmesi bulunamadi')
   }
   await human.idle(page, 700, 1400)
@@ -87,12 +131,7 @@ async function changeEmail(page, it, label) {
 
 async function changePassword(page, it, label) {
   LOG(label, 'sifre degistirme basladi')
-  if (!(await clickAny(page, [
-    'text=/riot account sign-in/i',
-    'a:has-text("RIOT ACCOUNT SIGN-IN")',
-    'text=/^security$/i',
-    'a:has-text("SECURITY")'
-  ]))) {
+  if (!(await openTab(page, TAB_SELECTORS, label, it))) {
     throw new Error('hesap girisi sekmesi bulunamadi')
   }
   await human.idle(page, 700, 1400)

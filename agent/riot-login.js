@@ -22,6 +22,9 @@ const SUBMIT = 'button[type="submit"]'
 const ERR = '[class*="error"]:visible, [role="alert"]:visible'
 const HCAP = 'iframe[src*="hcaptcha.com"]'
 const CODE_HINT = 'text=/verification (required|code)|enter the code|check your (email|inbox)/i'
+// Giris sayfasi yonlendirmesi birkac kez degisebiliyor: giris dogrulamasi bu adimlarda calisir.
+const LOGIN_DONE = /account\.riotgames\.com|auth\.riotgames\.com|\/account|logout/i
+const WAIT = (ms) => new Promise((r) => setTimeout(r, ms))
 
 const profileId = (u) => crypto.createHash('sha1').update(String(u).toLowerCase()).digest('hex').slice(0, 16)
 
@@ -33,11 +36,26 @@ function onAuthPage(url) {
 }
 
 async function isLoggedIn(page) {
-  if (page.url().indexOf('account.riotgames.com') === -1) return false
+  if (page.isClosed()) return false
+  // Yalnizca URL panelinde degil: giris sonrasi yonlendirme auth.riotgames.com'da
+  // kisa sure duruyor ve URL kontrolu yanlis negatif veriyordu.
+  if (!/account\.riotgames\.com|auth\.riotgames\.com/.test(page.url())) return false
   if (await page.locator('a[href*="logout"], button:has-text("Sign out"), text=/sign out/i').first().isVisible().catch(() => false)) return true
   // Cikis linki menude gizli olabilir: riot-agent.ensureLogin ile ayni API dogrulamasi
   const probe = await apiGet(page, '/api/account/v1/user').catch(() => null)
   return !!(probe && probe.status === 200 && probe.json)
+}
+
+/**
+ * Oturumun gercekten acildigini panelde bir form elemaniyla dogrular.
+ * auth.riotgames.com yonlendirmesi henem bitmemisse veya captcha suresi
+ * dolmaysa URL/loopback kontrolu yanlis pozitif veriyordu.
+ */
+async function onAccountPanel(page) {
+  if (page.isClosed()) return false
+  if (!/account\.riotgames\.com/.test(page.url())) return false
+  return page.locator('a[href*="logout"], button:has-text("Sign out"), text=/sign out/i').first()
+    .isVisible().catch(() => false)
 }
 
 async function dismissCookies(page) {
@@ -107,64 +125,57 @@ async function submit(page) {
   else await page.locator(PASS).first().press('Enter').catch(() => {})
 }
 
-async function login(page, acct) {
-  log('giris:', acct.user)
-  await gotoAuth(page)
-  if (await isLoggedIn(page)) { log('oturum zaten acik'); return }
-  await dismissCookies(page)
-
-  await human.waitAny(page, [USER, PASS, HCAP], 30000)
-  await captcha.handle(page, { label: 'login', proxy: acct.proxy })
-
-  if (await page.locator(USER).first().isVisible().catch(() => false)) {
-    await human.type(page.locator(USER).first(), acct.user)
-    log('kullanici adi yazildi')
-    await human.idle(page)
-  }
-
-  if (!(await page.locator(PASS).first().isVisible().catch(() => false))) {
-    await page.locator(USER).first().press('Enter').catch(() => {})
-    log('kullanici adi gonderildi')
-    await human.waitAny(page, [PASS, HCAP], 25000)
-    await captcha.handle(page, { label: 'login', proxy: acct.proxy })
-  }
-
-  if (!(await page.locator(PASS).first().isVisible().catch(() => false))) throw new Error('sifre alani acilmadi')
-  await human.type(page.locator(PASS).first(), acct.pass)
-  log('sifre yazildi')
-  await human.idle(page)
-  await submit(page)
-  log('giris gonderildi |', page.url())
-
-  let cachedCode = null
-  let cachedAt = 0
-
-  for (let i = 1; i <= 8; i++) {
+/**
+ * Gonderim sonrasi bekleyis: captcha, 2FA ve hata ekranlarini tek yerde yonetir.
+ * Oturum acildiysa true doner; aksi halde cagiran taraf formu bastan doldurur.
+ */
+async function settleLogin(page, acct, cache) {
+  const c = cache || { cachedCode: null, cachedAt: 0 }
+  for (let i = 1; i <= 6; i++) {
+    if (page.isClosed()) throw new Error('pencere kapandi')
+    if (await onAccountPanel(page)) { log('giris dogrulandi'); return true }
     if (await captcha.detect(page)) {
       await captcha.handle(page, { label: 'login', proxy: acct.proxy })
       await submit(page)
       await page.waitForTimeout(1200)
       continue
     }
-    const hit = await human.waitAny(page, [HCAP, CODE, CODE_HINT, ERR, 'a[href*="logout"]'], 90000)
+    const hit = await human.waitAny(page, [HCAP, CODE, CODE_HINT, ERR, 'a[href*="logout"]'], 60000)
     log('sonuc ' + i + ':', hit || 'yok')
-    if (await isLoggedIn(page)) { log('giris dogrulandi'); break }
-    if (!hit) {
-      if (onAuthPage(page.url()) && i < 8) { log('ekran gelmedi, beklemeye devam'); continue }
-      break
-    }
+    if (await onAccountPanel(page)) { log('giris dogrulandi'); return true }
 
     if (hit === HCAP) { await captcha.handle(page, { label: 'login', proxy: acct.proxy }); await submit(page); continue }
 
+    // Captcha suresi dolmussa her zaman sayfayi tazele: suresi dolmus puzzle uzerine
+    // handle() cagirmak bos dongu uretiyor (token dogrulanamiyor, captcha gecti diyor).
+    if (/captcha attempt has timed out/i.test((await page.locator(ERR).first().innerText().catch(() => '')) || '')) {
+      log('captcha suresi doldu, sayfa tazeleniyor')
+      await page.goto(page.url(), { waitUntil: 'domcontentloaded' }).catch(() => {})
+      await human.idle(page, 1500, 2500)
+      await human.waitAny(page, [USER, PASS, HCAP], 30000)
+      await captcha.handle(page, { label: 'login', proxy: acct.proxy })
+      if (await page.locator(USER).first().isVisible().catch(() => false)) {
+        await human.type(page.locator(USER).first(), acct.user)
+        await human.idle(page)
+      }
+      if (await page.locator(PASS).first().isVisible().catch(() => false)) {
+        await human.type(page.locator(PASS).first(), acct.pass)
+        await human.idle(page)
+        await submit(page)
+      }
+      await WAIT(3000)
+      continue
+    }
+
     if (hit === CODE || hit === CODE_HINT) {
       log('2FA kodu isteniyor')
-      let code = cachedCode && Date.now() - cachedAt < 90000 ? cachedCode : null
+      let code = c.cachedCode && Date.now() - c.cachedAt < 90000 ? c.cachedCode : null
       if (code) log('onbellekteki kod kullaniliyor')
       if (!code && acct.totp) code = totp.code(acct.totp)
       else if (acct.mail && acct.mailpass) {
         const got = await mailbox.waitForRiot(acct.mail, acct.mailpass, { since: Date.now() - 600000, timeoutMs: 300000 })
         code = typeof got === 'string' ? got : null
-        if (code) { cachedCode = code; cachedAt = Date.now() }
+        if (code) { c.cachedCode = code; c.cachedAt = Date.now() }
       }
       if (!code) throw new Error('2FA kodu alinamadi (imap)')
       log('2FA kodu alindi')
@@ -189,30 +200,129 @@ async function login(page, acct) {
       await page.keyboard.press('Enter').catch(() => {})
       await submit(page)
 
-      let done = false
-      for (let w = 0; w < 40; w++) {
+      for (let w = 0; w < 30; w++) {
         await page.waitForTimeout(500)
-        if (await isLoggedIn(page)) { done = true; break }
-        if (page.url().indexOf('account.riotgames.com') !== -1 && w > 6) { done = true; break }
+        if (await onAccountPanel(page)) { log('giris dogrulandi'); return true }
       }
-      if (done) { log('giris dogrulandi'); break }
-      await page.waitForTimeout(1200)
       continue
     }
 
     if (hit === ERR) {
       const t = (await page.locator(ERR).first().innerText().catch(() => '')) || ''
       log('hata metni:', t.trim().slice(0, 120))
-      if (/captcha/i.test(t)) { await captcha.handle(page, { label: 'login', proxy: acct.proxy }); continue }
+      if (/captcha/i.test(t)) {
+        // Suresi dolmus captcha: sayfayi tazeleyip akisi bastan islet (asagidaki dal).
+        // Bos donguden kacinmak icin burada handle() cagirmiyoruz.
+      }
       if (/credentials|password|username/i.test(t)) throw new Error('giris reddedildi: ' + t.trim())
+      if (/too many|try again|temporarily|timed out/i.test(t)) {
+        // Captcha suresi doldu: sayfayi tam tazele, captcha + form akisini bastan islet.
+        // (Giris authenticate.riotgames.com'da: account.riotgames.com'e donmek sayfayi bozuyordu.)
+        log('captcha suresi doldu, form yenileniyor')
+        await page.goto(page.url(), { waitUntil: 'domcontentloaded' }).catch(() => {})
+        await human.idle(page, 1500, 2500)
+        await human.waitAny(page, [USER, PASS, HCAP], 30000)
+        await captcha.handle(page, { label: 'login', proxy: acct.proxy })
+        if (await page.locator(USER).first().isVisible().catch(() => false)) {
+          await human.type(page.locator(USER).first(), acct.user)
+          await human.idle(page)
+        }
+        if (await page.locator(PASS).first().isVisible().catch(() => false)) {
+          await human.type(page.locator(PASS).first(), acct.pass)
+          await human.idle(page)
+          await submit(page)
+        }
+        await WAIT(3000)
+        continue
+      }
+      // Bilinmeyen hata: formu bastan doldur.
+      log('bilinmeyen hata, form yenileniyor')
+      await page.goto(page.url(), { waitUntil: 'domcontentloaded' }).catch(() => {})
+      await human.idle(page, 1500, 2500)
+      await human.waitAny(page, [USER, PASS, HCAP], 30000)
+      await captcha.handle(page, { label: 'login', proxy: acct.proxy })
+      if (await page.locator(USER).first().isVisible().catch(() => false)) {
+        await human.type(page.locator(USER).first(), acct.user)
+        await human.idle(page)
+      }
+      if (await page.locator(PASS).first().isVisible().catch(() => false)) {
+        await human.type(page.locator(PASS).first(), acct.pass)
+        await human.idle(page)
+        await submit(page)
+      }
+      await WAIT(3000)
+      continue
     }
 
-    if (await isLoggedIn(page)) break
+    if (!hit) {
+      // Captcha shadow DOM icinde olabilir: waitAny gormez, detect'e sor.
+      if (await captcha.detect(page)) {
+        await captcha.handle(page, { label: 'login', proxy: acct.proxy })
+        await submit(page)
+        await page.waitForTimeout(1200)
+        continue
+      }
+      log('ekran gelmedi, bekleniyor'); await WAIT(2500); continue
+    }
   }
+  return false
+}
 
-  await page.waitForURL('**/account.riotgames.com/**', { timeout: 60000 }).catch(() => {})
-  if (!(await isLoggedIn(page))) throw new Error('giris dogrulanamadi (' + page.url() + ')')
+async function login(page, acct) {
+  log('giris:', acct.user)
+  await gotoAuth(page)
+  if (await isLoggedIn(page)) { log('oturum zaten acik'); return }
+  await dismissCookies(page)
+
+  // Formu doldur ve gonder; captcha suresi dolarsa bastan dene.
+  let settled = false
+  for (let round = 1; round <= 4 && !settled; round++) {
+    if (page.isClosed()) throw new Error('pencere kapandi')
+    await human.waitAny(page, [USER, PASS, HCAP], 30000)
+    await captcha.handle(page, { label: 'login', proxy: acct.proxy })
+
+    if (await page.locator(USER).first().isVisible().catch(() => false)) {
+      await human.type(page.locator(USER).first(), acct.user)
+      log('kullanici adi yazildi')
+      await human.idle(page)
+    }
+
+    if (!(await page.locator(PASS).first().isVisible().catch(() => false))) {
+      await page.locator(USER).first().press('Enter').catch(() => {})
+      log('kullanici adi gonderildi')
+      await human.waitAny(page, [PASS, HCAP], 25000)
+      await captcha.handle(page, { label: 'login', proxy: acct.proxy })
+    }
+
+    if (!(await page.locator(PASS).first().isVisible().catch(() => false))) throw new Error('sifre alani acilmadi')
+    await human.type(page.locator(PASS).first(), acct.pass)
+    log('sifre yazildi')
+    await human.idle(page)
+    await submit(page)
+    log('giris gonderildi |', page.url())
+
+    settled = await settleLogin(page, acct, { cachedCode: null, cachedAt: 0 })
+    if (settled) break
+    // Captcha suresi dolduysa ya da hicbir ekran gelmediyse bastan dene.
+    log('giris tamamlanmadi, tekrar deniyor (' + round + '/4)')
+    await gotoAuth(page).catch(() => {})
+    await human.idle(page, 1200, 2200)
+    await dismissCookies(page).catch(() => {})
+  }
+  if (!settled) throw new Error('giris dogrulanamadi (' + page.url() + ')')
   log('GIRIS BASARILI')
+}
+
+/** Oturum dusmesi/gecici yonlendirme icin: ayni pencerede bir kez daha dene. */
+async function loginWithRetry(page, acct) {
+  try {
+    await login(page, acct)
+  } catch (e) {
+    if (!/dogrulanamadi|pencere kapandi|Target page|Timeout/i.test(e.message)) throw e
+    log('giris dogrulanamadi, tek deneme daha:', e.message.slice(0, 60))
+    await WAIT(2500)
+    await login(page, acct)
+  }
 }
 
 // raw_accounts satirindan giris bilgisi (claim yolu ile birebir ayni eslestirme)
@@ -350,11 +460,11 @@ async function run(acct, row, { keepOpen = true, closeOnError = false } = {}) {
     onManualDone: () => { if (row) db.patch(row.id, { step: 'login', error_message: null }).catch(() => {}) },
   }
   try {
-    await login(page, acct)
+    await loginWithRetry(page, acct)
     if (row) await require('./lib/db').patch(row.id, { step: 'login_done', error_message: null }).catch(() => {})
     await page.bringToFront().catch(() => {})
     log('hesap yonetim ekranindayim, snapshot aliyorum')
-    await readRun(page).catch((e) => log('okuma hatasi:', e.message))
+    await readRun(page, { skipLoginCheck: true }).catch((e) => log('okuma hatasi:', e.message))
     if (row) await finishRow(row, ctx, page)
     if (keepOpen) { log('HAZIR — ekranda bekliyorum, Ctrl+C ile cik'); setInterval(() => {}, 1 << 30) }
     else { log('TAMAM'); await ctx.close().catch(() => {}) }
@@ -438,7 +548,7 @@ async function main() {
   return run(acct, null, { keepOpen })
 }
 
-module.exports = { login, isLoggedIn, runRow }
+module.exports = { login, isLoggedIn, runRow, loginWithRetry }
 
 process.on('SIGINT', () => { log('durduruldu'); process.exit(0) })
 if (require.main === module) main().catch((e) => { console.error('FATAL:', e.message); process.exit(1) })

@@ -12,6 +12,7 @@ import { SupabaseMailboxRepository } from './repositories/mailbox.repository'
 import { SupabaseOperationRepository } from './repositories/operation.repository'
 import { SupabaseRawQueueRepository } from './repositories/raw-queue.repository'
 import { SupabaseSessionRepository } from './repositories/session.repository'
+import { NullRiotDriver } from './riot/null.driver'
 import { PlaywrightRiotDriver } from './riot/playwright.driver'
 import { createRiotAmApp, type RiotAmApp } from './services/app'
 import { SupabaseIdentityProvider } from './services/supabase-identity'
@@ -82,7 +83,9 @@ export function buildRiotAmRuntime(env: EnvSource): RiotAmRuntime {
       serviceRoleKey: config.supabaseServiceRoleKey,
     }),
     provider: resolved.provider,
-    driver: new PlaywrightRiotDriver({ channel: config.browserChannel, profileRoot: config.browserProfileDir, logger }),
+    driver: config.agentMode
+      ? new NullRiotDriver()
+      : new PlaywrightRiotDriver({ channel: config.browserChannel, profileRoot: config.browserProfileDir, logger }),
     mailReader: new ImapCodeReader({ logger: logger.child({ component: 'imap-code-reader' }) }),
     localOperator: config.localMode ? { userId: LOCAL_OPERATOR_ID, emailHint: LOCAL_OPERATOR_EMAIL_HINT } : null,
     queue: config.agentMode ? new SupabaseRawQueueRepository(db) : null,

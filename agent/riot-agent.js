@@ -59,7 +59,13 @@ async function openSession(sub, proxyUrl) {
     viewport: { width: 1440, height: 900 },
     locale: 'en-US',
     timezoneId: process.env.TZ_ID || 'Europe/Istanbul',
-    args: ['--no-first-run', '--no-default-browser-check', '--hide-crash-restore-bubble', '--disable-save-password-bubble'],
+    // Gercek profil izlenimi: otomasyon bayraklari kaldirilir, navigator.webdriver gizlenir.
+    ignoreDefaultArgs: ['--enable-automation'],
+    args: [
+      '--no-first-run', '--no-default-browser-check', '--hide-crash-restore-bubble',
+      '--disable-save-password-bubble', '--disable-blink-features=AutomationControlled',
+      '--start-maximized', '--disable-features=Translate',
+    ],
     ...(process.env.USER_AGENT ? { userAgent: process.env.USER_AGENT } : {}),
     ...((proxyUrl || process.env.PROXY) ? { proxy: parseProxy(proxyUrl || process.env.PROXY) } : {})
   }
@@ -89,6 +95,13 @@ async function openSession(sub, proxyUrl) {
   const pages = ctx.pages()
   const page = pages[pages.length - 1] || await ctx.newPage()
   for (const p of pages) { if (p !== page) { try { await p.close() } catch (e) {} } }
+  // Otomasyon imzasi: navigator.webdriver ve plugins/gizli pencere davranisi.
+  await page.addInitScript(() => {
+    try { Object.defineProperty(navigator, 'webdriver', { get: () => undefined }) } catch (e) {}
+    try { Object.defineProperty(navigator, 'plugins', { get: () => [1, 2, 3, 4, 5] }) } catch (e) {}
+    try { Object.defineProperty(navigator, 'languages', { get: () => ['en-US', 'en'] }) } catch (e) {}
+    try { window.chrome = window.chrome || { runtime: {} } } catch (e) {}
+  }).catch(() => {})
   ctx.setDefaultTimeout(Number(process.env.STEP_TIMEOUT_MS || 25000))
   ctx.setDefaultNavigationTimeout(45000)
   return { ctx, page }
@@ -131,16 +144,42 @@ async function notify(text) {
   } catch (e) { log('webhook hatasi:', e.message) }
 }
 
+async function apiOk(page, p) {
+  const r = await apiGet(page, p)
+  return r.status === 200 && !!r.json
+}
+
 async function ensureLogin(page) {
-  await page.goto(BASE + '/', { waitUntil: 'domcontentloaded' }).catch(() => {})
-  await page.waitForTimeout(1500)
+  // Mevcut sayfa zaten hesap panelindeyse donme yok: oturum cerezleri orada taze.
+  const onPanel = page.url().indexOf('account.riotgames.com') !== -1
+  if (!onPanel) {
+    await page.goto(BASE + '/', { waitUntil: 'domcontentloaded' }).catch(() => {})
+    await page.waitForTimeout(1500)
+  }
   let probe = await apiGet(page, '/api/account/v1/user')
   if (probe.status === 200 && probe.json) return probe
+
+  // Giris akisi login() icinde tamamlandi: URL hesap/auth panelinde ama API yoklamasi
+  // henuz oturumu gormuyor olabilir. Oturum yok denilip elle giris beklenmez; yenilenir.
+  if (/account\.riotgames\.com|auth\.riotgames\.com/.test(page.url())) {
+    log('paneldeyim, oturum yoklamasi yenileniyor')
+    for (let i = 0; i < 10; i++) {
+      if (page.isClosed()) throw new Error('pencere kapandi')
+      await page.waitForTimeout(2500)
+      if (await apiOk(page, '/api/account/v1/user')) return apiGet(page, '/api/account/v1/user')
+      // API yoklamasi bot korumasina takilabilir: sayfada cikis baglantisi gorunuyorsa oturum var.
+      const signedIn = await page
+        .locator('a[href*="logout"], button:has-text("Sign out"), text=/sign out/i')
+        .first().isVisible().catch(() => false)
+      if (signedIn) { log('oturum sayfada dogrulandi'); return { status: 200, json: null, pageVerified: true } }
+      await page.reload({ waitUntil: 'domcontentloaded' }).catch(() => {})
+    }
+  }
 
   log('OTURUM YOK — girisini ve captcha\'yi tarayicida elle yap')
   await notify('Riot agent: oturum yok, giris gerekiyor')
   await page.bringToFront().catch(() => {})
-  const limit = Number(process.env.LOGIN_TIMEOUT_SEC || 600) * 1000
+  const limit = Number(process.env.LOGIN_TIMEOUT_SEC || 120) * 1000
   const deadline = Date.now() + limit
   while (Date.now() < deadline) {
     await page.waitForTimeout(4000)
@@ -185,6 +224,17 @@ async function collect(page, userRes) {
   }).catch(() => null)
 
   return { user: userRes, ...results, config, version }
+}
+
+// Kuyruk akisi girisi zaten dogrular; burada kullanici kaydini dogrudan API'den al.
+async function fetchUser(page) {
+  // Giris yonlendirmesi bittikten sonra ilk istek 404 donebilir: kisa bir tekrar dogal.
+  for (let i = 0; i < 3; i++) {
+    const r = await apiGet(page, '/api/account/v1/user')
+    if (r.status === 200 && r.json) return r
+    await page.waitForTimeout(1500)
+  }
+  throw new Error('kullanici kaydi okunamadi')
 }
 
 function schemaGuard(u) {
@@ -305,10 +355,16 @@ function report(snap, findings, changes) {
   return file
 }
 
-async function readRun(page) {
-  const userRes = await ensureLogin(page)
+async function readRun(page, opts = {}) {
+  // Kuyruk akisi girisi login() icinde dogrular; elle giris beklemesini tekrarlamaya gerek yok.
+  const userRes = opts.skipLoginCheck ? await fetchUser(page) : await ensureLogin(page)
   log('toplaniyor')
   const raw = await collect(page, userRes)
+  if (raw.user && !raw.user.json) {
+    // API yoklamasi bazi sayfalarda 404 donebilir; giris dogrulandiysa kaydi son bir kez dene.
+    const retry = await fetchUser(page).catch(() => null)
+    if (retry) raw.user = retry
+  }
   if (!raw.user.json) throw new Error('user yaniti bos')
   const snap = normalize(raw)
   const changes = diff(await latestSnapshot(), snap)
