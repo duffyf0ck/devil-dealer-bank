@@ -44,6 +44,8 @@ Kullananlar: `riot-login.js`, `flows/login.js`, `flows/email.js`, `flows/passwor
 - Agent: `cd agent && npm run listen` (ya da `baslat.cmd`). Tek seferlik kurulum `setup-agent.sh` + `npx patchright install chrome`.
 - `npm run dev` öncesi `scripts/panel-guard.mjs` (predev); port 3000 doluysa ikinci kopya açılmaz,
   `.env.local`/Supabase eksikse durur, worktree kopyasından çalıştırmayı reddeder.
+- Banka kartlarındaki **RAM** butonu aynı akışı karttan başlatır (`/api/accounts/:id/ram`); kart detayında RAM geçmişi (Supabase'de kalıcı) görünür.
+- Performans indeksleri: `supabase/migrations/20261217020000_bank_card_ram_indexes.sql` bir kez çalıştırılmalı.
 - Çalışan sürüm başlıkta görünür: `v<package sürümü> <dal>@<commit>`.
 - Agent kapalıyken kuyruk dolar ama satırlar `pending` bekler; agent açılınca işlenir.
 - Agent `.env`'i kendi klasöründen okur (dotenv); panel tarafı yalnızca `AGENT_URL` + `AGENT_API_KEY` kullanır.

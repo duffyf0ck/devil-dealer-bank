@@ -124,6 +124,8 @@ export class MemoryDatabase {
     return {
       listByUser: async userId =>
         [...this.accounts.values()].filter(a => a.userId === userId).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map(clone),
+      listByUsernamesNorm: async (userId, norms) =>
+        [...this.accounts.values()].filter(a => a.userId === userId && norms.includes(a.riotUsernameNorm)).map(clone),
       findById: async (userId, accountId) => {
         const account = this.accounts.get(accountId)
         return account && account.userId === userId ? clone(account) : null
@@ -187,6 +189,10 @@ export class MemoryDatabase {
 
   operationRepository(): OperationRepository {
     return {
+      listOpenForAccounts: async (userId, accountIds) =>
+        [...this.operations.values()]
+          .filter(op => op.userId === userId && accountIds.includes(op.accountId) && isOpen(op.status))
+          .map(clone),
       create: async (input: CreateOperationInput): Promise<CreateOperationResult> => {
         await Promise.resolve()
         const account = this.accounts.get(input.accountId)

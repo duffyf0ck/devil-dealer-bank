@@ -65,6 +65,8 @@ export interface RiotAmApp {
   driver: RiotWebDriver
   /** true → sign-in is delegated to the agent process (raw_accounts queue). */
   healthAgentMode: boolean
+  /** Ham depolar (banka kartı köprüsü gibi yan yollar için). */
+  repositories: RiotAmRepositories
   /** Per-user limiter for mutating and reveal endpoints (RIOT_AM_RATE_LIMIT_PER_MINUTE). */
   mutationLimiter: SlidingWindowRateLimiter
   shutdown(): Promise<void>
@@ -126,6 +128,7 @@ export function createRiotAmApp(deps: RiotAmAppDeps): RiotAmApp {
     provider: deps.provider,
     driver: deps.driver,
     healthAgentMode: deps.agentMode === true,
+    repositories: deps.repositories,
     mutationLimiter,
     async shutdown(): Promise<void> {
       orchestrator.abortInflight()

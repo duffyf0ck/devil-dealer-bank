@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useCallback, useRef } from 'react'
-import { Copy, Check, Eye, EyeOff, ChevronDown, ChevronUp, ChevronRight, Pencil, Flame, Timer, Diamond, X, CircleDot, Bomb } from 'lucide-react'
+import { Copy, Check, Eye, EyeOff, ChevronDown, ChevronUp, ChevronRight, Pencil, Flame, Timer, Diamond, X, CircleDot, Bomb, Zap, Loader2 } from 'lucide-react'
 import { Account, AccountStatus } from '@/types'
 import { useCopy } from '@/hooks/use-copy'
 import { useBombaTimer } from '@/hooks/use-bomba-timer'
@@ -17,7 +17,22 @@ interface AccountCardProps {
   onMarkSold?: (id: string) => void
   onMoveToStock?: (id: string) => void
   onEdit?: (id: string) => void
+  /** Açık RAM işlemi (varsa) */
+  ramStatus?: string | null
+  onRam?: (id: string) => void
 }
+
+const RAM_LABELS: Record<string, string> = {
+  PENDING: 'SIRADA',
+  AUTHENTICATION_REQUIRED: 'GİRİŞ…',
+  VERIFICATION_REQUIRED: 'CAPTCHA',
+  EMAIL_CREATED: 'MAIL',
+  USER_APPROVAL_REQUIRED: 'ONAY',
+  EMAIL_CHANGED: 'MAIL DEĞİŞTİ',
+  PASSWORD_CHANGED: 'ŞİFRE DEĞİŞTİ',
+}
+
+const RAM_BUSY = ['PENDING', 'AUTHENTICATION_REQUIRED', 'VERIFICATION_REQUIRED', 'EMAIL_CREATED', 'USER_APPROVAL_REQUIRED', 'EMAIL_CHANGED', 'PASSWORD_CHANGED']
 
 function CopyBtn({ text, copyKey }: { text: string; copyKey: string }) {
   const { copy, isCopied } = useCopy()
@@ -116,6 +131,8 @@ export function AccountCard({
   onMarkSold,
   onMoveToStock,
   onEdit,
+  ramStatus,
+  onRam,
 }: AccountCardProps) {
   const [expanded, setExpanded] = useState(false)
   const { copy } = useCopy()
@@ -280,6 +297,23 @@ export function AccountCard({
         >
           <Pencil size={13} aria-hidden="true" />
           DÜZENLE
+        </button>
+
+        <button
+          onClick={(e) => { e.stopPropagation(); onRam?.(account.id) }}
+          className="ghost-btn"
+          style={
+            ramStatus && RAM_BUSY.includes(ramStatus)
+              ? { borderColor: 'var(--blue)', color: 'var(--blue)' }
+              : undefined
+          }
+          title="RAM: agent ile giriş yap, mail ve şifreyi değiştir"
+          disabled={ramStatus !== null && ramStatus !== undefined && RAM_BUSY.includes(ramStatus)}
+        >
+          {ramStatus && RAM_BUSY.includes(ramStatus)
+            ? <Loader2 size={13} className="animate-spin" aria-hidden="true" />
+            : <Zap size={13} aria-hidden="true" />}
+          {ramStatus ? `RAM · ${RAM_LABELS[ramStatus] ?? ramStatus}` : 'RAM'}
         </button>
 
         <span className="spacer" />

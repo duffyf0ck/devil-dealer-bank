@@ -28,6 +28,7 @@ Kurallar:
 - Sırlar loglanmaz; `agent/.env`, `.env.local`, `agent/data/`, `agent/profiles/` commit edilmez.
 - Agent manuel captcha için gözetimsiz çalışmaz: solver anahtarı yoksa pencere görünür açılır (`HEADLESS_KEEP=1` ile zorlanabilir).
 - 2FA `lib/mailbox.js` (IMAP) ile okunur; `totp_secret` varsa `lib/totp.js`.
+- Banka kartı köprüsü `src/lib/ram-bridge.ts`: kart butonu RAM hesabını bulur/oluşturur, kimlik bilgilerini tazeler, işlemi agent'a devreder. Geçmiş `riot_operations`/`riot_am_events` içinde kalıcıdır; kart detayında listelenir.
 
 ## Ajan orkestrasyonu (ham hesap otomasyonu)
 

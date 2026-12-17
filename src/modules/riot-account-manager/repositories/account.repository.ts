@@ -13,6 +13,8 @@ export interface AccountRepository {
   /** Throws ACCOUNT_EXISTS on collision; returns null when the account does not exist. */
   update(userId: string, accountId: string, update: AccountUpdate): Promise<AccountRecord | null>
   delete(userId: string, accountId: string): Promise<boolean>
+  /** Banka kartı eşlemesi için toplu arama (tek sorgu). */
+  listByUsernamesNorm(userId: string, norms: string[]): Promise<AccountRecord[]>
 }
 
 const TABLE = 'riot_accounts'
@@ -35,6 +37,13 @@ export class SupabaseAccountRepository implements AccountRepository {
     const { data, error } = await this.db.from(TABLE).select('*').eq('user_id', userId).eq('id', accountId).maybeSingle()
     if (error) throw mapDatabaseError(error)
     return data ? toAccountRecord(data) : null
+  }
+
+  async listByUsernamesNorm(userId: string, norms: string[]): Promise<AccountRecord[]> {
+    if (norms.length === 0) return []
+    const { data, error } = await this.db.from(TABLE).select('*').eq('user_id', userId).in('riot_username_norm', norms)
+    if (error) throw mapDatabaseError(error)
+    return (data ?? []).map(toAccountRecord)
   }
 
   async insert(record: NewAccountRecord): Promise<AccountRecord> {

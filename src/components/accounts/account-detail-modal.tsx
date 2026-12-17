@@ -8,6 +8,7 @@ import { useBombaTimer } from '@/hooks/use-bomba-timer'
 import { RANK_TIER_COLORS, PASSWORD_REVEAL_TIMEOUT_MS } from '@/lib/constants'
 import { cn } from '@/lib/utils'
 import { DeliverySection } from './delivery-section'
+import { RamHistory } from './ram-history'
 
 interface AccountDetailModalProps {
   account: Account | null
@@ -259,6 +260,9 @@ export function AccountDetailModal({
             <p style={{ fontFamily: 'var(--font-mono)', fontSize: '12px', color: 'var(--text-dim)', margin: 0 }}>{account.notes}</p>
           </div>
         )}
+
+        {/* ── RAM (agent) geçmişi ── */}
+        <RamHistory accountId={account.id} />
 
         {/* ── Delivery Log ── */}
         <DeliverySection accountId={account.id} username={account.username} />

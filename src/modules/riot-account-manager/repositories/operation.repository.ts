@@ -35,6 +35,8 @@ export interface OperationRepository {
   listEvents(userId: string, operationId: string, limit: number): Promise<EventRecord[]>
   /** Recovery only (all users): operations with a write-ahead marker still set. */
   listInflight(): Promise<OperationRecord[]>
+  /** Açık (terminal olmayan) işlemler, verilen hesaplar için tek sorguda. */
+  listOpenForAccounts(userId: string, accountIds: string[]): Promise<OperationRecord[]>
 }
 
 const OPERATIONS = 'riot_operations'
@@ -132,6 +134,19 @@ export class SupabaseOperationRepository implements OperationRepository {
       .not('status', 'in', ACTIVE_FILTER)
     if (error) throw mapDatabaseError(error)
     return count ?? 0
+  }
+
+  async listOpenForAccounts(userId: string, accountIds: string[]): Promise<OperationRecord[]> {
+    if (accountIds.length === 0) return []
+    const { data, error } = await this.db
+      .from(OPERATIONS)
+      .select('*')
+      .eq('user_id', userId)
+      .in('account_id', accountIds)
+      .not('status', 'in', '(COMPLETED,CANCELLED,FAILED)')
+      .order('started_at', { ascending: false })
+    if (error) throw mapDatabaseError(error)
+    return (data ?? []).map(toOperationRecord)
   }
 
   async listEvents(userId: string, operationId: string, limit: number): Promise<EventRecord[]> {

@@ -25,6 +25,7 @@ export default function HomePage() {
   const [detailAccount, setDetailAccount] = useState<Account | null>(null)
   const [filters, setFilters]     = useState<Filters>(RESET_FILTERS)
   const [rankTier, setRankTier]   = useState('')   // '' = hepsi
+  const [ramMap, setRamMap]       = useState<Record<string, string>>({})
 
   // ── Fetch ──────────────────────────────────────────────────
   const loadAccounts = useCallback(async () => {
@@ -41,6 +42,39 @@ export default function HomePage() {
   }, [])
 
   useEffect(() => { loadAccounts() }, [loadAccounts])
+
+  // ── RAM durumları: kartlarda açık işlem göstergesi (toplu, 5 sn) ──
+  const loadRam = useCallback(async () => {
+    try {
+      const res = await fetch('/api/accounts/ram', { cache: 'no-store' })
+      const data = await res.json()
+      if (data && !Array.isArray(data) && !data.error) {
+        const next: Record<string, string> = {}
+        for (const [id, v] of Object.entries(data as Record<string, { status: string }>)) next[id] = v.status
+        setRamMap(next)
+      }
+    } catch {}
+  }, [])
+
+  useEffect(() => {
+    loadRam()
+    const t = setInterval(loadRam, 5000)
+    return () => clearInterval(t)
+  }, [loadRam])
+
+  const startRam = useCallback(async (id: string) => {
+    setRamMap(prev => ({ ...prev, [id]: 'PENDING' }))
+    try {
+      const res = await fetch(`/api/accounts/${id}/ram`, { method: 'POST' })
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}))
+        window.alert(d.error ?? 'RAM başlatılamadı')
+      }
+    } catch {
+      window.alert('Bağlantı hatası')
+    }
+    setTimeout(loadRam, 1200)
+  }, [loadRam])
 
   // ── Home: tüm filtreleri sıfırla ──────────────────────────
   const goHome = useCallback(() => {
@@ -276,6 +310,8 @@ export default function HomePage() {
                   const acc = accounts.find(a => a.id === id)
                   if (acc) { setEditAccount(acc); setModalOpen(true) }
                 }}
+                ramStatus={ramMap[account.id] ?? null}
+                onRam={startRam}
               />
             ))}
           </div>
