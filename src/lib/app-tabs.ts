@@ -1,3 +1,5 @@
+import { TAB_ID, TAB_LABEL } from '@/modules/riot-account-manager/api/contract'
+
 export interface AppTab {
   id: string
   label: string
@@ -7,6 +9,7 @@ export interface AppTab {
 /** Top-level dashboard sections, rendered by `AppTabs`. */
 export const APP_TABS: readonly AppTab[] = [
   { id: 'accounts', label: 'Hesaplar', href: '/' },
+  { id: TAB_ID, label: TAB_LABEL, href: `/${TAB_ID}` },
 ]
 
 export function isAppTabActive(tab: AppTab, pathname: string): boolean {

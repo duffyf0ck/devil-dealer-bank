@@ -1,67 +1,98 @@
 import { NextResponse } from 'next/server'
+import { getSupabase } from '@/lib/supabase-server'
 
 export const dynamic = 'force-dynamic'
 
-const AGENT = process.env.AGENT_URL || 'http://127.0.0.1:8788'
-const KEY = process.env.AGENT_API_KEY || 'test123'
-const H = { 'content-type': 'application/json', 'x-api-key': KEY }
+// Ham hesap kuyruğu = agent'ın `raw_accounts` tablosu. Panel burada yalnızca okur/yazar;
+// girişi agent süreci yapar (cd agent && npm run listen).
 
-const pick = (...v: any[]) => {
+const TABLE = 'raw_accounts'
+
+const pick = (...v: unknown[]) => {
   for (const x of v) if (typeof x === 'string' && x.trim()) return x.trim()
   return ''
 }
 
-function toUi(r: any) {
+type RawRow = {
+  id: string
+  username: string
+  status: string
+  step: string | null
+  error_message: string | null
+  current_email: string | null
+  new_email: string | null
+  target_password: string | null
+  result_account_id: string | null
+  created_at: string | null
+}
+
+function toUi(r: RawRow) {
   return {
-    id: r.id, username: r.username, password: '',
-    current_email: r.mail ?? '', current_email_password: '',
-    target_password: null, target_email: r.new_email ?? null, notes: null,
-    status: r.status, step: r.step ?? null, error_message: r.error ?? null,
+    id: r.id,
+    username: r.username,
+    password: '',
+    current_email: r.current_email ?? '',
+    current_email_password: '',
+    target_password: r.target_password,
+    target_email: r.new_email,
+    notes: null,
+    status: r.status,
+    step: r.step,
+    error_message: r.error_message,
     created_at: r.created_at ?? new Date().toISOString(),
     processed_at: r.status === 'done' ? r.created_at : null,
-    // Agent stoğa alınca kodu döner (#VAL-0007); kuyruk listesi bunu gösterir.
-    result_account_id: r.stock_code ?? null,
+    result_account_id: r.result_account_id,
   }
 }
 
+const COLS = 'id, username, status, step, error_message, current_email, new_email, target_password, result_account_id, created_at'
+
 export async function GET() {
-  try {
-    const res = await fetch(AGENT + '/api/queue', { headers: H, cache: 'no-store' })
-    const d = await res.json()
-    return NextResponse.json((Array.isArray(d.items) ? d.items : []).map(toUi))
-  } catch {
-    return NextResponse.json({ error: 'Agent kapali' }, { status: 503 })
-  }
+  const sb = getSupabase()
+  if (!sb) return NextResponse.json({ error: 'Supabase yapılandırılmamış' }, { status: 503 })
+
+  const { data, error } = await sb.from(TABLE).select(COLS).order('created_at', { ascending: false }).limit(50)
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  return NextResponse.json((data ?? []).map(r => toUi(r as RawRow)))
 }
 
 export async function POST(request: Request) {
-  let b: any = {}
+  const sb = getSupabase()
+  if (!sb) return NextResponse.json({ error: 'Supabase yapılandırılmamış' }, { status: 503 })
+
+  let b: Record<string, unknown> = {}
   try { b = await request.json() } catch { return NextResponse.json({ error: 'govde okunamadi' }, { status: 400 }) }
 
-  // Yeni mail/şifre zorunlu değil: agent bunları .env'den (CPANEL_DOMAIN,
-  // NEW_MAIL_PASSWORD, DEFAULT_TARGET_PASSWORD) kendisi tamamlar.
-  const payload = {
-    username: pick(b.username, b.user, b.riotUsername, b.riot_username),
-    password: pick(b.password, b.pass, b.riotPassword),
-    mail: pick(b.current_email, b.mail, b.email),
-    mailpass: pick(b.current_email_password, b.mailpass, b.mail_password, b.email_password),
-    target_password: pick(b.target_password, b.new_password),
-    new_email: pick(b.new_email, b.target_email),
-    new_email_password: pick(b.new_email_password),
-    notes: pick(b.notes),
-  }
-  const required = ['username', 'password', 'mail', 'mailpass']
-  const missing = required.filter(k => !(payload as any)[k])
+  const username = pick(b.username, b.user)
+  const password = pick(b.password, b.pass)
+  const mail = pick(b.current_email, b.mail, b.email)
+  const mailpass = pick(b.current_email_password, b.mailpass, b.mail_password, b.email_password)
+  const missing = [
+    !username && 'username',
+    !password && 'password',
+    !mail && 'mail',
+    !mailpass && 'mailpass',
+  ].filter(Boolean)
   if (missing.length) return NextResponse.json({ error: 'eksik alan: ' + missing.join(', ') }, { status: 400 })
 
-  try {
-    const res = await fetch(AGENT + '/api/queue', { method: 'POST', headers: H, body: JSON.stringify(payload) })
-    const d = await res.json()
-    if (!res.ok) return NextResponse.json({ error: d.error ?? 'Agent hatasi' }, { status: res.status })
-    if (d.duplicate && d.duplicate.length) return NextResponse.json({ error: 'Bu kullanici zaten kuyrukta' }, { status: 409 })
-    if (d.invalid && d.invalid.length && !d.added) return NextResponse.json({ error: d.invalid.join(', ') }, { status: 400 })
-    return NextResponse.json({ ok: true }, { status: 201 })
-  } catch {
-    return NextResponse.json({ error: 'Agent kapali' }, { status: 503 })
-  }
+  const { data: dup } = await sb
+    .from(TABLE)
+    .select('id')
+    .ilike('username', username)
+    .in('status', ['pending', 'processing'])
+    .maybeSingle()
+  if (dup) return NextResponse.json({ error: 'Bu kullanici zaten kuyrukta' }, { status: 409 })
+
+  const { error } = await sb.from(TABLE).insert({
+    username,
+    password,
+    current_email: mail,
+    current_email_password: mailpass,
+    target_password: pick(b.target_password, b.new_password) || null,
+    new_email: pick(b.new_email, b.target_email) || null,
+    notes: pick(b.notes) || null,
+    status: 'pending',
+  })
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  return NextResponse.json({ ok: true }, { status: 201 })
 }

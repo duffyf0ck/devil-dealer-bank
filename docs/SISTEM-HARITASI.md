@@ -1,6 +1,6 @@
 # Sistem haritası: hangi parça kullanılıyor, captcha solver nerede
 
-Tarih: 2026-12-17 · Sürüm: v0.4.1 (RAM modülü kaldırıldı, otomatik giriş yalnızca agent)
+Tarih: 2026-12-17 · Sürüm: v0.5.0 (RAM arayüz, giriş agent'ta)
 
 ## Şu an kullanılan: panel (stok) + agent (otomasyon)
 
@@ -15,17 +15,15 @@ Akış: panelde **OTOMATİK GİRİŞ** → `POST /api/raw-accounts` → agent `/
 kullanıcı adı/şifre → captcha (solver) → 2FA (IMAP) → hesap ekranı → yeni mail + şifre → `accounts` tablosuna
 stok kaydı (`#VAL-xxxx`) → panelde kart. Giriş bilgileri panelde tutulmaz.
 
-`src/modules/riot-account-manager/` (RAM) **kaldırıldı**: kendi `riot_accounts` tablosu, işlem/operasyon
-makinesi ve operatör onay akışı yok. Bu yüzden `RIOT_AM_*` ortam değişkenleri de kullanılmıyor;
-Supabase'de kalan `riot_accounts`/`riot_am_*` tabloları boş dursa da zarar vermez (migration dosyaları
-tarihsel olarak `supabase/migrations/` altında bırakıldı).
+RAM (`src/modules/riot-account-manager/`) arayüz ve işlem akışıdır; girişi yapmaz. Girişi agent yapar.
+`RIOT_AM_AGENT_MODE=true` (varsayılan) bu bağı kurar; `false` modülün kendi Playwright sürücüsüne döner.
 
 ## Agent parçaları
 
 | Parça | Dosya | Ne yapar |
 |---|---|---|
-| HTTP köprüsü | `server.js` | Panelin konuştuğu API: `/api/queue` (ekle/listele/sil), `/api/queue/:id/retry`, `/health`. `AGENT_API_KEY` ile korunur. |
-| Kuyruk motoru | `lib/engine.js` | Sıralı işleme, deneme/backoff, `data/queue.json`, stoka yazma |
+| Kuyruk | `riot-login.js --loop` (`npm run listen`) | `raw_accounts` tablosunu dinler, satırı atomik claim eder |
+| Stok yazımı | `riot-login.js` → `finishRow` | Giriş sonrası mail/şifre değişimi + `accounts` kaydı (`#VAL-xxxx`) |
 | Giriş | `riot-login.js` | Kullanıcı adı, şifre, 2FA, oturum doğrulama, snapshot |
 | Hesap güncelleme | `lib/account-update.js` | vinegarr maili açar, maili değiştirir, şifreyi değiştirir |
 | Captcha | `lib/captcha.js` | hCaptcha tespiti + CapSolver/2Captcha + token enjeksiyonu; solver yoksa pencereyi öne alır ve bekler |
@@ -43,11 +41,11 @@ Kullananlar: `riot-login.js`, `flows/login.js`, `flows/email.js`, `flows/passwor
 
 - Masaüstündeki `devil-dealer-bank-baslat.cmd`'ye çift tıklayın: agent (`agent/run-loop.cmd` → `server.js`) +
   panel (`npm run dev`) birlikte açılır. `baslat.cmd` ikisini de başlatır.
-- Agent ayrı: `cd agent && npm run serve`. Tek seferlik kurulum `setup-agent.sh` + `npx patchright install chrome`.
+- Agent: `cd agent && npm run listen` (ya da `baslat.cmd`). Tek seferlik kurulum `setup-agent.sh` + `npx patchright install chrome`.
 - `npm run dev` öncesi `scripts/panel-guard.mjs` (predev); port 3000 doluysa ikinci kopya açılmaz,
   `.env.local`/Supabase eksikse durur, worktree kopyasından çalıştırmayı reddeder.
 - Çalışan sürüm başlıkta görünür: `v<package sürümü> <dal>@<commit>`.
-- Agent kapalıyken panel "Agent kapali" (503) döner; kuyruk salt okunur olur, giriş başlamaz.
+- Agent kapalıyken kuyruk dolar ama satırlar `pending` bekler; agent açılınca işlenir.
 - Agent `.env`'i kendi klasöründen okur (dotenv); panel tarafı yalnızca `AGENT_URL` + `AGENT_API_KEY` kullanır.
 
 ## Doğrulama

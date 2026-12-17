@@ -5,8 +5,8 @@ Ham hesap kuyruğundan otomatik Riot girişi. Giriş sonrası hesap yönetim ekr
 ## Akış
 İki giriş yolu var, ikisi de aynı motoru (`lib/engine.js`) kullanır:
 
-- **Panel (ana yol):** `POST /api/raw-accounts` → `server.js` `/api/queue` → `data/queue.json`
-- **CLI:** `raw_accounts` tablosu → `npm run listen` / `npm run enqueue`
+- **Panel (ana yol):** RAM "Otomatik ilerle" → `raw_accounts` tablosu (panel bu tabloya yazar)
+- **CLI:** `npm run enqueue` → `raw_accounts` → `npm run listen`
 
 Ortak akış: claim → kullanıcı adı → şifre → hCaptcha (CapSolver/2Captcha) → 2FA kodu (IMAP) →
 `account.riotgames.com` → vinegarr maili + şifre değişimi → `accounts` tablosuna stok kaydı (`#VAL-xxxx`) → çıkış.
@@ -40,8 +40,7 @@ Satır zaten başka bir `npm start` tarafından alındıysa `zaten isleniyor` ya
 `npx patchright install chrome` bir kez çalıştırılmalı.
 
 ## Komutlar
-- `npm run serve` — panelin konuştuğu HTTP kuyruğu (port 8788, `AGENT_API_KEY`). Panelden **OTOMATİK GİRİŞ** ile eklenen satırlar `data/queue.json` üzerinden buradan işlenir.
-- `npm run listen` — `raw_accounts` tablosunu dinler; CLI ile eklenen satırlar birkaç saniye içinde alınıp giriş yapılır (`POLL_SEC`, vars. 5). Aynı kullanıcı adından ikinci satır `failed` işaretlenir.
+- `npm run listen` — `raw_accounts` tablosunu dinler; panelden (RAM ya da ham hesap formu) ve CLI'den eklenen satırlar birkaç saniye içinde alınıp işlenir (`POLL_SEC`, vars. 5). Aynı kullanıcı adından ikinci satır `failed` işaretlenir.
 - `npm start` — en eski pending'i claim + giriş + snapshot, ekranda bekler (`--exit` ile kapanır)
 - `npm run login -- --user U --pass P --mail M --mailpass MP` — tek hesap, kuyruğa dokunmaz
 - `npm run login -- --claim` — `npm start` ile aynı
@@ -67,4 +66,5 @@ Satır zaten başka bir `npm start` tarafından alındıysa `zaten isleniyor` ya
 - Profil `data/profile/<hash>` — hesap başına izole, cihaz 30 gün hatırlanır
 - Şifre/kod loglanmaz, `data/` commit edilmez
 - Şifre ve mail değiştirme `lib/account-update.js` içinde (AUTO_UPDATE=0 ile kapatılabilir)
-- Panel ile konuşan HTTP sunucusu: `npm run serve` (port 8788, `AGENT_API_KEY`). Kuyruk `data/queue.json`.
+- Kuyruk `raw_accounts` tablosu; panel ayrı süreç, tek bağ Supabase.
+- Captcha: solver anahtarı yoksa pencere görünür açılır, operatör çözer (adım `captcha` olarak işaretlenir).

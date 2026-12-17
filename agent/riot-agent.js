@@ -53,7 +53,9 @@ async function openSession(sub, proxyUrl) {
   const dir = sub ? path.join(PROFILE, sub) : PROFILE
   fs.mkdirSync(dir, { recursive: true })
   const base = {
-    headless: process.env.HEADLESS === '1',
+    // Manuel captcha'da pencere gorunur olmali: solver anahtari yoksa headless zorlanmaz.
+    headless: process.env.HEADLESS === '1'
+      && (!!(process.env.TWOCAPTCHA_KEY || process.env.CAPSOLVER_KEY) || process.env.HEADLESS_KEEP === '1'),
     viewport: { width: 1440, height: 900 },
     locale: 'en-US',
     timezoneId: process.env.TZ_ID || 'Europe/Istanbul',

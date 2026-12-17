@@ -233,6 +233,73 @@ async function failRow(row, e) {
 
 // Claim sonrasi blok: openSession -> login -> step=login_done -> readRun snapshot -> basari/hata -> ctx.close
 // row null ise (dogrudan --user ile giris) kuyruga hic dokunulmaz.
+// Basarili giris + snapshot sonrasi: mail/sifre degisimi, sonra hesabi stoga (accounts) yaz.
+// Panel artik ayri hesap tablosu tutmadigi icin tek kayit yeri burasidir.
+async function finishRow(row, ctx, page) {
+  const db = require('./lib/db')
+  const { updateAccount } = require('./lib/account-update')
+  const item = {
+    username: row.username,
+    password: row.password,
+    mail: row.current_email,
+    mailpass: row.current_email_password,
+    new_email: row.new_email,
+    new_email_password: row.new_email_password,
+    target_password: row.target_password,
+  }
+  let changed = false
+  try {
+    changed = await updateAccount(ctx, page, item, row.username).catch((e) => {
+      log('GUNCELLEME HATA:', e.message)
+      return false
+    })
+    if (changed) {
+      if (item.password !== row.password) await db.patch(row.id, { password: item.password }).catch(() => {})
+      if (item.mail !== row.current_email) await db.patch(row.id, { current_email: item.mail, current_email_password: item.mailpass }).catch(() => {})
+      await db.patch(row.id, { step: 'updated' }).catch(() => {})
+    }
+  } catch (e) {
+    log('GUNCELLEME HATA:', e.message)
+  }
+
+  try {
+    const code = await db.nextCode().catch(() => '#VAL-' + Date.now().toString().slice(-6))
+    const acc = await db.insertAccount({
+      account_code: code,
+      username: item.username,
+      password: item.password,
+      email: item.mail,
+      email_password: item.mailpass,
+      rank: 'Unranked',
+      rank_order: 0,
+      region: 'EU',
+      level: 1,
+      vp_balance: 0,
+      has_battlepass: false,
+      buy_price_usd: 0,
+      sell_price_usd: 0,
+      notes: row.notes ? '[HAM] ' + row.notes : '[HAM] Rank/bolge guncellenmeli',
+      status: 'in_stock'
+    })
+    await db.patch(row.id, {
+      status: 'done',
+      step: changed ? 'stocked' : 'stocked_no_change',
+      processed_at: new Date().toISOString(),
+      result_account_id: acc.id,
+      error_message: null
+    }).catch(() => {})
+    log('STOKA ALINDI', code, row.username)
+  } catch (e) {
+    log('STOK KAYDI HATA:', e.message)
+    await db.patch(row.id, {
+      status: 'failed',
+      step: 'stock_failed',
+      error_message: 'stok kaydi: ' + String(e.message).slice(0, 200),
+      processed_at: new Date().toISOString()
+    }).catch(() => {})
+  }
+}
+
 async function run(acct, row, { keepOpen = true, closeOnError = false } = {}) {
   let session
   try {
@@ -244,13 +311,19 @@ async function run(acct, row, { keepOpen = true, closeOnError = false } = {}) {
   }
   const { ctx, page } = session
   try { module.exports.hooks = module.exports.hooks || {}; if (module.exports.hooks.onSession) module.exports.hooks.onSession(ctx, page) } catch (e) {}
-  try { module.exports.hooks = module.exports.hooks || {}; if (module.exports.hooks.onSession) module.exports.hooks.onSession(ctx, page) } catch (e) {}
+  const db = require('./lib/db')
+  // Panel/operator manuel captcha'da ne oldugunu gorsun.
+  captcha.hooks = {
+    onManual: () => { if (row) db.patch(row.id, { step: 'captcha' }).catch(() => {}) },
+    onManualDone: () => { if (row) db.patch(row.id, { step: 'login', error_message: null }).catch(() => {}) },
+  }
   try {
     await login(page, acct)
     if (row) await require('./lib/db').patch(row.id, { step: 'login_done', error_message: null }).catch(() => {})
     await page.bringToFront().catch(() => {})
     log('hesap yonetim ekranindayim, snapshot aliyorum')
     await readRun(page).catch((e) => log('okuma hatasi:', e.message))
+    if (row) await finishRow(row, ctx, page)
     if (keepOpen) { log('HAZIR — ekranda bekliyorum, Ctrl+C ile cik'); setInterval(() => {}, 1 << 30) }
     else { log('TAMAM'); await ctx.close().catch(() => {}) }
   } catch (e) {
@@ -299,7 +372,8 @@ async function main() {
       }
       log('kuyruktan alindi:', row.username, '| id:', row.id)
       active.add(key)
-      const ok = await runRow(row, { keepOpen, closeOnError: true }).then(() => true, (e) => { log('satir basarisiz:', e.message); return false })
+      // Kuyruk modunda pencere is bitince kapanir; siradaki satir hemen alinir.
+      const ok = await runRow(row, { keepOpen: false, closeOnError: true }).then(() => true, (e) => { log('satir basarisiz:', e.message); return false })
       if (!keepOpen || !ok) active.delete(key) // hata: pencere kapandi, profil serbest; tekrar denenebilir
       if (!ok) await new Promise((r) => setTimeout(r, every))
     }

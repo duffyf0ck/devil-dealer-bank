@@ -1,6 +1,9 @@
 'use strict'
 const { log } = require('./util')
 
+/** Cagiran taraf doldurur: manuel captcha beklemesini disariya bildirir (panel adim isareti). */
+const hooks = {}
+
 const HCAP = 'iframe[src*="hcaptcha.com"]'
 const ARKOSE = 'iframe[src*="arkoselabs"], iframe[src*="funcaptcha"]'
 const HINT = 'text=/verify you are (a )?human|complete the .*path|drag the/i'
@@ -189,7 +192,13 @@ async function handle(page, opts) {
       log('[' + label + '] solver: ' + String(e.message).slice(0, 120))
     }
   }
-  return manual(page, label)
+  // Manuel cozum: panel/operatore adim isaretini bildir, sonra pencere one alinarak beklenir.
+  try { if (hooks.onManual) hooks.onManual(label) } catch (e) {}
+  try {
+    return await manual(page, label)
+  } finally {
+    try { if (hooks.onManualDone) hooks.onManualDone(label) } catch (e) {}
+  }
 }
 
-module.exports = { HCAP, ARKOSE, detect, handle }
+module.exports = { HCAP, ARKOSE, detect, handle, hooks }
