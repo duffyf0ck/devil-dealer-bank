@@ -366,15 +366,17 @@ async function main() {
       if (!row) { await new Promise((r) => setTimeout(r, every)); continue }
       const key = String(row.username || '').toLowerCase()
       if (active.has(key)) {
-        log('ayni hesap zaten acik, tekrar satir atlandi:', row.username, '| id:', row.id)
-        await db.patch(row.id, { status: 'failed', step: null, error_message: 'ayni hesap bu agentta zaten acik (tekrar satir)' }).catch(() => {})
+        // Ayni hesap su an isleniyor: satiri oldurme, sirada beklet (profil tek).
+        log('ayni hesap su an acik, sirada bekletiliyor:', row.username, '| id:', row.id)
+        await db.patch(row.id, { status: 'pending', step: null, locked_at: null }).catch(() => {})
+        await new Promise((r) => setTimeout(r, every))
         continue
       }
       log('kuyruktan alindi:', row.username, '| id:', row.id)
       active.add(key)
       // Kuyruk modunda pencere is bitince kapanir; siradaki satir hemen alinir.
       const ok = await runRow(row, { keepOpen: false, closeOnError: true }).then(() => true, (e) => { log('satir basarisiz:', e.message); return false })
-      if (!keepOpen || !ok) active.delete(key) // hata: pencere kapandi, profil serbest; tekrar denenebilir
+      active.delete(key) // satir bitti (basarili ya da hatali): profil serbest
       if (!ok) await new Promise((r) => setTimeout(r, every))
     }
   }

@@ -53,7 +53,19 @@ export async function GET() {
 
   const { data, error } = await sb.from(TABLE).select(COLS).order('created_at', { ascending: false }).limit(50)
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
-  return NextResponse.json((data ?? []).map(r => toUi(r as RawRow)))
+
+  // result_account_id bir UUID; listede okunur stok kodu (#VAL-0007) gosterilir.
+  const ids = (data ?? []).map(r => r.result_account_id).filter(Boolean) as string[]
+  const codes = new Map<string, string>()
+  if (ids.length > 0) {
+    const { data: accs } = await sb.from('accounts').select('id, account_code').in('id', ids)
+    for (const a of accs ?? []) codes.set(a.id, a.account_code)
+  }
+  return NextResponse.json((data ?? []).map(r => {
+    const row = toUi(r as RawRow)
+    if (row.result_account_id && codes.has(row.result_account_id)) row.result_account_id = codes.get(row.result_account_id) ?? row.result_account_id
+    return row
+  }))
 }
 
 export async function POST(request: Request) {
@@ -75,14 +87,7 @@ export async function POST(request: Request) {
   ].filter(Boolean)
   if (missing.length) return NextResponse.json({ error: 'eksik alan: ' + missing.join(', ') }, { status: 400 })
 
-  const { data: dup } = await sb
-    .from(TABLE)
-    .select('id')
-    .ilike('username', username)
-    .in('status', ['pending', 'processing'])
-    .maybeSingle()
-  if (dup) return NextResponse.json({ error: 'Bu kullanici zaten kuyrukta' }, { status: 409 })
-
+  // Ayni hesap birden fazla eklenebilir; agent satirlari sirayla isler.
   const { error } = await sb.from(TABLE).insert({
     username,
     password,

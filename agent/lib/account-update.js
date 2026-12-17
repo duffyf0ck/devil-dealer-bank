@@ -87,7 +87,12 @@ async function changeEmail(page, it, label) {
 
 async function changePassword(page, it, label) {
   LOG(label, 'sifre degistirme basladi')
-  if (!(await clickAny(page, ['text=/riot account sign-in/i', 'a:has-text("RIOT ACCOUNT SIGN-IN")']))) {
+  if (!(await clickAny(page, [
+    'text=/riot account sign-in/i',
+    'a:has-text("RIOT ACCOUNT SIGN-IN")',
+    'text=/^security$/i',
+    'a:has-text("SECURITY")'
+  ]))) {
     throw new Error('hesap girisi sekmesi bulunamadi')
   }
   await human.idle(page, 700, 1400)
@@ -126,6 +131,19 @@ async function confirmFromMail(ctx, it, label) {
   return true
 }
 
+/** Sekme/alan bulunamazsa sayfayi tazeleyip bir kez daha dener (oturum acikken sayfa farkli acilabiliyor). */
+async function retryOnce(fn, page, label) {
+  try {
+    return await fn()
+  } catch (e) {
+    if (!/bulunamadi/i.test(String(e.message))) throw e
+    LOG(label, 'yeniden deneme:', e.message)
+    await page.goto('https://account.riotgames.com/', { waitUntil: 'domcontentloaded' }).catch(() => {})
+    await human.idle(page, 1500, 2600)
+    return fn()
+  }
+}
+
 async function updateAccount(ctx, page, it, label) {
   if (process.env.AUTO_UPDATE === '0') return false
   const mailChange = it.new_email && it.new_email.toLowerCase() !== String(it.mail || '').toLowerCase()
@@ -135,8 +153,8 @@ async function updateAccount(ctx, page, it, label) {
   await page.goto('https://account.riotgames.com/', { waitUntil: 'domcontentloaded' }).catch(() => {})
   await human.idle(page, 1200, 2000)
 
-  if (mailChange) await changeEmail(page, it, label)
-  if (passChange) await changePassword(page, it, label)
+  if (mailChange) await retryOnce(() => changeEmail(page, it, label), page, label)
+  if (passChange) await retryOnce(() => changePassword(page, it, label), page, label)
   if (mailChange) await confirmFromMail(ctx, it, label)
 
   if (passChange) it.password = it.target_password

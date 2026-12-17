@@ -315,7 +315,7 @@ export function RawQueueModal({ open, onClose }: Props) {
               border: '1px solid rgba(59,130,246,0.15)', borderRadius: '4px',
               fontFamily: 'var(--font-mono)', fontSize: '11px', color: 'var(--mid-fg)',
             }}>
-              Agent çalıştır: <span style={{ color: 'var(--blue)' }}>cd agent && npm run serve</span>
+              Agent çalıştır: <span style={{ color: 'var(--blue)' }}>cd agent && npm run listen</span>
             </div>
 
             {/* Refresh */}
