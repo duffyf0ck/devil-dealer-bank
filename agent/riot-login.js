@@ -1,6 +1,14 @@
 'use strict'
 require('dotenv').config()
 const crypto = require('crypto')
+const fs = require('fs')
+const path = require('path')
+
+// Panelin "agent calisiyor mu" yoklamasi icin kalp atisi (data/.heartbeat).
+const HEARTBEAT = path.join(__dirname, 'data', '.heartbeat')
+function heartbeat() {
+  try { fs.mkdirSync(path.dirname(HEARTBEAT), { recursive: true }); fs.writeFileSync(HEARTBEAT, String(Date.now())) } catch (e) {}
+}
 const { BASE, openSession, readRun, apiGet, log } = require('./riot-agent')
 const human = require('./lib/human')
 const mailbox = require('./lib/mailbox')
@@ -238,6 +246,22 @@ async function failRow(row, e) {
 async function finishRow(row, ctx, page) {
   const db = require('./lib/db')
   const { updateAccount } = require('./lib/account-update')
+
+  // Eksik hedef bilgileri .env'den tamamla ve satira yaz (panel de gorsun).
+  const dom = process.env.CPANEL_DOMAIN || ''
+  if (!dom) log('UYARI: CPANEL_DOMAIN bos, mail degisimi atlanacak (yalnizca sifre)')
+  if (!row.new_email && dom) {
+    row.new_email = row.username + '@' + dom
+    await db.patch(row.id, { new_email: row.new_email }).catch(() => {})
+  }
+  if (!row.new_email_password && process.env.NEW_MAIL_PASSWORD) {
+    row.new_email_password = process.env.NEW_MAIL_PASSWORD
+    await db.patch(row.id, { new_email_password: row.new_email_password }).catch(() => {})
+  }
+  if (!row.target_password && process.env.DEFAULT_TARGET_PASSWORD) {
+    row.target_password = process.env.DEFAULT_TARGET_PASSWORD
+    await db.patch(row.id, { target_password: row.target_password }).catch(() => {})
+  }
   const item = {
     username: row.username,
     password: row.password,
@@ -260,6 +284,14 @@ async function finishRow(row, ctx, page) {
     }
   } catch (e) {
     log('GUNCELLEME HATA:', e.message)
+  }
+
+  // Banka kartindan gelen satir (notes 'ram:') stokta zaten var: yalnizca done isaretle.
+  const fromBank = typeof row.notes === 'string' && row.notes.startsWith('ram:')
+  if (fromBank) {
+    await db.patch(row.id, { status: 'done', step: changed ? 'updated' : 'updated_no_change', processed_at: new Date().toISOString(), error_message: null }).catch(() => {})
+    log('TAMAM (stok kart, ekleme yok)', row.username)
+    return
   }
 
   try {
@@ -358,10 +390,12 @@ async function main() {
   if (a.includes('--loop')) {
     const db = require('./lib/db')
     const every = Number(process.env.POLL_SEC || 5) * 1000
-    await db.releaseStuck(Number(process.env.STUCK_MINUTES || 20)).catch(() => {})
+    // Bu surec tek calisir: onceki oturumdan kalan kilitleri hemen ac (3 dk esik).
+    await db.releaseStuck(Math.min(Number(process.env.STUCK_MINUTES || 20), 3)).catch(() => {})
     const active = new Set()
     log('kuyruk dinleniyor (' + every / 1000 + 'sn), Ctrl+C ile cik')
     for (;;) {
+      heartbeat()
       const row = await db.claim().catch((e) => { log('claim hatasi:', e.message); return null })
       if (!row) { await new Promise((r) => setTimeout(r, every)); continue }
       const key = String(row.username || '').toLowerCase()
@@ -381,6 +415,7 @@ async function main() {
     }
   }
 
+  heartbeat()
   if (a.includes('--claim')) {
     const db = require('./lib/db')
     await db.releaseStuck(Number(process.env.STUCK_MINUTES || 20)).catch(() => {})

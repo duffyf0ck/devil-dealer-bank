@@ -3,6 +3,9 @@ import { getRiotAmRuntime } from '@/modules/riot-account-manager/container'
 import type { AuthContext } from '@/modules/riot-account-manager/domain/types'
 import { normalizeRiotUsername } from '@/modules/riot-account-manager/services/account.service'
 import type { RiotRegion } from '@/modules/riot-account-manager/api/contract'
+import { spawn } from 'node:child_process'
+import { existsSync, statSync } from 'node:fs'
+import path from 'node:path'
 import { getSupabase } from './supabase-server'
 
 /**
@@ -37,6 +40,48 @@ function localCtx(): AuthContext {
     expiresAt: new Date(now.getTime() + 3_600_000).toISOString(),
     reauthAt: null,
   }
+}
+
+const HEARTBEAT_MS = 20_000
+let spawning = false
+
+/** Agent döngüsü ayakta mı? Kalp atışı tazeyse evet. */
+function agentAlive(): boolean {
+  const file = path.join(process.cwd(), 'agent', 'data', '.heartbeat')
+  try {
+    if (!existsSync(file)) return false
+    return Date.now() - statSync(file).mtimeMs < HEARTBEAT_MS
+  } catch {
+    return false
+  }
+}
+
+/** Agent kapalıysa arka planda başlatır (kullanıcının terminal açmasına gerek yok). */
+async function ensureAgent(): Promise<boolean> {
+  if (agentAlive()) return true
+  if (spawning) {
+    for (let i = 0; i < 20 && spawning; i++) await new Promise(r => setTimeout(r, 500))
+    return agentAlive()
+  }
+  const script = path.join(process.cwd(), 'agent', 'riot-login.js')
+  if (!existsSync(script)) return false
+  spawning = true
+  try {
+    const child = spawn(process.execPath, [script, '--loop'], {
+      cwd: path.join(process.cwd(), 'agent'),
+      detached: true,
+      stdio: 'ignore',
+      windowsHide: true,
+    })
+    child.unref()
+    for (let i = 0; i < 20; i++) {
+      await new Promise(r => setTimeout(r, 500))
+      if (agentAlive()) break
+    }
+  } finally {
+    spawning = false
+  }
+  return agentAlive()
 }
 
 export function isRamReady(): { ok: true } | { ok: false; reason: string } {
@@ -83,7 +128,13 @@ export async function ensureRiotAccount(bank: BankAccountRow): Promise<{ ok: tru
   }
 
   if (match) {
-    await app.accounts.update(ctx, match.id, creds)
+    // Devam eden işlem varsa güncelleme reddedilir; kimlik bilgileri zaten aynı,
+    // işlem yine de başlar (start açık işlemi döndürür).
+    try {
+      await app.accounts.update(ctx, match.id, creds)
+    } catch (error) {
+      if ((error as { code?: string })?.code !== 'ACCOUNT_BUSY') throw error
+    }
     return { ok: true, riotAccountId: match.id }
   }
   const created = await app.accounts.add(ctx, { riotUsername: bank.username, region, ...creds })
@@ -98,6 +149,9 @@ export async function startRamForBankAccount(bank: BankAccountRow): Promise<{ ok
   const app = getRiotAmRuntime().app
   if (app === null) return { ok: false, reason: 'RAM hazır değil' }
   const ctx = localCtx()
+
+  // Agent kapalıysa başlat; kuyruk aksi halde sessizce bekler.
+  if (!(await ensureAgent())) return { ok: false, reason: 'Agent başlatılamadı (agent/riot-login.js bulunamadı)' }
 
   try {
     // Açık işlem varsa start onu döndürür; yoksa anahtar her basışta yeni işlem açar.
