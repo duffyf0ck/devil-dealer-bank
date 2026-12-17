@@ -13,11 +13,14 @@ interface RawAccount {
   target_email: string | null
   notes: string | null
   status: 'pending' | 'processing' | 'done' | 'failed'
+  step: string | null
   error_message: string | null
   created_at: string
   processed_at: string | null
   result_account_id: string | null
 }
+
+const MAIL_DOMAIN = process.env.NEXT_PUBLIC_MAIL_DOMAIN || 'vinegarr.com'
 
 const EMPTY_FORM = {
   username: '',
@@ -258,11 +261,12 @@ export function RawQueueModal({ open, onClose }: Props) {
                 </RawField>
                 <RawField label="YENİ MAİL">
                   <div style={{
+
                     padding: '9px 12px', background: 'var(--border-dim)',
                     border: '1px solid var(--border)', fontFamily: 'var(--font-mono)',
                     fontSize: '12px', color: 'var(--blue)',
                   }}>
-                    {form.username ? `${form.username}@vinegarr.com` : '{username}@vinegarr.com'}
+                    {form.username ? `${form.username}@${MAIL_DOMAIN}` : `{username}@${MAIL_DOMAIN}`}
                   </div>
                 </RawField>
               </RawGrid>
@@ -311,7 +315,7 @@ export function RawQueueModal({ open, onClose }: Props) {
               border: '1px solid rgba(59,130,246,0.15)', borderRadius: '4px',
               fontFamily: 'var(--font-mono)', fontSize: '11px', color: 'var(--mid-fg)',
             }}>
-              Agent çalıştır: <span style={{ color: 'var(--blue)' }}>cd agent && npm run listen</span>
+              Agent çalıştır: <span style={{ color: 'var(--blue)' }}>cd agent && npm run serve</span>
             </div>
 
             {/* Refresh */}
@@ -372,7 +376,7 @@ export function RawQueueModal({ open, onClose }: Props) {
                       )}
                       {r.status === 'done' && r.result_account_id && (
                         <div style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', fontWeight: 600, color: 'var(--green)', marginTop: '6px', paddingLeft: '21px' }}>
-                          <Check size={12} aria-hidden="true" style={{ display: 'inline', verticalAlign: '-2px' }} /> STOKA ALINDI
+                          <Check size={12} aria-hidden="true" style={{ display: 'inline', verticalAlign: '-2px' }} /> STOKA ALINDI {r.result_account_id}
                         </div>
                       )}
                     </div>

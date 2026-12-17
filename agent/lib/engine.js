@@ -7,6 +7,7 @@ const { EventEmitter } = require('events')
 const rl = require('../riot-login')
 const runRow = rl.runRow
 const { updateAccount } = require('./account-update')
+const db = require('./db')
 
 const DATA = path.join(__dirname, '..', 'data')
 const QFILE = path.join(DATA, 'queue.json')
@@ -61,10 +62,37 @@ function killProfile(user) {
   } catch (e) {}
 }
 function out(it, secret) {
-  const o = { id: it.id, username: it.username, mail: it.mail, status: it.status, step: it.step, attempts: it.attempts, error: it.error, new_email: it.new_email || null }
+  const o = { id: it.id, username: it.username, mail: it.mail, status: it.status, step: it.step, attempts: it.attempts, error: it.error, new_email: it.new_email || null, stock_code: it.stock_code || null }
   if (secret) { o.password = it.password; o.mailpass = it.mailpass; o.new_email_password = it.new_email_password || null; o.target_password = it.target_password || null }
   return o
 }
+
+// Basarili giris + guncelleme sonrasi hesabi stoka (accounts) yazar.
+// Panel artik ayri bir hesap tablosu tutmadigi icin tek kayit yeri burasidir.
+async function toStock(it) {
+  if (!db.sb) throw new Error('SUPABASE_URL/SUPABASE_KEY yok (agent/.env)')
+  let code
+  try { code = await db.nextCode() } catch (e) { code = '#VAL-' + Date.now().toString().slice(-6) }
+  const row = await db.insertAccount({
+    account_code: code,
+    username: it.username,
+    password: it.password,
+    email: it.mail,
+    email_password: it.mailpass,
+    rank: 'Unranked',
+    rank_order: 0,
+    region: 'EU',
+    level: 1,
+    vp_balance: 0,
+    has_battlepass: false,
+    buy_price_usd: 0,
+    sell_price_usd: 0,
+    notes: it.notes ? `[HAM] ${it.notes}` : '[HAM] Rank/bolge guncellenmeli',
+    status: 'in_stock'
+  })
+  return row
+}
+
 function add(i) {
   const u = String(i.username || '').trim()
   const p = String(i.password || '')
@@ -81,6 +109,7 @@ function add(i) {
     current_email: m, current_email_password: mp, proxy_url: null,
     new_email: i.new_email || null, new_email_password: i.new_email_password || null,
     target_password: i.target_password || null,
+    notes: i.notes ? String(i.notes).slice(0, 300) : null,
     status: 'pending', step: null, attempts: 0, error: null, next_at: 0
   }
   backfill(it)
@@ -118,9 +147,19 @@ async function runOne(it) {
       return false
     })
     it.step = changed ? 'updated' : 'login_done'
+    try {
+      const acc = await toStock(it)
+      it.stock_code = acc.account_code
+      it.result_account_id = acc.id
+      if (changed) it.error = null
+      log(changed ? 'TAMAM + GUNCELLENDI + STOK ' + acc.account_code : 'TAMAM + STOK ' + acc.account_code, it.username)
+    } catch (e) {
+      // Giris basarili; sadece stok yazilamadi. Tekrar giris yapmamak icin done birakilir.
+      it.step = 'stock_failed'
+      it.error = 'stok kaydi: ' + String(e.message).slice(0, 200)
+      log('STOK KAYDI HATA', it.username, '|', e.message)
+    }
     it.status = 'done'
-    if (changed) it.error = null
-    log(changed ? 'TAMAM + GUNCELLENDI' : 'TAMAM', it.username)
   } catch (e) {
     it.attempts++
     it.error = String(e.message).slice(0, 300)
@@ -171,4 +210,4 @@ function start() {
 }
 function stop() { if (timer) clearInterval(timer) }
 
-module.exports = { add, list, stats, retry, remove, tick, start, stop, bus, log }
+module.exports = { add, list, stats, retry, remove, tick, start, stop, bus, log, toStock }

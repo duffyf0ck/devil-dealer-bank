@@ -14,6 +14,20 @@ Rules:
 - After modifying code, run `graphify update .` to keep the graph current (AST-only, no API cost).
 - A committed graphify-out/graph.json is rewritten whole on every build, so a large diff to it in a pull request is expected. Do not flag it as churn or suggest skipping the graph rebuild or its hooks.
 
+## Mimari: tek otomatik giris yolu agent
+
+Panel (`src/`) sadece stok defteridir: hesap listesi, filtre, fiyat, durum, satis. **Riot girisi panelde degil, `agent/` surecinde yapilir.** Eski Riot Account Manager modulu (`src/modules/riot-account-manager/`) tamamen kaldirildi; geri eklenmemeli.
+
+Akis: panelde **OTOMATIK GIRIS** (ham hesap formu) -> `POST /api/raw-accounts` (Next proxy, `AGENT_URL`) -> agent `server.js` kuyrugu -> `lib/engine.js` giris (`riot-login.js`) -> `lib/account-update.js` (vinegarr maili + sifre degisimi) -> `accounts` tablosuna stok kaydi (`#VAL-xxxx`) -> panelde kart.
+
+Kurallar:
+- Panel `agent/` dosyalarina import ile baglanmaz; tek bag `AGENT_URL` uzerinden HTTP. Iki taraf ayri surec, ayri bagimlilik.
+- Panelde captcha cozulmez: agent `lib/captcha.js` (CapSolver/2Captcha) cozer, anahtar yoksa pencereyi one alip bekler.
+- Sirlar `agent/.env` icinde (Supabase service key, CAPSOLVER_KEY); panelin `.env.local`'i yalnizca Supabase + `AGENT_API_KEY`.
+- Sifre/mail sifresi/2FA kodu hicbir rapora, loga, commit'e yazilmaz; `agent/.env`, `.env.local`, `agent/data/` commit edilmez.
+- `agent/` iki kuyruk kullanir: `raw_accounts` (CLI, `npm run listen`) ve `data/queue.json` (panel, `npm run serve`). Panel path'i queue.json'dur.
+- 2FA kodu `lib/mailbox.js` ile IMAP'ten okunur; `totp_secret` varsa `lib/totp.js`.
+
 ## Ajan orkestrasyonu (ham hesap otomasyonu)
 
 Ana oturum **Opus** (`.claude/settings.json` → `model: opus`) ve SADECE yonetir + denetler. Operasyonel isi iki **Haiku** alt ajan yapar (`.claude/agents/`):
@@ -28,7 +42,6 @@ Ana ajan kurallari:
 - Denetim: alt ajan raporundan sonra `cd agent && npm run -s status` ile tek komutla sonucu dogrular; rapor ile durum uyusmazsa duzeltmeyi ayni ajana geri gonderir.
 - Alt ajan `ANA_AJANA` satirinda kullanicidan bir sey istiyorsa (Gmail uygulama sifresi, captcha, yanlis sifre) bunu kullaniciya tek cumleyle iletir.
 - Kod degisikligi (agent/ ya da src/) gerekiyorsa bunu alt ajana vermez; kendisi planlar ve kullaniciya sunar.
-- Sifre/mail sifresi/2FA kodu hicbir rapora, loga, commit'e yazilmaz; `agent/.env` ve `data/` commit edilmez.
 
-Otomatik giris zinciri: panel ya da `hesap-girisci` → `raw_accounts` (pending) → `npm run listen` (riot-login.js --loop) birkac saniyede claim eder → kullanici adi/sifre → 2FA (IMAP) → hesap ekrani + snapshot → `step=login_done`.
+Otomatik giris zinciri: panel ya da `hesap-girisci` -> kuyruk -> claim -> kullanici adi/sifre -> captcha (solver) -> 2FA (IMAP) -> hesap ekrani -> mail/sifre degisimi -> stok kaydi.
 Ayrinti: `agent/CLAUDE.md`.
