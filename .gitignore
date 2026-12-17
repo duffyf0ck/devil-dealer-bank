@@ -49,3 +49,4 @@ agent/.env
 agent/profiles/
 agent/screenshots/
 agent/logs/*.log
+dev.log

@@ -1,6 +1,12 @@
 # Riot Agent — calistirma sozlesmesi
 
-Akis: ham hesap kuyruga eklenir -> ayni satir hemen claim edilir -> otomatik giris -> hesap yonetim ekrani -> snapshot.
+Panel tek otomatik giris yoludur: `POST /api/raw-accounts` (Next proxy) -> `server.js` `POST /api/queue` ->
+`data/queue.json` -> `runOne` claim -> giris -> guncelleme -> `accounts` stok kaydi. Panel `npm run serve`
+ile konusur; `server.js` yalnizca `127.0.0.1` dinler ve `AGENT_API_KEY` ister.
+
+CLI yolu (panelden bagimsiz) `raw_accounts` kuyrugunu kullanir ve ayni `runOne`'i cagirir.
+
+Akis: ham hesap kuyruga eklenir -> ayni satir hemen claim edilir -> otomatik giris -> mail/sifre degisimi -> stok kaydi.
 
 ## Tetikleyici sozlesmesi
 "ham hesapta kuyruga ekle" = TEK komut, ayri `npm start` beklenmez:
@@ -16,7 +22,8 @@ Akis: ham hesap kuyruga eklenir -> ayni satir hemen claim edilir -> otomatik gir
 - `claimById` icin `sql/02_claim_by_id.sql` (RPC `claim_raw_account_by_id`) bir kez calistirilmali; kurulmamissa ayni guard'li tek UPDATE'e duser.
 
 ## Komutlar
-- `npm run listen` — kuyrugu dinler: panelden eklenen her pending satir birkac saniye icinde alinir, giris yapilir, pencere acik kalir. Ayni kullanici adindan ikinci satir `failed` (tekrar) olarak isaretlenir. `POLL_SEC` (vars. 5).
+- `npm run serve` — panelin kullandigi HTTP kuyrugu (port 8788). Panel kapaliyken de kuyruk elle beslenebilir.
+- `npm run listen` — `raw_accounts` tablosunu dinler: panelden eklenen her pending satir birkac saniye icinde alinir, giris yapilir, pencere acik kalir. Ayni kullanici adindan ikinci satir `failed` (tekrar) olarak isaretlenir. `POLL_SEC` (vars. 5).
 - `npm start` — en eski pending'i claim + giris + snapshot, ekranda bekler (`--exit` ile kapanir).
 - `npm run login -- --user U --pass P --mail M --mailpass MP` — tek hesap, kuyruga dokunmaz.
 - `npm run enqueue -- --user U --pass P --mail M --mailpass MP` — kuyruga ekle + hemen otomatik giris.
@@ -35,4 +42,4 @@ Akis: ham hesap kuyruga eklenir -> ayni satir hemen claim edilir -> otomatik gir
 - `step: login_done` = giris dogrulandi.
 - Basarisiz satir `attempts` artirilarak `pending`'e doner, 3'te `failed` (tarayici acilamazsa da). Satir `processing`'de kilitli kalmaz.
 - `processing`'de takili kalan satiri `releaseStuck` (`STUCK_MINUTES`, vars. 20) `npm start` basinda acar.
-- Sifre/email degistirme henuz yok.
+- Sifre/email degistirme `lib/account-update.js`; basarili giris sonrasi stok kaydi `lib/engine.js` (`toStock`).

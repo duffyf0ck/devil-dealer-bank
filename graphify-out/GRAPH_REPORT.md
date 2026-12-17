@@ -1,138 +1,59 @@
-# Graph Report - devil-dealer-bank  (2026-12-10)
+# Graph Report - dd-temiz  (2026-12-16)
 
 ## Corpus Check
-- 214 files · ~111,517 words
+- 102 files · ~46,796 words
 - Verdict: corpus is large enough that graph structure adds value.
-- Unclassified: 6 file(s) not represented in the graph (top: (none) 3, .plist 1, .ico 1)
+- Unclassified: 10 file(s) not represented in the graph (top: (none) 3, .cmd 3, .plist 1)
 
 ## Summary
-- 2001 nodes · 5277 edges · 138 communities (116 shown, 22 thin omitted)
-- Extraction: 95% EXTRACTED · 5% INFERRED · 0% AMBIGUOUS · INFERRED: 264 edges (avg confidence: 0.87)
+- 799 nodes · 1345 edges · 58 communities (49 shown, 9 thin omitted)
+- Extraction: 96% EXTRACTED · 4% INFERRED · 0% AMBIGUOUS · INFERRED: 59 edges (avg confidence: 0.86)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `558aafff`
+- Built from commit: `384c482c`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
-- HttpEmailProvider
-- cn
+- raw-accounts/route.ts
 - Valorant Hesap Stok Yönetim Sistemi — Teknik Spec
 - getSupabase
 - Valorant Stock — Design Brief
 - components.json
 - package.json
 - agent/package.json
-- dependencies
 - compilerOptions
-- AccountRecord
-- mock.provider.ts
 - 3. Veri Modeli (8 Tablo)
-- account-card.tsx
-- config/constants.ts
-- AddAccountForm.tsx
-- crypto.ts
-- scripts
+- page.tsx
 - 7. Kullanıcı Arayüzü
 - README.md
 - setup.sh
 - uninstall.sh
 - AGENTS.md
-- app.ts
-- add-account-modal.tsx
-- auth.service.ts
 - schema.sql
 - riot-agent.js
-- contract.ts
 - postcss.config.mjs
 - CLAUDE.md
-- react-hook-form@^7.76.1
-- shadcn@^4.8.1
-- view-model.ts
-- PlaywrightRiotDriver
-- env.ts
-- eslint.config.mjs
-- AccountView
-- handlers.ts
-- RiotAmApiError
 - 20261125000000_riot_account_manager.sql
-- rows.ts
-- container.ts
-- handlers.test.ts
-- http.provider.ts
 - panel-guard.mjs
-- http.ts
 - Sistem haritası: hangi parça kullanılıyor, captcha solver nerede
-- harness.ts
-- next
-- email-provider.test.ts
-- logger.ts
 - mailbox.js
-- @supabase/supabase-js@^2.106.2
-- react
-- add-account-modal.tsx
-- .add
-- state-machine.ts
-- riotAmHandlers
-- OperationOrchestrator
-- sheet.tsx
-- AccountDetails.tsx
-- ApiErrorBody
 - 11. Geliştirme Yol Haritası
-- raw-queue-modal.tsx
-- requeue.js
-- errors.ts
-- util.js
-- RiotAccountManagerTab.tsx
-- operations/route.ts
-- routes.ts
-- types.ts
+- riot.js
 - 5. Backup Stratejisi (3-2-1)
-- [accountId]/reveal/route.ts
-- [action]/route.ts
-- mailbox/route.ts
-- [operationId]/reveal/route.ts
-- [operationId]/route.ts
 - 4. Güvenlik & Şifreleme
 - 9. PWA Özellikleri
-- logout/route.ts
-- reauth/route.ts
-- session/route.ts
-- events/route.ts
-- health/route.ts
-- meta/route.ts
 - 10. Tag Sistemi
 - 6. Fiyat Önerici (Smart Pricing)
-- drizzle-orm@^0.45.2
-- tw-animate-css@^1.4.0
-- EmailProvider.ts
-- tailwind-merge
-- next
-- ui-api-client.test.ts
-- riot-accounts/page.tsx
-- sonner@^2.0.7
-- accounts/[id]/route.ts
 - queue-add.js
-- FakePage
-- valorant-skins/route.ts
 - 01_extend_raw_accounts.sql
-- api/accounts/route.ts
-- tags/route.ts
-- db.js
+- engine.js
 - install-riot-engine.sh
 - setup-agent.sh
-- @supabase/ssr@^0.10.3
-- infra.test.ts
-- riot-login.js
-- ImapCodeReader.ts
-- riot.js
-- password.ts
 - browser.js
 - captcha.js
 - patch-2c2.js
-- register-hooks.mjs
-- .login
 - patch-flow.js
 - patch-scan.js
 - patch-sitekey.js
@@ -151,52 +72,47 @@
 - patch-provider.js
 - patch-remember.js
 - patch-scan2.js
-- react-dom@19.2.4
 
 ## God Nodes (most connected - your core abstractions)
-1. `OperationOrchestrator` - 68 edges
-2. `RiotAmError` - 63 edges
-3. `cn()` - 58 edges
-4. `OperationRecord` - 49 edges
-5. `AccountRecord` - 43 edges
-6. `Logger` - 42 edges
-7. `AuthContext` - 41 edges
-8. `react` - 39 edges
-9. `PlaywrightRiotDriver` - 39 edges
-10. `riotAmHandlers()` - 37 edges
+1. `login()` - 19 edges
+2. `log()` - 18 edges
+3. `compilerOptions` - 16 edges
+4. `Valorant Hesap Stok Yönetim Sistemi — Teknik Spec` - 16 edges
+5. `readRun()` - 14 edges
+6. `processAccount()` - 14 edges
+7. `getSupabase()` - 14 edges
+8. `cn()` - 14 edges
+9. `Account` - 14 edges
+10. `login()` - 13 edges
 
 ## Surprising Connections (you probably didn't know these)
 - `Yapı` --references--> `runRow()`  [INFERRED]
   agent/README.md → agent/riot-login.js
-- `8. Frontend contract` --references--> `useCopy()`  [INFERRED]
-  src/modules/riot-account-manager/CONTRACT.md → src/hooks/use-copy.ts
-- `Riot Account Manager — Assumptions` --references--> `generateEncryptionKey()`  [INFERRED]
-  src/modules/riot-account-manager/ASSUMPTIONS.md → src/lib/crypto.ts
-- `Riot Account Manager — Assumptions` --references--> `getSupabase()`  [INFERRED]
-  src/modules/riot-account-manager/ASSUMPTIONS.md → src/lib/supabase-server.ts
-- `8. Frontend contract` --references--> `ApiErrorBody`  [INFERRED]
-  src/modules/riot-account-manager/CONTRACT.md → src/modules/riot-account-manager/api/contract.ts
+- `Riot Agent — calistirma sozlesmesi` --references--> `runOne()`  [INFERRED]
+  agent/CLAUDE.md → agent/lib/engine.js
+- `Tetikleyici sozlesmesi` --references--> `claimById()`  [INFERRED]
+  agent/CLAUDE.md → agent/lib/db.js
+- `Tetikleyici: kuyruğa ekle = giriş` --references--> `claimById()`  [INFERRED]
+  agent/README.md → agent/lib/db.js
+- `Kurallar` --references--> `releaseStuck()`  [INFERRED]
+  agent/CLAUDE.md → agent/lib/db.js
 
 ## Import Cycles
 - None detected.
 
-## Communities (138 total, 22 thin omitted)
+## Communities (58 total, 9 thin omitted)
 
-### Community 0 - "HttpEmailProvider"
-Cohesion: 0.19
-Nodes (5): EmailProviderError, isEmailProviderError(), MailboxStatus, parseMailboxStatus(), HttpEmailProvider
-
-### Community 1 - "cn"
-Cohesion: 0.09
-Nodes (26): @base-ui/react, class-variance-authority, Badge(), badgeVariants, DropdownMenuCheckboxItem(), DropdownMenuContent(), DropdownMenuItem(), DropdownMenuLabel() (+18 more)
+### Community 0 - "raw-accounts/route.ts"
+Cohesion: 0.38
+Nodes (6): dynamic, GET(), H, pick(), POST(), toUi()
 
 ### Community 2 - "Valorant Hesap Stok Yönetim Sistemi — Teknik Spec"
 Cohesion: 0.18
 Nodes (10): 12. Maliyet Tablosu, 13. Provider Lock-in Önleme Kontrol Listesi, 14. Riskler & Karşı Önlemler, 15. Sonraki Adımlar, 1. Proje Özeti, 2. Teknoloji Stack, 8.1 Üst KPI Bar, 8.2 Grafikler (+2 more)
 
 ### Community 3 - "getSupabase"
-Cohesion: 0.19
-Nodes (12): DELETE(), dynamic, GET(), Params, POST(), DELETE(), dynamic, PATCH() (+4 more)
+Cohesion: 0.06
+Nodes (36): next, DELETE(), dynamic, GET(), Params, POST(), DELETE(), dynamic (+28 more)
 
 ### Community 4 - "Valorant Stock — Design Brief"
 Cohesion: 0.08
@@ -207,52 +123,24 @@ Cohesion: 0.09
 Nodes (21): aliases, components, hooks, lib, ui, utils, iconLibrary, menuAccent (+13 more)
 
 ### Community 6 - "package.json"
-Cohesion: 0.13
-Nodes (20): devDependencies, dotenv@^17.4.2, drizzle-kit@^0.31.10, tailwindcss@^4, @tailwindcss/postcss@^4, @types/node@^20, @types/react@^19, @types/react-dom@^19 (+12 more)
+Cohesion: 0.05
+Nodes (46): eslintConfig, dependencies, clsx@^2.1.1, lucide-react@^1.16.0, next@16.2.6, react@19.2.4, react-dom@19.2.4, shadcn@^4.8.1 (+38 more)
 
 ### Community 7 - "agent/package.json"
-Cohesion: 0.09
-Nodes (25): dependencies, dotenv@^16.4.5, imapflow@^1.0.166, patchright@^1.49.0, playwright@^1.49.0, @supabase/supabase-js@^2.106.2, dotenv, imapflow (+17 more)
-
-### Community 8 - "dependencies"
-Cohesion: 0.11
-Nodes (19): dependencies, @base-ui/react@^1.5.0, class-variance-authority@^0.7.1, clsx@^2.1.1, @hookform/resolvers@^5.4.0, imapflow@^1.7.8, lucide-react@^1.16.0, next-themes@^0.4.6 (+11 more)
+Cohesion: 0.08
+Nodes (29): dependencies, dotenv@^16.4.5, imapflow@^1.0.166, patchright@^1.49.0, playwright@^1.49.0, @supabase/supabase-js@^2.106.2, @supabase/supabase-js, main (+21 more)
 
 ### Community 9 - "compilerOptions"
 Cohesion: 0.11
 Nodes (18): compilerOptions, allowJs, esModuleInterop, incremental, isolatedModules, jsx, lib, module (+10 more)
 
-### Community 10 - "AccountRecord"
-Cohesion: 0.13
-Nodes (6): AccountRevealField, RiotAmError, assertActionAllowed(), AuthContext, isSafeToDiscard(), toEventView()
-
-### Community 11 - "mock.provider.ts"
-Cohesion: 0.18
-Nodes (9): RFC-2606, MOCK_EMAIL_DOMAIN, MailboxMessage, ProviderCallOptions, MockEmailProvider, MockEmailProviderOptions, MockMethod, randomLocalPart() (+1 more)
-
 ### Community 12 - "3. Veri Modeli (8 Tablo)"
 Cohesion: 0.18
 Nodes (11): 3.10 `profiles` — Kullanıcılar (Ekip için altyapı), 3.1 `accounts` — Ana Stok Tablosu, 3.2 `skins_catalog` — Valorant Skin Master Listesi, 3.3 `account_skins` — Junction Table, 3.4 `agents_catalog` — Valorant Agent Listesi, 3.5 `account_agents` — Junction Table, 3.6 `sales_log` — Satış Geçmişi (DELETE engelli), 3.7 `account_tags` — Özel Etiketler (+3 more)
 
-### Community 13 - "account-card.tsx"
-Cohesion: 0.15
-Nodes (24): AccountCard(), CopyBtn(), formatProfit(), getRankColor(), PlainField(), RevealField(), StatusBadge(), AccountDetailModal() (+16 more)
-
-### Community 14 - "config/constants.ts"
-Cohesion: 0.08
-Nodes (38): AFTER_LOGIN_HOOK_TIMEOUT_MS, DRIVER_ERROR_TEXT_MAX_CHARS, DRIVER_FORM_WAIT_MS, DRIVER_NAVIGATION_TIMEOUT_MS, DRIVER_SUBMIT_SETTLE_MS, DRIVER_URL_POLL_MS, DRIVER_URL_SETTLE_MS, ERROR_MESSAGE_MAX_CHARS (+30 more)
-
-### Community 15 - "AddAccountForm.tsx"
-Cohesion: 0.14
-Nodes (20): lucide-react, AUTO_ADVANCE_STORAGE_KEY, AUTO_EVIDENCE_POLL_MS, AUTO_POLL_MAX_MS, HEALTH_REFRESH_MS, MAILBOX_POLL_MS, MAX_EMAIL_LENGTH, MAX_SECRET_LENGTH (+12 more)
-
-### Community 16 - "crypto.ts"
-Cohesion: 0.33
-Nodes (7): decrypt(), encrypt(), generateEncryptionKey(), getKey(), importKey(), Riot Account Manager — Assumptions, Region
-
-### Community 17 - "scripts"
-Cohesion: 0.25
-Nodes (8): scripts, build, dev, lint, predev, start, test, typecheck
+### Community 13 - "page.tsx"
+Cohesion: 0.06
+Nodes (68): lucide-react, react, HomePage(), RESET_FILTERS, AccountCard(), AccountCardProps, CopyBtn(), formatProfit() (+60 more)
 
 ### Community 18 - "7. Kullanıcı Arayüzü"
 Cohesion: 0.18
@@ -262,201 +150,45 @@ Nodes (11): 7.10 Anti-Mistake, 7.1 Ana Ekran Yapısı, 7.2 Hesap Kartı — Fina
 Cohesion: 0.50
 Nodes (3): Deploy on Vercel, Getting Started, Learn More
 
-### Community 23 - "app.ts"
-Cohesion: 0.07
-Nodes (36): CipherField, CipherTable, CredentialCipher, Envelope, PasswordPolicy, Clock, KeyedMutex, Logger (+28 more)
-
-### Community 24 - "add-account-modal.tsx"
-Cohesion: 0.20
-Nodes (12): accountToForm(), AddAccountModal(), AddAccountModalProps, EMPTY_FORM, Field(), norm(), SkinPicker(), SkinPickerProps (+4 more)
-
-### Community 25 - "auth.service.ts"
-Cohesion: 0.15
-Nodes (12): LOGIN_RATE_LIMIT_PER_EMAIL, LOGIN_RATE_LIMIT_PER_IP, RATE_LIMIT_WINDOW_MS, REAUTH_RATE_LIMIT_PER_USER, REAUTH_WINDOW_MINUTES, SESSION_ABSOLUTE_TTL_MINUTES, SESSION_IDLE_TIMEOUT_MINUTES, SESSION_TOKEN_BYTES (+4 more)
-
 ### Community 26 - "schema.sql"
 Cohesion: 0.52
 Nodes (6): account_tags, accounts, accounts_updated_at, skins, tags, update_updated_at()
 
 ### Community 27 - "riot-agent.js"
-Cohesion: 0.12
-Nodes (37): apiSend(), collect(), crypto, DATA, diff(), ensureLogin(), ETAGS, evaluate() (+29 more)
-
-### Community 28 - "contract.ts"
-Cohesion: 0.12
-Nodes (35): AccountDetailResponse, AccountListResponse, AccountResponse, AccountRevealRequest, AddAccountRequest, ApproveRequest, CheckSessionRequest, CheckSessionResponse (+27 more)
-
-### Community 33 - "view-model.ts"
-Cohesion: 0.06
-Nodes (61): ERROR_CODES, OPERATION_ACTIONS, OperationCheckpoints, STEPPER_ORDER, CTX, NO_CHECKPOINTS, NO_CHECKPOINTS, op() (+53 more)
-
-### Community 34 - "PlaywrightRiotDriver"
 Cohesion: 0.08
-Nodes (18): ProviderHealthView, RiotSessionState, sleep(), LocatorScope, PlaywrightRiotDriver, DriverAvailability, DriverCallOptions, DriverUnavailableError (+10 more)
+Nodes (54): apiGet(), apiSend(), collect(), crypto, DATA, diff(), ensureLogin(), ETAGS (+46 more)
 
-### Community 35 - "env.ts"
-Cohesion: 0.12
-Nodes (20): DEFAULT_BROWSER_CHANNEL, DEFAULT_BROWSER_PROFILE_DIR, DEFAULT_EMAIL_TIMEOUT_MS, DEFAULT_LOG_LEVEL, DEFAULT_MAX_ACTIVE_OPERATIONS, DEFAULT_RATE_LIMIT_PER_MINUTE, MAX_EMAIL_TIMEOUT_MS, MAX_MAX_ACTIVE_OPERATIONS (+12 more)
-
-### Community 36 - "eslint.config.mjs"
-Cohesion: 0.33
-Nodes (5): eslintConfig, eslint@^9, eslint-config-next@16.2.6, eslint, eslint-config-next
-
-### Community 37 - "AccountView"
-Cohesion: 0.22
-Nodes (9): AccountView, AccountDetailsProps, AccountListProps, AddAccountFormProps, ApprovalDialogProps, OperationPanelProps, AccountsState, ACCOUNT_STATUS_LABELS (+1 more)
-
-### Community 38 - "handlers.ts"
-Cohesion: 0.09
-Nodes (31): zod, ACCOUNT_REVEAL_FIELDS, OPERATION_REVEAL_FIELDS, RIOT_REGIONS, AuthedScope, RouteHandler, RouteParams, RuntimeResolver (+23 more)
-
-### Community 39 - "RiotAmApiError"
-Cohesion: 0.20
-Nodes (16): react, 8. Frontend contract, riotAmApi, RiotAmApiError, subscribeUnauthenticated(), MailboxMessages(), MailboxMessagesProps, useAccounts() (+8 more)
+### Community 30 - "CLAUDE.md"
+Cohesion: 0.50
+Nodes (3): Ajan orkestrasyonu (ham hesap otomasyonu), graphify, Mimari: tek otomatik giris yolu agent
 
 ### Community 40 - "20261125000000_riot_account_manager.sql"
 Cohesion: 0.15
 Nodes (19): public.riot_accounts, public.riot_am_apply_transition(), public.riot_am_create_operation(), public.riot_am_sessions, public.riot_am_touch_updated_at(), public.riot_mailboxes, public.riot_operation_events, public.riot_operations (+11 more)
 
-### Community 41 - "rows.ts"
-Cohesion: 0.07
-Nodes (28): ACCOUNT_LAST_KNOWN_STATUSES, AuthSessionRecord, MAILBOX_STATES, SupabaseAccountRepository, SupabaseOperationRepository, ACCOUNT_PATCH_COLUMNS, ACCOUNT_UPDATE_COLUMNS, accountPatchToColumns() (+20 more)
-
-### Community 42 - "container.ts"
-Cohesion: 0.08
-Nodes (21): LOCAL_OPERATOR_EMAIL_HINT, LOCAL_OPERATOR_ID, NOT_READY_RETRY_MS, SHUTDOWN_TIMEOUT_MS, EnvSource, buildRiotAmRuntime(), BUILT_AT_KEY, notReady() (+13 more)
-
-### Community 43 - "handlers.test.ts"
-Cohesion: 0.17
-Nodes (13): SessionView, createAccount(), INTRUDER, OPERATOR, signedIn(), startOp(), login(), params() (+5 more)
-
-### Community 44 - "http.provider.ts"
-Cohesion: 0.15
-Nodes (14): HTTP_PROVIDER_GET_MAX_RETRIES, HTTP_PROVIDER_RETRY_AFTER_CAP_MS, HTTP_PROVIDER_RETRY_BASE_MS, CreateMailboxInput, CreateMailboxArgs, HttpEmailProviderConfig, HttpEmailProviderDeps, HttpEndpoint (+6 more)
-
 ### Community 45 - "panel-guard.mjs"
-Cohesion: 0.22
-Nodes (5): env, envFile, missing, PORT, root
-
-### Community 46 - "http.ts"
-Cohesion: 0.16
-Nodes (19): createRiotAmHandlers(), param(), assertCsrf(), BASE_HEADERS, clearedSessionCookie(), clientIp(), errorResponse(), isSecure() (+11 more)
+Cohesion: 0.13
+Nodes (7): nextConfig, pkg, env, envFile, missing, PORT, root
 
 ### Community 47 - "Sistem haritası: hangi parça kullanılıyor, captcha solver nerede"
 Cohesion: 0.29
-Nodes (6): Captcha solver: nerede var, nerede yok, Kullanılmayan (yedekte duran): ham sistem `agent/`, Paneli başlatma (tek kopya), Sistem haritası: hangi parça kullanılıyor, captcha solver nerede, Sürüm notu (v0.3.0), Şu an kullanılan: Riot Account Manager (RAM)
-
-### Community 48 - "harness.ts"
-Cohesion: 0.14
-Nodes (15): RiotAmHandlers, RIOT_SESSION_TTL_MINUTES, EVENT_MESSAGES, Ctx, approvedWithOwnEmail(), deliverRiotMail(), Setup, setup() (+7 more)
-
-### Community 49 - "next"
-Cohesion: 0.29
-Nodes (4): nextConfig, pkg, next@16.2.6, next
-
-### Community 50 - "email-provider.test.ts"
-Cohesion: 0.12
-Nodes (11): MOCK_PROVIDER_NAME, RiotAmConfig, HttpEmailApiSpec, EmailProviderRegistry, ProviderResolution, Call, fakeFetch(), logger (+3 more)
-
-### Community 51 - "logger.ts"
-Cohesion: 0.27
-Nodes (12): LogLevel, createLogger(), LEVEL_ORDER, LogFields, LoggerOptions, LogSink, maskEmail(), redact() (+4 more)
+Nodes (6): Agent parçaları, Başlatma, Captcha solver, Doğrulama, Sistem haritası: hangi parça kullanılıyor, captcha solver nerede, Şu an kullanılan: panel (stok) + agent (otomasyon)
 
 ### Community 52 - "mailbox.js"
-Cohesion: 0.08
-Nodes (27): boxesToScan(), CACHE, cacheRead(), cacheWrite(), candidates(), connect(), fs, { ImapFlow } (+19 more)
-
-### Community 54 - "react"
-Cohesion: 0.17
-Nodes (28): Dialog(), DialogDescription(), DialogTitle(), OperationView, describeError(), AddAccountForm(), ApprovalDialog(), ChangeRow() (+20 more)
-
-### Community 55 - "add-account-modal.tsx"
-Cohesion: 0.14
-Nodes (18): HomePage(), RESET_FILTERS, AccountCardProps, AccountDetailModalProps, FilterBar(), FilterBarProps, Filters, TABS (+10 more)
-
-### Community 57 - "state-machine.ts"
 Cohesion: 0.09
-Nodes (38): AccountLastKnownStatus, ErrorCode, MailboxMessageView, OperationAction, OperationRevealField, SessionCheckView, MAX_ATTEMPTS, DEFAULT_ERROR_MESSAGES (+30 more)
-
-### Community 58 - "riotAmHandlers"
-Cohesion: 0.22
-Nodes (11): Context, DELETE(), dynamic, GET(), PATCH(), runtime, dynamic, GET() (+3 more)
-
-### Community 59 - "OperationOrchestrator"
-Cohesion: 0.19
-Nodes (6): credentialAad(), isRiotAmError(), AccountRecord, OperationRecord, errorMessageFor(), OperationOrchestrator
-
-### Community 60 - "sheet.tsx"
-Cohesion: 0.13
-Nodes (14): Button(), buttonVariants, DialogContent(), DialogFooter(), DialogHeader(), DialogOverlay(), DialogPortal(), SheetContent() (+6 more)
-
-### Community 61 - "AccountDetails.tsx"
-Cohesion: 0.16
-Nodes (23): OperationEventView, parseErrorResponse(), request(), toApiError(), AccountDetails(), LastOperationSummary(), MetaItem(), CredentialField() (+15 more)
-
-### Community 62 - "ApiErrorBody"
-Cohesion: 0.40
-Nodes (5): ApiErrorBody, 3.2 Operation workflow (what each action does), 3.3 Error → HTTP status, 3. HTTP API (base `/api/riot-accounts`), ApiErrorResult
+Nodes (26): boxesToScan(), CACHE, cacheRead(), cacheWrite(), candidates(), connect(), fs, { ImapFlow } (+18 more)
 
 ### Community 63 - "11. Geliştirme Yol Haritası"
 Cohesion: 0.25
 Nodes (8): 11. Geliştirme Yol Haritası, Faz 1 — Temel Altyapı (1-2 gün), Faz 2 — Stok Yönetimi (2-3 gün), Faz 3 — Skin Sistemi (2 gün), Faz 4 — Backup & Güvenlik (1 gün), Faz 5 — PWA & Bildirimler (1 gün), Faz 6 — Dashboard & Tag'ler (1-2 gün), Faz 7 — Polish & Test (1 gün)
 
-### Community 64 - "raw-queue-modal.tsx"
-Cohesion: 0.32
-Nodes (7): EMPTY_FORM, Props, RawAccount, RawField(), RawGrid(), RawQueueModal(), STATUS_META
-
-### Community 65 - "requeue.js"
-Cohesion: 0.50
-Nodes (3): { createClient }, q, sb
-
-### Community 66 - "errors.ts"
-Cohesion: 0.20
-Nodes (9): 0. Ground rules (all agents), 1. File ownership (no overlap), 2. Module layout (backend), 4. State machine, 5. Database (Supabase / Postgres) — `supabase/migrations/20261125000000_riot_account_manager.sql`, 6. Riot driver, 7. Auth, sessions, rate limits, 9. Tests (+1 more)
-
-### Community 67 - "util.js"
-Cohesion: 0.29
-Nodes (15): changeEmail(), SECTION_URLS, isLoggedIn(), login(), changePassword(), SECTION_URLS, verify(), clickHuman() (+7 more)
-
-### Community 68 - "RiotAccountManagerTab.tsx"
-Cohesion: 0.13
-Nodes (26): OPERATION_STATUSES, OperationStreamEvent, STREAM_EVENT_NAME, AccountList(), LoginGate(), Notice(), Indicator(), ProviderHealth() (+18 more)
-
-### Community 69 - "operations/route.ts"
-Cohesion: 0.33
-Nodes (5): Context, dynamic, GET(), POST(), runtime
-
-### Community 70 - "routes.ts"
-Cohesion: 0.33
-Nodes (4): dynamic, POST(), runtime, getRiotAmRuntime()
-
-### Community 71 - "types.ts"
-Cohesion: 0.07
-Nodes (30): OperationStatus, RiotRegion, AccountUpdate, CreateOperationInput, CreateOperationResult, EventRecord, MailboxRecord, NewAccountRecord (+22 more)
+### Community 67 - "riot.js"
+Cohesion: 0.11
+Nodes (41): auth(), createEmailAccount(), localPart(), uapi(), changeEmail(), SECTION_URLS, isLoggedIn(), login() (+33 more)
 
 ### Community 72 - "5. Backup Stratejisi (3-2-1)"
 Cohesion: 0.40
 Nodes (5): 5.1 Katmanlar, 5.2 GitHub Actions Cron, 5.3 Health Check (Supabase pause koruması), 5.4 Eject Planı (Supabase patlarsa), 5. Backup Stratejisi (3-2-1)
-
-### Community 73 - "[accountId]/reveal/route.ts"
-Cohesion: 0.40
-Nodes (4): Context, dynamic, POST(), runtime
-
-### Community 74 - "[action]/route.ts"
-Cohesion: 0.40
-Nodes (4): Context, dynamic, POST(), runtime
-
-### Community 75 - "mailbox/route.ts"
-Cohesion: 0.40
-Nodes (4): Context, dynamic, GET(), runtime
-
-### Community 76 - "[operationId]/reveal/route.ts"
-Cohesion: 0.40
-Nodes (4): Context, dynamic, POST(), runtime
-
-### Community 77 - "[operationId]/route.ts"
-Cohesion: 0.40
-Nodes (4): Context, dynamic, GET(), runtime
 
 ### Community 78 - "4. Güvenlik & Şifreleme"
 Cohesion: 0.50
@@ -466,30 +198,6 @@ Nodes (4): 4.1 Şifreleme Mimarisi, 4.2 RLS (Row-Level Security) Politikaları, 
 Cohesion: 0.50
 Nodes (4): 9.1 manifest.json, 9.2 Service Worker, 9.3 Mobile UX, 9. PWA Özellikleri
 
-### Community 80 - "logout/route.ts"
-Cohesion: 0.50
-Nodes (3): dynamic, POST(), runtime
-
-### Community 81 - "reauth/route.ts"
-Cohesion: 0.50
-Nodes (3): dynamic, POST(), runtime
-
-### Community 82 - "session/route.ts"
-Cohesion: 0.50
-Nodes (3): dynamic, GET(), runtime
-
-### Community 83 - "events/route.ts"
-Cohesion: 0.50
-Nodes (3): dynamic, GET(), runtime
-
-### Community 84 - "health/route.ts"
-Cohesion: 0.50
-Nodes (3): dynamic, GET(), runtime
-
-### Community 85 - "meta/route.ts"
-Cohesion: 0.50
-Nodes (3): dynamic, GET(), runtime
-
 ### Community 86 - "10. Tag Sistemi"
 Cohesion: 0.67
 Nodes (3): 10.1 Sistem Tag'leri (Otomatik), 10.2 Manuel Tag'ler, 10. Tag Sistemi
@@ -498,65 +206,13 @@ Nodes (3): 10.1 Sistem Tag'leri (Otomatik), 10.2 Manuel Tag'ler, 10. Tag Sistemi
 Cohesion: 0.67
 Nodes (3): 6.1 Formül, 6.2 Akış, 6. Fiyat Önerici (Smart Pricing)
 
-### Community 90 - "EmailProvider.ts"
-Cohesion: 0.17
-Nodes (11): EmailProviderErrorOptions, isoDate, MAILBOX_PROVIDER_STATES, mailboxMessageSchema, mailboxMessagesSchema, MailboxProviderState, mailboxStatusSchema, parseMailboxMessages() (+3 more)
-
-### Community 92 - "next"
-Cohesion: 0.29
-Nodes (4): geistMono, metadata, pressStart, viewport
-
-### Community 93 - "ui-api-client.test.ts"
-Cohesion: 0.22
-Nodes (5): API_BASE, CSRF_HEADER, CSRF_HEADER_VALUE, calls, Captured
-
-### Community 94 - "riot-accounts/page.tsx"
-Cohesion: 0.23
-Nodes (10): metadata, RiotAccountsPage(), AppTabs(), startedLabel(), VersionBadge(), APP_TABS, AppTab, isAppTabActive() (+2 more)
-
-### Community 96 - "accounts/[id]/route.ts"
-Cohesion: 0.33
-Nodes (6): DELETE(), dynamic, normalizeAccount(), Params, PATCH(), RANKS
-
 ### Community 97 - "queue-add.js"
+Cohesion: 0.06
+Nodes (38): CONCURRENCY, fail(), finish(), main(), MAX_ATTEMPTS, STUCK_MIN, tick(), Cikis kodlari (+30 more)
+
+### Community 103 - "engine.js"
 Cohesion: 0.09
-Nodes (21): Cikis kodlari, Komutlar, Riot Agent — calistirma sozlesmesi, Tetikleyici sozlesmesi, claimById(), Akış, Devil Dealer Agent v3, Gereksinimler (+13 more)
-
-### Community 99 - "valorant-skins/route.ts"
-Cohesion: 0.40
-Nodes (5): dynamic, GET(), getTierName(), revalidate, ValorantSkin
-
-### Community 101 - "api/accounts/route.ts"
-Cohesion: 0.43
-Nodes (5): dynamic, GET(), normalizeAccount(), POST(), MOCK_ACCOUNTS
-
-### Community 102 - "tags/route.ts"
-Cohesion: 0.40
-Nodes (4): dynamic, FALLBACK_TAGS, GET(), POST()
-
-### Community 103 - "db.js"
-Cohesion: 0.12
-Nodes (21): CONCURRENCY, fail(), finish(), main(), MAX_ATTEMPTS, STUCK_MIN, tick(), Kurallar (+13 more)
-
-### Community 108 - "infra.test.ts"
-Cohesion: 0.42
-Nodes (4): AbortedError, TimeoutError, withTimeout(), VALID_ENV
-
-### Community 110 - "riot-login.js"
-Cohesion: 0.17
-Nodes (18): code(), crypto, decodeBase32(), apiGet(), captchaManual(), codeBox(), crypto, dismissCookies() (+10 more)
-
-### Community 111 - "ImapCodeReader.ts"
-Cohesion: 0.08
-Nodes (19): IMAP_CODE_WAIT_MS, IMAP_CONNECT_TIMEOUT_MS, IMAP_POLL_INTERVAL_MS, IMAP_PROVIDERS, RIOT_SENDER_DOMAINS, CODE_PATTERNS, domainOf(), ImapClient (+11 more)
-
-### Community 112 - "riot.js"
-Cohesion: 0.23
-Nodes (14): auth(), createEmailAccount(), localPart(), uapi(), generatePassword(), acct(), crypto, fs (+6 more)
-
-### Community 114 - "password.ts"
-Cohesion: 0.15
-Nodes (13): PASSWORD_CHARSETS, PASSWORD_CLASSES, PASSWORD_LENGTH, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, CredentialDecryptionError, parseEnvelope(), DEFAULT_PASSWORD_POLICY (+5 more)
+Nodes (35): add(), backfill(), bus, claim(), clearLocks(), cp, crypto, DATA (+27 more)
 
 ### Community 116 - "browser.js"
 Cohesion: 0.27
@@ -569,10 +225,6 @@ Nodes (10): detect(), handle(), inject(), manual(), poll(), post(), siteKey(), s
 ### Community 119 - "patch-2c2.js"
 Cohesion: 0.22
 Nodes (8): fs, p, p1, p2, path, s, s1, s2
-
-### Community 120 - "register-hooks.mjs"
-Cohesion: 0.17
-Nodes (8): playwright-core, driverFor(), tickingClock(), CANDIDATE_SUFFIXES, isFile(), resolve(), resolveOnDisk(), SRC_ROOT
 
 ### Community 122 - "patch-flow.js"
 Cohesion: 0.29
@@ -647,24 +299,22 @@ Cohesion: 0.40
 Nodes (4): fs, p, path, s
 
 ## Knowledge Gaps
-- **1 isolated node(s):** `RFC-2606`
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 638 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **22 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **9 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `zod` connect `handlers.ts` to `package.json`, `types.ts`, `dependencies`, `rows.ts`, `http.ts`, `EmailProvider.ts`?**
-  _High betweenness centrality (0.048) - this node is a cross-community bridge._
-- **What connects `RFC-2606` to the rest of the system?**
-  _1 weakly-connected nodes found - possible documentation gaps or missing edges._
-- **Should `cn` be split into smaller, more focused modules?**
-  _Cohesion score 0.09059233449477352 - nodes in this community are weakly interconnected._
-- **Why does `next` connect `next` to `accounts/[id]/route.ts`, `getSupabase`, `valorant-skins/route.ts`, `api/accounts/route.ts`, `tags/route.ts`, `package.json`, `add-account-modal.tsx`, `next`, `riot-accounts/page.tsx`?**
-  _High betweenness centrality (0.038) - this node is a cross-community bridge._
+- **Why does `next` connect `getSupabase` to `raw-accounts/route.ts`, `panel-guard.mjs`, `package.json`?**
+  _High betweenness centrality (0.153) - this node is a cross-community bridge._
+- **Should `getSupabase` be split into smaller, more focused modules?**
+  _Cohesion score 0.05656108597285068 - nodes in this community are weakly interconnected._
+- **Why does `imapflow` connect `agent/package.json` to `mailbox.js`?**
+  _High betweenness centrality (0.050) - this node is a cross-community bridge._
 - **Should `Valorant Stock — Design Brief` be split into smaller, more focused modules?**
   _Cohesion score 0.07692307692307693 - nodes in this community are weakly interconnected._
-- **Why does `react` connect `RiotAmApiError` to `raw-queue-modal.tsx`, `cn`, `view-model.ts`, `RiotAccountManagerTab.tsx`, `package.json`, `dependencies`, `account-card.tsx`, `AddAccountForm.tsx`, `react`, `add-account-modal.tsx`, `add-account-modal.tsx`, `sheet.tsx`, `AccountDetails.tsx`?**
-  _High betweenness centrality (0.035) - this node is a cross-community bridge._
+- **Why does `main()` connect `riot-agent.js` to `queue-add.js`?**
+  _High betweenness centrality (0.020) - this node is a cross-community bridge._
 - **Should `components.json` be split into smaller, more focused modules?**
   _Cohesion score 0.09090909090909091 - nodes in this community are weakly interconnected._
+- **Should `package.json` be split into smaller, more focused modules?**
+  _Cohesion score 0.0549645390070922 - nodes in this community are weakly interconnected._
