@@ -77,6 +77,8 @@ export const EVENT_MESSAGES = {
   agentStocked: 'Agent girişi, mail ve şifre değişimini tamamladı; hesap stoğa alındı.',
   agentStockFailed: 'Agent girişi tamamladı ama stok kaydı yazılamadı; hesabı elle stoka alın.',
   agentFailed: 'Agent girişi başarısız oldu; satırı kuyruktan yeniden deneyin.',
+  staleClosed: 'Önceki başarısız işlem kapatıldı; yenisine geçildi.',
+  agentReady: 'Hesap hazır. “Otomatik ilerle” girişi agent’a devreder; captcha çıkarsa agent penceresinde çözün.',
   autoLoginVerified: 'Sistem Riot girişini otomatik tamamladı.',
   autoLoginChallenge: 'Riot giriş için captcha/ek doğrulama istiyor; adımı pencerede tamamlayın.',
   autoLoginCodeMissing: 'Riot doğrulama kodu istedi ama maildan okunamadı (mail şifresi/uygulama şifresi gerekli).',
@@ -395,6 +397,20 @@ export class OperationOrchestrator {
 
   async start(ctx: AuthContext, accountId: string, idempotencyKey: string): Promise<{ created: boolean; operation: OperationView }> {
     return this.mutex.runExclusive(accountId, async () => {
+      // Önceki işlem BAŞARISIZ kaldıysa yenisini engellemesin: kapat, sonra devam et.
+      const open = await this.operations.findOpenByAccount(ctx.userId, accountId)
+      if (open !== null && open.status === 'FAILED') {
+        const stale = await this.accounts.findById(ctx.userId, accountId)
+        if (stale !== null) {
+          if (this.queue !== null && open.inflightAction !== null && open.inflightAction.startsWith('agent:')) {
+            await this.queue.cancel(open.inflightAction.slice('agent:'.length)).catch(() => undefined)
+          }
+          await this.transition(open, stale, 'CANCELLED', {
+            patch: { finishedAt: this.nowIso(), inflightAction: null, newEmailEnc: null, newPasswordEnc: null, previousPasswordEnc: null, errorCode: null, errorMessage: null, requiresReconciliation: false },
+            event: EVENT_MESSAGES.staleClosed,
+          })
+        }
+      }
       const result = await this.operations.create({
         userId: ctx.userId,
         accountId,
@@ -415,6 +431,11 @@ export class OperationOrchestrator {
 
       const account = await this.accounts.findById(ctx.userId, accountId)
       if (!account) throw new RiotAmError('NOT_FOUND')
+      // Agent modunda pencereyi agent açar; modülün tarayıcısı boşuna başlatılmaz.
+      if (this.agentMode) {
+        const ready = await this.transition(op, account, 'AUTHENTICATION_REQUIRED', { patch: {}, event: EVENT_MESSAGES.agentReady })
+        return { created: true, operation: await this.view(ready.operation) }
+      }
       op = await this.openPortal(op, account)
       return { created: true, operation: await this.view(op) }
     })
@@ -457,6 +478,10 @@ export class OperationOrchestrator {
   }
 
   private async openPortal(op: OperationRecord, account: AccountRecord): Promise<OperationRecord> {
+    if (this.agentMode) {
+      if (op.status !== 'PENDING') return op
+      return (await this.transition(op, account, 'AUTHENTICATION_REQUIRED', { patch: {}, event: EVENT_MESSAGES.agentReady })).operation
+    }
     try {
       await this.driverCall('openPortal', () => this.driver.openPortal(account.id))
     } catch (error) {
@@ -623,13 +648,19 @@ export class OperationOrchestrator {
 
     if (row.status === 'failed') {
       const message = (row.error_message ?? DEFAULT_ERROR_MESSAGES.AUTOMATION_FAILED).slice(0, ERROR_MESSAGE_MAX_CHARS)
+      // Agent hangi adımda düştüğünü söylüyor: güncelleme başlamadıysa mutabakat gerekmez.
+      const uncertain = row.step === 'updated' || row.step === 'stock_failed'
       const patch: OperationPatch = {
         inflightAction: null,
         errorCode: 'AUTOMATION_FAILED',
         errorMessage: message,
-        requiresReconciliation: true,
+        requiresReconciliation: uncertain,
       }
-      await this.transition(op, account, 'FAILED', { patch, accountPatch: { lastKnownStatus: 'NEEDS_RECONCILIATION' }, event: EVENT_MESSAGES.agentFailed })
+      await this.transition(op, account, 'FAILED', {
+        patch,
+        accountPatch: uncertain ? { lastKnownStatus: 'NEEDS_RECONCILIATION' } : {},
+        event: EVENT_MESSAGES.agentFailed,
+      })
       return
     }
 
@@ -1202,6 +1233,7 @@ export class OperationOrchestrator {
           newEmailEnc: null,
           newPasswordEnc: null,
           previousPasswordEnc: null,
+          requiresReconciliation: false,
         },
         mailboxStates,
         event: EVENT_MESSAGES.cancelled,

@@ -183,6 +183,7 @@ export function createRiotAmHandlers(resolveRuntime: RuntimeResolver): RiotAmHan
         const view: ModuleHealthView = {
           ready: true,
           errors: [],
+          agentMode: app.healthAgentMode === true,
           provider,
           driver: { name: app.driver.name, available: driver.available, reason: driver.reason },
           activeOperations,

@@ -417,7 +417,7 @@ export function operationGuidance(
       if (operation.requiresReconciliation) {
         return {
           title: 'Gerçek durumu uzlaştırın',
-          body: 'İşlemin sonucu belirsiz; otomatik tekrar yapılmaz. Riot hesabındaki gerçek e-posta ve şifre durumunu kontrol edip “Durumu uzlaştır” ile bildirin.',
+          body: 'İşlem mail/şifre değişimi sırasında düştü; sonucu belirsiz. Riot hesabındaki gerçek durumu “Durumu uzlaştır” ile bildirin. Ardından “Otomatik ilerle” yeni bir deneme açar; bu işlem kendiliğinden kapanır.',
         }
       }
       return {

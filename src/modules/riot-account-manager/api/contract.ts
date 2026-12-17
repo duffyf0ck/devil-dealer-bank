@@ -247,6 +247,8 @@ export interface DriverHealthView {
 export interface ModuleHealthView {
   ready: boolean
   errors: string[]
+  /** true → girişi agent süreci yapar; tarayıcı/e-posta göstergeleri bilgi amaçlıdır. */
+  agentMode: boolean
   provider: ProviderHealthView | null
   driver: DriverHealthView | null
   activeOperations: number

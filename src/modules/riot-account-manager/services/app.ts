@@ -63,6 +63,8 @@ export interface RiotAmApp {
   providerHealth: ProviderHealthService
   provider: EmailProvider
   driver: RiotWebDriver
+  /** true → sign-in is delegated to the agent process (raw_accounts queue). */
+  healthAgentMode: boolean
   /** Per-user limiter for mutating and reveal endpoints (RIOT_AM_RATE_LIMIT_PER_MINUTE). */
   mutationLimiter: SlidingWindowRateLimiter
   shutdown(): Promise<void>
@@ -123,6 +125,7 @@ export function createRiotAmApp(deps: RiotAmAppDeps): RiotAmApp {
     providerHealth,
     provider: deps.provider,
     driver: deps.driver,
+    healthAgentMode: deps.agentMode === true,
     mutationLimiter,
     async shutdown(): Promise<void> {
       orchestrator.abortInflight()

@@ -56,6 +56,7 @@ export function ProviderHealth({ health, loading, refreshing, error, streamStatu
 
   const provider = health?.provider ?? null
   const driver = health?.driver ?? null
+  const agentMode = health?.agentMode === true
 
   return (
     <section aria-label="Modül durumu" className="flex flex-col gap-2">
@@ -72,15 +73,18 @@ export function ProviderHealth({ health, loading, refreshing, error, streamStatu
         }}
       >
         <Indicator
-          ok={provider ? provider.ok : null}
+          ok={agentMode ? true : provider ? provider.ok : null}
           icon={<Server size={14} />}
-          label={`E-posta · ${provider?.provider ?? '—'}`}
+          label={agentMode ? 'Giriş · agent' : `E-posta · ${provider?.provider ?? '—'}`}
+          /* agent modunda yeni maili agent açar; sağlayıcı göstergesi yalnızca bilgi */
           detail={
-            provider
-              ? provider.ok
-                ? `Çalışıyor · ${formatLatency(provider.latencyMs)}`
-                : provider.error ?? 'Ulaşılamıyor'
-              : 'Bilinmiyor'
+            agentMode
+              ? 'Giriş, captcha, 2FA ve mail değişimi agent sürecinde'
+              : provider
+                ? provider.ok
+                  ? `Çalışıyor · ${formatLatency(provider.latencyMs)}`
+                  : provider.error ?? 'Ulaşılamıyor'
+                : 'Bilinmiyor'
           }
         />
         <Indicator
@@ -122,7 +126,7 @@ export function ProviderHealth({ health, loading, refreshing, error, streamStatu
         </Notice>
       ) : null}
 
-      {provider?.isMock ? (
+      {provider?.isMock && !agentMode ? (
         <Notice tone="var(--gold)" title="MOCK E-POSTA SAĞLAYICISI">
           “E-posta üret” ile üretilen adresler (<code>@riot-am-mock.invalid</code>) gerçek değildir ve e-posta alamaz; onları
           onaylayamazsınız. Gerçek sağlayıcı yapılandırılana kadar işlemde “Kendi e-postamı gir” ile erişiminiz olan bir adres
