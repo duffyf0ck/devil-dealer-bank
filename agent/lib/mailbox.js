@@ -109,6 +109,8 @@ async function connect(email, password) {
   const allAuth = errs.length > 0 && errs.every((x) => x.endsWith(' AUTH'))
   const e = new Error('IMAP baglanamadi -> ' + errs.join(' | ') + (allAuth ? ' (sifre reddedildi: uygulama sifresi gerekli)' : ''))
   e.code = 'NO_IMAP'
+  // Sunucuya hic ulasilamadi (DNS/port/timeout): tekrar denemek bosa zaman kaybi.
+  e.unreachable = errs.length > 0 && errs.every((x) => /TIMEOUT|ECONNREFUSED|ENOTFOUND|EHOSTUNREACH|ENETUNREACH|ECONNRESET|ETIMEDOUT|EPIPE|SSL/i.test(x))
   throw e
 }
 
@@ -204,6 +206,13 @@ async function waitForRiot(email, password, opts) {
         } catch (err) {
           errs++
           console.warn('    [imap] ' + (err.code || '') + ' ' + String(err.message).slice(0, 200))
+          // Sunucu hic yanit vermiyor (orn. suresi dolmus alan adi): 5 dk beklemek yerine hemen dus.
+          if (err.code === 'NO_IMAP' && err.unreachable) {
+            const dom = String(email.split('@')[1] || '')
+            const e2 = new Error('2FA kodu alinamadi (imap erisilemedi: ' + dom + ')')
+            e2.code = 'NO_IMAP_UNREACHABLE'
+            throw e2
+          }
           await new Promise((r) => setTimeout(r, errs >= 3 ? 10000 : intervalMs))
           continue
         }

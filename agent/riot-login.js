@@ -389,7 +389,8 @@ function acctFromRow(row) {
 async function failRow(row, e) {
   if (!row) return
   const attempts = Number(row.attempts || 0) + 1
-  const retry = attempts < Number(process.env.MAX_ATTEMPTS || 3) && !/reddedildi/i.test(e.message)
+  // "reddedildi" (yanlis sifre) ve "erisilemedi" (posta sunucusu yok) tekrar denemekle duzelmez.
+  const retry = attempts < Number(process.env.MAX_ATTEMPTS || 3) && !/reddedildi|erisilemedi/i.test(e.message)
   await require('./lib/db').patch(row.id, {
     status: retry ? 'pending' : 'failed', attempts, step: null,
     error_message: e.message.slice(0, 300)
@@ -557,6 +558,9 @@ async function main() {
     // Islem surerken dongu claim beklemedigi icin kalp atisi ayri zamanlayicidan gelir;
     // aksi halde panel "agent kapali" sanip ikinci bir dongu baslatir.
     setInterval(heartbeat, 5000)
+    // Periyodik kurtarma: yarim kalan (processing'de takili kalan) satirlar STUCK_MINUTES sonra
+    // yeniden bekleyene alinir; aksi halde dongu bir kez takilinca o satir sonsuza dek asili kalir.
+    setInterval(() => { db.releaseStuck(Number(process.env.STUCK_MINUTES || 20)).catch(() => {}) }, 60000)
     log('kuyruk dinleniyor (' + every / 1000 + 'sn), Ctrl+C ile cik')
     for (;;) {
       heartbeat()
