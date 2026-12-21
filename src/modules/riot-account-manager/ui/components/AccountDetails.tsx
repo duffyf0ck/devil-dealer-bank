@@ -24,6 +24,8 @@ interface AccountDetailsProps {
   /** Parent must key this component by account id so per-account state resets. */
   account: AccountView
   providerIsMock: boolean | null
+  /** Agent mode: sign-in is delegated to the agent process. */
+  agentMode: boolean
   signal: number
   onEdit: (account: AccountView) => void
   onDeleted: (accountId: string) => void
@@ -69,7 +71,7 @@ function LastOperationSummary({ operation }: { operation: OperationView }) {
 const DELETE_DESCRIPTION =
   'Hesap, kayıtlı şifreli bilgileri ve işlem geçmişi kalıcı olarak silinir. Bu işlem geri alınamaz; Riot hesabının kendisi etkilenmez.'
 
-export function AccountDetails({ account, providerIsMock, signal, onEdit, onDeleted, onAccountsChanged }: AccountDetailsProps) {
+export function AccountDetails({ account, providerIsMock, agentMode, signal, onEdit, onDeleted, onAccountsChanged }: AccountDetailsProps) {
   const operationState = useOperation(account.openOperationId, signal)
   const history = useAccountOperations(account.id, signal)
   const [starting, setStarting] = useState(false)
@@ -193,6 +195,7 @@ export function AccountDetails({ account, providerIsMock, signal, onEdit, onDele
             detail={detail}
             refreshing={operationState.refreshing}
             providerIsMock={providerIsMock}
+            agentMode={agentMode}
             signal={signal}
             onOperation={operationState.applyOperation}
             onChanged={refreshAll}
@@ -209,8 +212,9 @@ export function AccountDetails({ account, providerIsMock, signal, onEdit, onDele
         <section aria-label="Yeni işlem" className="flex flex-col gap-2">
           {lastOperation ? <LastOperationSummary operation={lastOperation} /> : null}
           <p className="font-mono" style={{ fontSize: 12, color: 'var(--text-dim)', lineHeight: 1.6 }}>
-            Yeni işlem: resmi Riot sayfası izole bir pencerede açılır, siz giriş yaparsınız; yeni e-posta kutusu ve güçlü şifre
-            üretilir, onayınızdan sonra değişiklikleri Riot’ta siz uygularsınız.
+            {agentMode
+              ? 'Yeni işlem: giriş agent tarafından otomatik yapılır (şifre + e-posta 2FA kodu), captcha çıkarsa agent penceresinde çözülür; onayınızdan sonra yeni şifre Riot’ta uygulanır.'
+              : 'Yeni işlem: resmi Riot sayfası izole bir pencerede açılır, siz giriş yaparsınız; yeni e-posta kutusu ve güçlü şifre üretilir, onayınızdan sonra değişiklikleri Riot’ta siz uygularsınız.'}
           </p>
           <div>
             <button type="button" className="flame-btn-small" onClick={startOperation} disabled={starting}>

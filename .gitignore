@@ -51,3 +51,6 @@ agent/screenshots/
 agent/logs/*.log
 agent/logs/*.out
 dev.log
+
+# panel gunlugu (koku logs/)
+logs/

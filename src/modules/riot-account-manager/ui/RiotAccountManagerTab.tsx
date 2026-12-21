@@ -160,6 +160,7 @@ function Dashboard({ localMode, emailHint, expiresAt, reauthValidUntil, moduleEr
             key={selected.id}
             account={selected}
             providerIsMock={providerIsMock}
+            agentMode={healthState.health?.agentMode === true}
             signal={signal}
             onEdit={account => setForm({ mode: 'edit', account })}
             onDeleted={() => {

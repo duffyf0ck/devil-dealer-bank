@@ -54,8 +54,12 @@ async function isLoggedIn(page) {
 async function onAccountPanel(page) {
   if (page.isClosed()) return false
   if (!/account\.riotgames\.com/.test(page.url())) return false
-  return page.locator('a[href*="logout"], button:has-text("Sign out"), text=/sign out/i').first()
-    .isVisible().catch(() => false)
+  // "Sign out" linki hamburger menusunde gizli olabiliyor: once gorunur linke bak,
+  // yoksa oturumu API ile dogrula (giris yapmis sayfada /api/account/v1/user 200 doner).
+  if (await page.locator('a[href*="logout"], button:has-text("Sign out"), text=/sign out/i').first()
+    .isVisible().catch(() => false)) return true
+  const probe = await apiGet(page, '/api/account/v1/user').catch(() => null)
+  return !!(probe && probe.status === 200 && probe.json)
 }
 
 async function dismissCookies(page) {
@@ -488,7 +492,11 @@ async function finishRow(row, ctx, page) {
 async function run(acct, row, { keepOpen = true, closeOnError = false } = {}) {
   let session
   try {
-    session = await openSession(profileId(acct.user), acct.proxy)
+    // Ayni kullanici adi farkli bolgelerde olabilir (orn. ornekhesap NA + ornekhesap EU):
+    // profil klasoru kullanici + e-posta ile ayrilir; aksi halde bir hesabin acik
+    // oturumu diger hesapta "oturum zaten acik" sanilip yanlis sonuc uretiyor.
+    const key = profileId(`${String(acct.user || '').toLowerCase()}|${String(acct.mail || '').toLowerCase()}`)
+    session = await openSession(key, acct.proxy)
   } catch (e) {
     log('HATA:', e.message)
     await failRow(row, e)

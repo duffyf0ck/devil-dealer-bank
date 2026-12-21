@@ -351,6 +351,8 @@ export function operationGuidance(
   >,
   /** The new address was typed by the operator (see `usesManualEmail`). */
   manualEmail = false,
+  /** Agent mode: sign-in and Riot updates are performed by the agent process. */
+  agentMode = false,
 ): Guidance {
   const cp = operation.checkpoints
   switch (operation.status) {
@@ -360,16 +362,25 @@ export function operationGuidance(
         body: 'İşlem oluşturuldu. “Riot portalını aç” resmi Riot hesap sayfasını bu hesaba ayrılmış izole bir tarayıcı penceresinde açar.',
       }
     case 'AUTHENTICATION_REQUIRED':
-      return {
-        title: 'Riot’a kendiniz giriş yapın',
-        body:
-          'Açılan resmi Riot penceresinde giriş yapın; sistem şifrenizi hiçbir yere yazmaz. Giriş tamamlanınca “Oturumu kontrol et”e basın.' +
-          (reachedStatus(cp) !== 'PENDING' ? ' Doğrulanan oturumdan sonra kaldığınız adımdan devam edilir.' : ''),
-      }
+      return agentMode
+        ? {
+            title: 'Agent ile otomatik giriş',
+            body:
+              'Sistem Riot girişini agent üzerinden kendisi yapar: şifre yazılır, gereken e-posta 2FA kodu gelen kutudan okunur. Captcha çıkarsa agent penceresinde çözülür. Girişi elle de yapabilirsiniz; sonra “Oturumu kontrol et”e basın.' +
+              (reachedStatus(cp) !== 'PENDING' ? ' Doğrulanan oturumdan sonra kaldığınız adımdan devam edilir.' : ''),
+          }
+        : {
+            title: 'Riot’a kendiniz giriş yapın',
+            body:
+              'Açılan resmi Riot penceresinde giriş yapın; sistem şifrenizi hiçbir yere yazmaz. Giriş tamamlanınca “Oturumu kontrol et”e basın.' +
+              (reachedStatus(cp) !== 'PENDING' ? ' Doğrulanan oturumdan sonra kaldığınız adımdan devam edilir.' : ''),
+          }
     case 'VERIFICATION_REQUIRED':
       return {
         title: 'Riot doğrulamasını tamamlayın',
-        body: 'Riot ek doğrulama istiyor (captcha / e-posta kodu / 2FA). Doğrulamayı Riot penceresinde kendiniz tamamlayın, ardından “Oturumu kontrol et”e basın.',
+        body: agentMode
+          ? 'Riot ek doğrulama istiyor (captcha / e-posta kodu). Kod e-postadan otomatik okunur; captcha çıkarsa agent penceresinde çözün — sistem kaldığı yerden devam eder.'
+          : 'Riot ek doğrulama istiyor (captcha / e-posta kodu / 2FA). Doğrulamayı Riot penceresinde kendiniz tamamlayın, ardından “Oturumu kontrol et”e basın.',
       }
     case 'EMAIL_CREATED':
       return {

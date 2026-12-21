@@ -129,28 +129,64 @@ async function changeEmail(page, it, label) {
   LOG(label, 'mail degistirildi')
 }
 
+/**
+ * Riot hesap sayfasi tek sayfa (account.riotgames.com): "Riot Account Sign-In" bolumu #riot-account.
+ * Alanlarin name/id'si yok -> bolum icindeki type=password sirasi: mevcut, yeni, onay.
+ */
+function passwordFields(page) {
+  const sec = page.locator('#riot-account')
+  return {
+    sec,
+    pw: sec.locator('input[type="password"]'),
+  }
+}
+
 async function changePassword(page, it, label) {
   LOG(label, 'sifre degistirme basladi')
-  if (!(await openTab(page, TAB_SELECTORS, label, it))) {
+  if (!(await openTab(page, [...TAB_SELECTORS, 'a[href="#riot-account"]'], label, it))) {
     throw new Error('hesap girisi sekmesi bulunamadi')
   }
   await human.idle(page, 700, 1400)
 
-  const cur = await fillAny(page, ['input[name*="current" i]', 'input[id*="current" i]', 'input[autocomplete="current-password"]'], it.password)
+  const { sec, pw } = passwordFields(page)
+  const hasSec = (await sec.count().catch(() => 0)) > 0
+  let cur = null, np = null, cf = null
+  if (hasSec && (await pw.count().catch(() => 0)) >= 3) {
+    cur = pw.nth(0); np = pw.nth(1); cf = pw.nth(2)
+  }
+  if (!cur || !(await cur.isVisible().catch(() => false))) {
+    // Eski duzen fallback: isim/autocomplete ile ara.
+    const curLoc = page.locator('input[name*="current" i], input[id*="current" i], input[autocomplete="current-password"]').first()
+    if (await curLoc.isVisible().catch(() => false)) {
+      cur = curLoc
+      np = page.locator('input[name="newPassword" i], input[name*="new" i], input[id*="new" i], input[autocomplete="new-password"]').first()
+      cf = page.locator('input[name*="confirm" i], input[id*="confirm" i]').first()
+    }
+  }
   if (!cur) throw new Error('mevcut sifre alani bulunamadi')
-  await human.idle(page)
 
-  const np = await fillAny(page, ['input[name="newPassword" i]', 'input[name*="new" i]', 'input[id*="new" i]', 'input[autocomplete="new-password"]'], it.target_password)
-  if (!np) throw new Error('yeni sifre alani bulunamadi')
+  await human.type(cur, it.password)
   await human.idle(page)
-
-  await fillAny(page, ['input[name*="confirm" i]', 'input[id*="confirm" i]', 'input[autocomplete="new-password"]:nth-of-type(2)'], it.target_password).catch(() => {})
+  if (!np || !(await np.isVisible().catch(() => false))) throw new Error('yeni sifre alani bulunamadi')
+  await human.type(np, it.target_password)
   await human.idle(page)
+  if (cf && (await cf.isVisible().catch(() => false))) {
+    await human.type(cf, it.target_password)
+    await human.idle(page)
+  }
 
-  if (!(await clickAny(page, ['button:has-text("SAVE CHANGES")', 'button:has-text("Save changes")', 'button:has-text("SAVE")']))) {
+  const saveSels = hasSec
+    ? ['#riot-account button:has-text("SAVE CHANGES")', '#riot-account button:has-text("Save changes")', '#riot-account button[type="submit"]']
+    : ['button:has-text("SAVE CHANGES")', 'button:has-text("Save changes")', 'button:has-text("SAVE")']
+  if (!(await clickAny(page, saveSels))) {
     throw new Error('sifre kaydet butonu bulunamadi')
   }
-  const bad = await waitText(page, /invalid|expired|incorrect|gecersiz|eslesmiyor/i, 12000)
+  // Kaydet sonrasi hCaptcha cikabilir (bolumde h-captcha-response alani var).
+  const captcha = require('./captcha')
+  try {
+    if (await captcha.detect(page)) await captcha.handle(page, { label: label + ':sifre' })
+  } catch (e) { LOG(label, 'captcha:', e.message) }
+  const bad = await waitText(page, /invalid|expired|incorrect|gecersiz|eslesmiyor|did not match|does not match|not match our records|wrong password/i, 15000)
   if (bad) throw new Error('sifre degisikligi reddedildi')
   await human.idle(page, 1200, 2000)
   LOG(label, 'sifre degistirildi')

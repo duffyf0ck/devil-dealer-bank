@@ -55,6 +55,8 @@ interface OperationPanelProps {
   detail: OperationDetailResponse
   refreshing: boolean
   providerIsMock: boolean | null
+  /** Agent mode: sign-in is delegated to the agent process. */
+  agentMode: boolean
   signal: number
   /** Local update with the action response (the SSE event refreshes everything else). */
   onOperation: (operation: OperationView) => void
@@ -77,6 +79,7 @@ export function OperationPanel({
   detail,
   refreshing,
   providerIsMock,
+  agentMode,
   signal,
   onOperation,
   onChanged,
@@ -94,7 +97,7 @@ export function OperationPanel({
 
   const actions = orderActions(operation.allowedActions)
   const manualEmail = usesManualEmail(operation)
-  const guidance = operationGuidance(operation, manualEmail)
+  const guidance = operationGuidance(operation, manualEmail, agentMode)
 
   const applyResult = (next: OperationView) => {
     onOperation(next)
