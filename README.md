@@ -11,7 +11,8 @@ Panel (Next.js :3000)        Supabase                 Agent (node)
 ```
 
 - **Panel** Riot'a girmez; sadece stok, işlem akışı ve kuyruğu gösterir/yazar.
-- **Agent** `raw_accounts` kuyruğunu dinler: giriş → hCaptcha → 2FA (IMAP) → mail/şifre değişimi → stoka yazma.
+- **Agent** `raw_accounts` kuyruğunu dinler: giriş → hCaptcha → 2FA (IMAP) → mail/şifre değişimi.
+  **Stok kartı açmaz**: RAM ile Hesaplar ayrı kategoridir; kart istenirse panelden `+ YENİ HESAP` ile elle eklenir.
 - Ayrıntılı harita: [`docs/SISTEM-HARITASI.md`](docs/SISTEM-HARITASI.md) · Agent kuralları: [`agent/CLAUDE.md`](agent/CLAUDE.md)
 
 ## Kurulum
@@ -56,7 +57,8 @@ Panel: `GET /api/riot-accounts/health` → `agentMode: true`, `driver.name: "age
   işlem açılır → agent kuyruğuna `ram:<opId>` notuyla yazılır → agent girişi yapar → işlem `COMPLETED`.
 - **RAM arayüzü (`/riot-accounts`)**: hesap ekle → **İŞLEM BAŞLAT** → **Otomatik ilerle** (varsayılan açık) →
   aynı agent akışı. Hatalar işlem olaylarında Türkçe mesajla görünür.
-- **HAM HESAP kuyruğu**: panelde satır ekle → agent işler → başarıda `accounts` tablosuna `#VAL-xxxx` kartı açılır.
+- **HAM HESAP kuyruğu**: panelde satır ekle → agent işler (giriş + mail/şifre güncelleme) → satır `done`.
+  Stok kartı açılmaz; aynı kullanıcı adından kart varsa satır ona bağlanır.
 
 ## Komutlar
 

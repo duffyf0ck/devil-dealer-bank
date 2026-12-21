@@ -5,7 +5,7 @@
 | Süreç | Ne yapar | Nerede |
 |---|---|---|
 | Panel (Next.js, port 3000) | Banka stok defteri (kartlar, satış) + RAM arayüzü (hesap ekleme, işlem akışı, adım takibi, reveal). Riot'a **girmez**. | `src/` |
-| Agent (node) | Kuyruk + Riot girişi + captcha + 2FA + mail/şifre değişimi + stoka yazma | `agent/` |
+| Agent (node) | Kuyruk + Riot girişi + captcha + 2FA + mail/şifre değişimi | `agent/` |
 
 Ortak tablo: **`raw_accounts`** (kuyruk) + RAM tabloları (`riot_accounts`, `riot_operations`, `riot_operation_events`).
 Panel ile agent arasında HTTP yoktur; panel `agent/` dosyalarını import etmez.
@@ -19,7 +19,7 @@ Panel ile agent arasında HTTP yoktur; panel `agent/` dosyalarını import etmez
    gerekirse e-posta 2FA kodu IMAP'ten (`lib/mailbox.js`) → oturum `/api/account/v1/user` 200 ile doğrulanır.
 4. Giriş sonrası: `lib/account-update.js` mail/şifre değişimi (Riot hesap sayfası tek sayfa; şifre formu `#riot-account` bölümünde).
 5. Satır `done` → panel `syncAgentOperation` işlemi `COMPLETED` yapar (2,5 sn'de bir `raw_accounts` yoklaması).
-6. Kart akışı (`notes: ram:...`) stokta zaten olduğu için yeni `#VAL-xxxx` kaydı açmaz; HAM HESAP akışı `accounts` tablosuna yeni kayıt ekler.
+6. **RAM ile Hesaplar ayrı kategoridir**: agent hiçbir satırda stok kartı (`accounts`) AÇMAZ. Aynı kullanıcı adından kart varsa satırın `result_account_id` alanı o karta bağlanır; kart istenirse panelden `+ YENİ HESAP` ile elle eklenir.
 
 `RIOT_AM_AGENT_MODE=true` (varsayılan) bu bağı kurar; `false` modülün kendi Playwright sürücüsüne döner.
 

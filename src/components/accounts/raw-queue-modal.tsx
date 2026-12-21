@@ -208,7 +208,8 @@ export function RawQueueModal({ open, onClose }: Props) {
               Ham bilgileri gir → agent otomatik olarak:<br/>
               <span style={{ color: 'var(--blue)' }}>1</span> {'{username}@vinegarr.com'} maili oluşturur&nbsp;&nbsp;
               <span style={{ color: 'var(--blue)' }}>2</span> Riot şifresini değiştirir&nbsp;&nbsp;
-              <span style={{ color: 'var(--blue)' }}>3</span> Riot mailini yenisiyle değiştirir → stoka alır
+              <span style={{ color: 'var(--blue)' }}>3</span> Riot mailini yenisiyle değiştirir<br/>
+              <span style={{ color: 'var(--mid-fg)' }}>RAM ile Hesaplar ayrı kategoridir: bu akış stok kartı açmaz; kart istersen “+ YENİ HESAP” ile elle ekle.</span>
             </div>
 
             <RawGrid>
@@ -374,9 +375,9 @@ export function RawQueueModal({ open, onClose }: Props) {
                           <AlertTriangle size={12} aria-hidden="true" style={{ display: 'inline', verticalAlign: '-2px' }} /> {r.error_message}
                         </div>
                       )}
-                      {r.status === 'done' && r.result_account_id && (
+                      {r.status === 'done' && (
                         <div style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', fontWeight: 600, color: 'var(--green)', marginTop: '6px', paddingLeft: '21px' }}>
-                          <Check size={12} aria-hidden="true" style={{ display: 'inline', verticalAlign: '-2px' }} /> STOKA ALINDI {r.result_account_id}
+                          <Check size={12} aria-hidden="true" style={{ display: 'inline', verticalAlign: '-2px' }} /> {r.result_account_id ? `KART: ${r.result_account_id}` : 'TAMAM · stok kartı açılmadı'}
                         </div>
                       )}
                     </div>

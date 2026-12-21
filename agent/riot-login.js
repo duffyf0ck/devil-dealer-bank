@@ -444,50 +444,25 @@ async function finishRow(row, ctx, page) {
     log('GUNCELLEME HATA:', e.message)
   }
 
-  // Banka kartindan gelen satir (notes 'ram:') stokta zaten var: yalnizca done isaretle.
-  const fromBank = typeof row.notes === 'string' && row.notes.startsWith('ram:')
-  if (fromBank) {
-    await db.patch(row.id, { status: 'done', step: changed ? 'updated' : 'updated_no_change', processed_at: new Date().toISOString(), error_message: null }).catch(() => {})
-    log('TAMAM (stok kart, ekleme yok)', row.username)
-    return
-  }
-
+  // RAM ile Hesaplar AYRI kategoridir: agent giris yapar, mail/sifre gunceller; stok karti ACMAZ.
+  // Kart istenirse panelden "+ YENI HESAP" ile elle eklenir. Ayni kullanici adindan bir kart
+  // zaten varsa satir ona baglanir (panelde #VAL-xxxx gorunur), yoksa baglanti bos kalir.
+  let linked = null
   try {
-    const code = await db.nextCode().catch(() => '#VAL-' + Date.now().toString().slice(-6))
-    const acc = await db.insertAccount({
-      account_code: code,
-      username: item.username,
-      password: item.password,
-      email: item.mail,
-      email_password: item.mailpass,
-      rank: 'Unranked',
-      rank_order: 0,
-      region: 'EU',
-      level: 1,
-      vp_balance: 0,
-      has_battlepass: false,
-      buy_price_usd: 0,
-      sell_price_usd: 0,
-      notes: row.notes ? '[HAM] ' + row.notes : '[HAM] Rank/bolge guncellenmeli',
-      status: 'in_stock'
-    })
-    await db.patch(row.id, {
-      status: 'done',
-      step: changed ? 'stocked' : 'stocked_no_change',
-      processed_at: new Date().toISOString(),
-      result_account_id: acc.id,
-      error_message: null
-    }).catch(() => {})
-    log('STOKA ALINDI', code, row.username)
-  } catch (e) {
-    log('STOK KAYDI HATA:', e.message)
-    await db.patch(row.id, {
-      status: 'failed',
-      step: 'stock_failed',
-      error_message: 'stok kaydi: ' + String(e.message).slice(0, 200),
-      processed_at: new Date().toISOString()
-    }).catch(() => {})
-  }
+    const norm = String(item.username || '').toLowerCase()
+    const { data: cards } = await db.sb.from('accounts').select('id, username, deleted_at').order('created_at', { ascending: true })
+    const hits = (cards || []).filter((c) => !c.deleted_at && String(c.username || '').toLowerCase() === norm)
+    // Yalnizca tek anlamli eslesme (ayni kullanici adindan tek kart) baglanir; birden fazla kart varsa bos kalir.
+    if (hits.length === 1) linked = hits[0].id
+  } catch (e) {}
+  await db.patch(row.id, {
+    status: 'done',
+    step: changed ? 'updated' : 'updated_no_change',
+    processed_at: new Date().toISOString(),
+    result_account_id: linked,
+    error_message: null
+  }).catch(() => {})
+  log('TAMAM (giris + guncelleme; stok karti acilmadi)', row.username, linked ? '| kart: ' + linked.slice(0, 8) : '')
 }
 
 async function run(acct, row, { keepOpen = true, closeOnError = false } = {}) {

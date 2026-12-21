@@ -1,12 +1,12 @@
 # Riot Agent — calistirma sozlesmesi
 
 Panel tek otomatik giris yoludur: RAM "Otomatik ilerle" -> modul `raw_accounts` satiri yazar -> `npm run listen`
-(`riot-login.js --loop`) claim eder -> giris -> guncelleme -> `accounts` stok kaydi. Panel ile tek bag
+(`riot-login.js --loop`) claim eder -> giris -> mail/sifre guncelleme -> `done` (stok karti ACMAZ).
 Supabase tablosudur; agent ayri surectir.
 
 CLI yolu (panelden bagimsiz) `raw_accounts` kuyrugunu kullanir ve ayni `runOne`'i cagirir.
 
-Akis: ham hesap kuyruga eklenir -> ayni satir hemen claim edilir -> otomatik giris -> mail/sifre degisimi -> stok kaydi.
+Akis: ham hesap kuyruga eklenir -> ayni satir hemen claim edilir -> otomatik giris -> mail/sifre degisimi -> `done`. Stok karti acilmaz; RAM ile Hesaplar ayri kategoridir.
 
 ## Tetikleyici sozlesmesi
 "ham hesapta kuyruga ekle" = TEK komut, ayri `npm start` beklenmez:
@@ -22,7 +22,7 @@ Akis: ham hesap kuyruga eklenir -> ayni satir hemen claim edilir -> otomatik gir
 - `claimById` icin `sql/02_claim_by_id.sql` (RPC `claim_raw_account_by_id`) bir kez calistirilmali; kurulmamissa ayni guard'li tek UPDATE'e duser.
 
 ## Komutlar
-- `npm run listen` — `raw_accounts` tablosunu dinler: eklenen her pending satir birkac saniye icinde alinir, giris + guncelleme + stok yazimi yapilir, pencere is bitince kapanir. Ayni kullanici adindan ikinci satir `failed` (tekrar) olarak isaretlenir. `POLL_SEC` (vars. 5).
+- `npm run listen` — `raw_accounts` tablosunu dinler: eklenen her pending satir birkac saniye icinde alinir, giris + guncelleme yapilir (stok karti acilmaz), pencere is bitince kapanir. Ayni kullanici adindan ikinci satir `failed` (tekrar) olarak isaretlenir. `POLL_SEC` (vars. 5).
 - `npm start` — en eski pending'i claim + giris + snapshot, ekranda bekler (`--exit` ile kapanir).
 - `npm run login -- --user U --pass P --mail M --mailpass MP` — tek hesap, kuyruga dokunmaz.
 - `npm run enqueue -- --user U --pass P --mail M --mailpass MP` — kuyruga ekle + hemen otomatik giris.
@@ -41,7 +41,7 @@ Akis: ham hesap kuyruga eklenir -> ayni satir hemen claim edilir -> otomatik gir
 - `step: login_done` = giris dogrulandi.
 - Basarisiz satir `attempts` artirilarak `pending`'e doner, 3'te `failed` (tarayici acilamazsa da). Satir `processing`'de kilitli kalmaz.
 - `processing`'de takili kalan satiri `releaseStuck` (`STUCK_MINUTES`, vars. 20) `npm start` basinda acar.
-- Sifre/email degistirme `lib/account-update.js`; giris basarili olunca `finishRow` stok kaydini yazar (`#VAL-xxxx`).
+- Sifre/email degistirme `lib/account-update.js`; giris basarili olunca `finishRow` satiri `done` yapar; yeni `accounts` kaydi ACMAZ (ayni kullanici adindan kart varsa `result_account_id` ona baglanir).
 - Manuel captcha'da satir `step=captcha` isaretlenir; panel bunu `VERIFICATION_REQUIRED` olarak gosterir.
 
 ## Dersler (bozma!)
@@ -59,4 +59,4 @@ Akis: ham hesap kuyruga eklenir -> ayni satir hemen claim edilir -> otomatik gir
 - **Dongu kurtarma**: `--loop` her dakika `releaseStuck(STUCK_MINUTES)` cagirir; yarim kalan satir asili kalmaz.
 - **Stealth**: patchright parmak izini kendisi duzeltir. Sayfaya ayrica `addInitScript` ile `navigator.*`
   ezmek hCaptcha challenge'ini tetikler — kaldirildi, geri eklemeyin.
-- **Kuyruk**: `ram:<opId>` notlu satirlar stok kartidir; `finishRow` yeni `accounts` kaydi acmaz, sadece `done` isaretler.
+- **Kuyruk/Stok**: RAM ile Hesaplar ayri kategoridir. `finishRow` hicbir satirda stok karti acmaz; kart panelden "+ YENI HESAP" ile elle eklenir. Ayni kullanici adindan kart varsa satirin `result_account_id` alani o karta baglanir.
