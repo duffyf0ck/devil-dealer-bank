@@ -9,20 +9,27 @@ const ARKOSE = 'iframe[src*="arkoselabs"], iframe[src*="funcaptcha"]'
 const HINT = 'text=/verify you are (a )?human|complete the .*path|drag the/i'
 
 async function detect(page) {
-  // hCaptcha iframe'i visibility:hidden ile yuklenebilir; Playwright isVisible() bunu
-  // 'gorunmez' sayar. Bu yuzden gorunurluk yerine iframe varligini esas al.
-  const has = await page.evaluate(() => {
+  // Cozulmus captcha (ya da hCaptcha'nin kendi kendine gectigi durum): h-captcha-response dolu —
+  // yeniden cozmek gerekmez.
+  if ((await token(page)).length > 20) return null
+  // hCaptcha "invisible" widget iframe'i sayfada HEP durur (display:none, 0x0) ve kendi kendine
+  // gecer. Sadece GERCEKTEN GORUNUR bir challenge/widget varsa cozmek gerekir; iframe varligina
+  // bakmak her sayfa yuklemesinde gereksiz 2captcha cagrisi ve captcha dongusu uretiyordu.
+  const kind = await page.evaluate(() => {
     const fs = Array.from(document.querySelectorAll('iframe'))
-    if (fs.some((f) => /hcaptcha\.com|newassets\.hcaptcha/.test(String(f.src || '')))) return 'hcaptcha'
-    if (fs.some((f) => /arkoselabs|funcaptcha/.test(String(f.src || '')))) return 'arkose'
+    for (const f of fs) {
+      const src = String(f.src || '')
+      const isH = /hcaptcha\.com|newassets\.hcaptcha/.test(src)
+      const isA = /arkoselabs|funcaptcha/.test(src)
+      if (!isH && !isA) continue
+      const r = f.getBoundingClientRect()
+      const cs = window.getComputedStyle(f)
+      if (r.width > 4 && r.height > 4 && cs.display !== 'none' && cs.visibility !== 'hidden') return isH ? 'hcaptcha' : 'arkose'
+    }
     return null
   }).catch(() => null)
-  if (has) return has
-  for (const [sel, kind] of [[HCAP, 'hcaptcha'], [ARKOSE, 'arkose']]) {
-    const l = page.locator(sel).first()
-    if (await l.isVisible().catch(() => false)) return kind
-  }
-  if (await page.locator('.h-captcha, [class*="hcaptcha"]').first().isVisible().catch(() => false)) return 'hcaptcha'
+  if (kind) return kind
+  if (await page.locator('.h-captcha').first().isVisible().catch(() => false)) return 'hcaptcha'
   if (await page.locator(HINT).first().isVisible().catch(() => false)) return 'unknown'
   return null
 }
@@ -58,9 +65,22 @@ async function siteKey(page) {
 
 async function token(page) {
   return page.evaluate(() => {
-    const t = document.querySelector('[name="h-captcha-response"], #h-captcha-response, textarea[name="g-recaptcha-response"]')
-    return t ? t.value : ''
+    const els = Array.from(document.querySelectorAll('[name="h-captcha-response"], [name="g-recaptcha-response"]'))
+    for (const el of els) {
+      if ((el.value || '').length > 20) return el.value
+    }
+    return ''
   }).catch(() => '')
+}
+
+/** hCaptcha Enterprise: Riot sayfasi script#config icinde rqdata gonderir; 2captcha'da `data` alanina gider. */
+async function rqdata(page) {
+  const raw = await page.evaluate(() => {
+    const el = document.querySelector('script#config')
+    return (el && el.textContent) || document.documentElement.innerHTML
+  }).catch(() => '')
+  const m = String(raw).match(/"rqdata"\s*:\s*"([^"]{20,})"/)
+  return m ? m[1] : null
 }
 
 async function post(pathname, body) {
@@ -111,6 +131,8 @@ async function solve(page, proxy) {
   console.log('    [2captcha] sitekey: ' + key)
   const ua = await page.evaluate(() => navigator.userAgent)
   const task = { type: proxy ? 'HCaptchaTask' : 'HCaptchaTaskProxyLess', websiteURL: page.url(), websiteKey: key, userAgent: ua }
+  const rq = await rqdata(page)
+  if (rq) { task.isEnterprise = true; task.enterprisePayload = { rqdata: rq } }
   if (proxy) {
     const u = new URL(proxy.server)
     task.proxyType = u.protocol.replace(':', '')
@@ -130,6 +152,8 @@ async function solve2captcha(page, proxy) {
   if (!key) throw new Error('sitekey okunamadi')
   console.log('    [2captcha] sitekey: ' + key.slice(0, 12) + '...')
   const ua = await page.evaluate(() => navigator.userAgent)
+  const rq = await rqdata(page)
+  if (rq) console.log('    [2captcha] rqdata bulundu (' + rq.length + ' karakter), enterprise gonderilecek')
 
   for (let attempt = 1; attempt <= 2; attempt++) {
     const form = new URLSearchParams({
@@ -138,8 +162,11 @@ async function solve2captcha(page, proxy) {
       sitekey: key,
       pageurl: page.url(),
       json: '1',
-      userAgent: ua
+      userAgent: ua,
+      invisible: '1'
     })
+    // Riot hCaptcha Enterprise: rqdata gonderilmezse 2captcha UNSOLVABLE donuyor.
+    if (rq) { form.set('data', rq); form.set('enterprise', '1') }
     if (proxy) {
       const u = new URL(proxy.server)
       form.set('proxy', u.hostname + ':' + u.port)

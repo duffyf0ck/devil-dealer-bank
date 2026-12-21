@@ -56,7 +56,7 @@ async function openSession(sub, proxyUrl) {
     // Manuel captcha'da pencere gorunur olmali: solver anahtari yoksa headless zorlanmaz.
     headless: process.env.HEADLESS === '1'
       && (!!(process.env.TWOCAPTCHA_KEY || process.env.CAPSOLVER_KEY) || process.env.HEADLESS_KEEP === '1'),
-    viewport: { width: 1440, height: 900 },
+    viewport: null,
     locale: 'en-US',
     timezoneId: process.env.TZ_ID || 'Europe/Istanbul',
     // Gercek profil izlenimi: otomasyon bayraklari kaldirilir, navigator.webdriver gizlenir.
@@ -95,13 +95,8 @@ async function openSession(sub, proxyUrl) {
   const pages = ctx.pages()
   const page = pages[pages.length - 1] || await ctx.newPage()
   for (const p of pages) { if (p !== page) { try { await p.close() } catch (e) {} } }
-  // Otomasyon imzasi: navigator.webdriver ve plugins/gizli pencere davranisi.
-  await page.addInitScript(() => {
-    try { Object.defineProperty(navigator, 'webdriver', { get: () => undefined }) } catch (e) {}
-    try { Object.defineProperty(navigator, 'plugins', { get: () => [1, 2, 3, 4, 5] }) } catch (e) {}
-    try { Object.defineProperty(navigator, 'languages', { get: () => ['en-US', 'en'] }) } catch (e) {}
-    try { window.chrome = window.chrome || { runtime: {} } } catch (e) {}
-  }).catch(() => {})
+  // NOT: patchright stealth ayarlarini CDP uzerinden kendisi yapiyor. Burada ayrica
+  // navigator.plugins/languages/webdriver ezmek parmak izini bozup hCaptcha'yi tetikliyordu.
   ctx.setDefaultTimeout(Number(process.env.STEP_TIMEOUT_MS || 25000))
   ctx.setDefaultNavigationTimeout(45000)
   return { ctx, page }

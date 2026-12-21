@@ -93,7 +93,8 @@ export async function POST(request: Request) {
     password,
     current_email: mail,
     current_email_password: mailpass,
-    target_password: pick(b.target_password, b.new_password) || null,
+    // raw_accounts.target_password NOT NULL: bos birakilirsa '' yaz (agent sifre degistirmez).
+    target_password: pick(b.target_password, b.new_password),
     new_email: pick(b.new_email, b.target_email) || null,
     notes: pick(b.notes) || null,
     status: 'pending',

@@ -126,6 +126,35 @@ async function submit(page) {
 }
 
 /**
+ * Gonderim sonrasi "sonraki ekran" bekleyisi: kod alani, hata metni, cikis linki ya da
+ * cozulmemis captcha. Captcha widget'i sayfada hep durdugu icin once metin/kod ekranina bakilir.
+ */
+async function waitNextState(page, timeoutMs) {
+  const deadline = Date.now() + timeoutMs
+  const sels = [CODE, CODE_HINT, ERR, 'a[href*="logout"]']
+  const visible = async () => {
+    for (const sel of sels) {
+      if (await page.locator(sel).first().isVisible().catch(() => false)) return sel
+    }
+    return null
+  }
+  while (Date.now() < deadline) {
+    if (page.isClosed()) return 'CLOSED'
+    const hit = await visible()
+    if (hit) return hit
+    if (await captcha.detect(page)) {
+      // hCaptcha form gonderilince token'i sifirlayabilir: hemen cozmeye baslamadan once
+      // hata/kod ekrani gelmis mi diye kisa bir tur daha bak.
+      await page.waitForTimeout(900)
+      const late = await visible()
+      return late || 'CAPTCHA'
+    }
+    await page.waitForTimeout(400)
+  }
+  return null
+}
+
+/**
  * Gonderim sonrasi bekleyis: captcha, 2FA ve hata ekranlarini tek yerde yonetir.
  * Oturum acildiysa true doner; aksi halde cagiran taraf formu bastan doldurur.
  */
@@ -134,17 +163,31 @@ async function settleLogin(page, acct, cache) {
   for (let i = 1; i <= 6; i++) {
     if (page.isClosed()) throw new Error('pencere kapandi')
     if (await onAccountPanel(page)) { log('giris dogrulandi'); return true }
+
+    // Captcha widget'i cozuldukten sonra da sayfada kalir: once gorunur hata metnine bak ki
+    // yanlis sifre/credentials hatasi captcha cozumuyle ezilmesin (sonsuz captcha dongusu).
+    const errNow = ((await page.locator(ERR).first().innerText().catch(() => '')) || '').trim()
+    if (/credentials|password|username/i.test(errNow)) {
+      log('hata metni:', errNow.slice(0, 120))
+      throw new Error('giris reddedildi: ' + errNow.slice(0, 200))
+    }
+
     if (await captcha.detect(page)) {
       await captcha.handle(page, { label: 'login', proxy: acct.proxy })
       await submit(page)
       await page.waitForTimeout(1200)
       continue
     }
-    const hit = await human.waitAny(page, [HCAP, CODE, CODE_HINT, ERR, 'a[href*="logout"]'], 60000)
+    const hit = await waitNextState(page, 60000)
     log('sonuc ' + i + ':', hit || 'yok')
     if (await onAccountPanel(page)) { log('giris dogrulandi'); return true }
 
-    if (hit === HCAP) { await captcha.handle(page, { label: 'login', proxy: acct.proxy }); await submit(page); continue }
+    if (hit === 'CAPTCHA') {
+      await captcha.handle(page, { label: 'login', proxy: acct.proxy })
+      await submit(page)
+      await page.waitForTimeout(1200)
+      continue
+    }
 
     // Captcha suresi dolmussa her zaman sayfayi tazele: suresi dolmus puzzle uzerine
     // handle() cagirmak bos dongu uretiyor (token dogrulanamiyor, captcha gecti diyor).
@@ -503,6 +546,9 @@ async function main() {
     // Bu surec tek calisir: onceki oturumdan kalan kilitleri hemen ac (3 dk esik).
     await db.releaseStuck(Math.min(Number(process.env.STUCK_MINUTES || 20), 3)).catch(() => {})
     const active = new Set()
+    // Islem surerken dongu claim beklemedigi icin kalp atisi ayri zamanlayicidan gelir;
+    // aksi halde panel "agent kapali" sanip ikinci bir dongu baslatir.
+    setInterval(heartbeat, 5000)
     log('kuyruk dinleniyor (' + every / 1000 + 'sn), Ctrl+C ile cik')
     for (;;) {
       heartbeat()
