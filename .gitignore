@@ -49,4 +49,5 @@ agent/.env
 agent/profiles/
 agent/screenshots/
 agent/logs/*.log
+agent/logs/*.out
 dev.log
