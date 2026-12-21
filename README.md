@@ -1,36 +1,79 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Devil Dealer Bank — v0.5.0
 
-## Getting Started
+Riot hesap stok paneli (banka kartları) + Riot hesap yönetimi (RAM) + **agent** tabanlı otomatik giriş.
+İki ayrı süreç, tek ortak nokta Supabase:
 
-First, run the development server:
-
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+```
+Panel (Next.js :3000)        Supabase                 Agent (node)
+  kartlar / satış   <──>  accounts / raw_accounts  <──>  riot-login.js --loop
+  RAM arayüzü             riot_accounts / riot_operations        giriş + 2FA + captcha
+                                                                  mail/şifre değişimi
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+- **Panel** Riot'a girmez; sadece stok, işlem akışı ve kuyruğu gösterir/yazar.
+- **Agent** `raw_accounts` kuyruğunu dinler: giriş → hCaptcha → 2FA (IMAP) → mail/şifre değişimi → stoka yazma.
+- Ayrıntılı harita: [`docs/SISTEM-HARITASI.md`](docs/SISTEM-HARITASI.md) · Agent kuralları: [`agent/CLAUDE.md`](agent/CLAUDE.md)
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Kurulum
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Gereksinim: Node 20+ ve Chrome.
 
-## Learn More
+```bash
+npm install
+npm --prefix agent install
+npx patchright install chrome
+```
 
-To learn more about Next.js, take a look at the following resources:
+Ortam dosyaları (git'e girmez):
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```bash
+cp .env.example .env.local          # Supabase URL/anahtarları, RIOT_AM_ENCRYPTION_KEY, RIOT_AM_AGENT_MODE=true
+cp agent/.env.example agent/.env    # SUPABASE_URL/KEY (service key), captcha anahtarları (opsiyonel), GMAIL_APP_PASSWORD
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Supabase'de bir kez çalıştırılacak SQL'ler:
 
-## Deploy on Vercel
+- `supabase/schema.sql`
+- `supabase/migrations/*.sql`
+- `agent/sql/01_extend_raw_accounts.sql`
+- `agent/sql/02_claim_by_id.sql`
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Çalıştırma
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```bash
+baslat.cmd                    # agent (run-loop.cmd) + panel (npm run dev) birlikte
+# ya da ayrı ayrı:
+cd agent && npm run listen    # kuyruk döngüsü
+npm run dev                   # panel: http://localhost:3000
+```
+
+Agent ayakta mı: `agent/data/.heartbeat` dosyasının yaşı 20 sn'den küçük olmalı.
+Panel: `GET /api/riot-accounts/health` → `agentMode: true`, `driver.name: "agent"`.
+
+## Akışlar
+
+- **Banka kartı → RAM butonu**: `POST /api/accounts/:id/ram` → kart bilgileriyle RAM hesabı bulunur/oluşturulur →
+  işlem açılır → agent kuyruğuna `ram:<opId>` notuyla yazılır → agent girişi yapar → işlem `COMPLETED`.
+- **RAM arayüzü (`/riot-accounts`)**: hesap ekle → **İŞLEM BAŞLAT** → **Otomatik ilerle** (varsayılan açık) →
+  aynı agent akışı. Hatalar işlem olaylarında Türkçe mesajla görünür.
+- **HAM HESAP kuyruğu**: panelde satır ekle → agent işler → başarıda `accounts` tablosuna `#VAL-xxxx` kartı açılır.
+
+## Komutlar
+
+| Komut | Ne yapar |
+|---|---|
+| `npm run dev` | Panel (port 3000) |
+| `npm run typecheck` / `npm run lint` / `npm test` / `npm run build` | Panel kontrolleri (201 test) |
+| `cd agent && npm run listen` | Kuyruk döngüsü (`riot-login.js --loop`) |
+| `cd agent && npm start` | En eski bekleyen satırı işle, pencerede bekle (`--exit` ile kapan) |
+| `cd agent && npm run login -- --user U --pass P --mail M --mailpass MP` | Tek hesap girişi (kuyruğa dokunmaz) |
+| `cd agent && npm run enqueue -- --user U --pass P --mail M --mailpass MP` | Kuyruğa ekle + hemen işle |
+| `cd agent && npm run status` | Kuyruk durumu |
+
+## Notlar
+
+- Captcha: `CAPSOLVER_KEY` veya `TWOCAPTCHA_KEY` varsa otomatik; yoksa pencere öne gelir, operatör çözer (180 sn).
+- 2FA kodu e-postadan IMAP ile okunur (`lib/mailbox.js`); Gmail için `GMAIL_APP_PASSWORD`. Sunucu erişilemezse
+  işlem ~1 dk içinde net hatayla düşer (5 dk beklemez).
+- Sırlar (`agent/.env`, `.env.local`, `agent/data/`, `agent/profiles/`) commit edilmez; loglara şifre/kod yazılmaz.
+- Sürüm başlıkta görünür: `v<package sürümü> <dal>@<commit>`.

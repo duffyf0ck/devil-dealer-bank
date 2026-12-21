@@ -43,3 +43,20 @@ Akis: ham hesap kuyruga eklenir -> ayni satir hemen claim edilir -> otomatik gir
 - `processing`'de takili kalan satiri `releaseStuck` (`STUCK_MINUTES`, vars. 20) `npm start` basinda acar.
 - Sifre/email degistirme `lib/account-update.js`; giris basarili olunca `finishRow` stok kaydini yazar (`#VAL-xxxx`).
 - Manuel captcha'da satir `step=captcha` isaretlenir; panel bunu `VERIFICATION_REQUIRED` olarak gosterir.
+
+## Dersler (bozma!)
+
+- **Giris sonrasi basari**: `account.riotgames.com`'da "Sign out" linki gorunmeyebilir (hamburger menude).
+  `onAccountPanel` once gorunur linke bakar, yoksa `/api/account/v1/user` 200 donusunu esas alir.
+- **Sifre formu**: Riot hesap sayfasi tek sayfa; bolum `#riot-account`. Input'larin `name`/`id`'si yok —
+  bolum icindeki `input[type="password"]` sirasi: 0 = mevcut, 1 = yeni (maxlength 128), 2 = onay.
+  Hata metni "The password did not match our records" (regex'e dahil).
+- **Profil klasoru**: `profileId(user + '|' + mail)`. Sadece kullanici adi kullanilirsa ayni adli farkli
+  bolge hesaplari (orn. ornekhesap NA + EU) ayni profili paylasir ve "oturum zaten acik" yanlis pozitif verir.
+- **2FA/IMAP**: posta sunucusuna hic ulasilamiyorsa (`NO_IMAP` + `unreachable`) 5 dk beklenmez, ~1 dk'da
+  `2FA kodu alinamadi (imap erisilemedi: <domain>)` ile duser; `failRow` bu hatada retry etmez.
+  Gmail adresleri icin sifre olarak `GMAIL_APP_PASSWORD` kullanilir.
+- **Dongu kurtarma**: `--loop` her dakika `releaseStuck(STUCK_MINUTES)` cagirir; yarim kalan satir asili kalmaz.
+- **Stealth**: patchright parmak izini kendisi duzeltir. Sayfaya ayrica `addInitScript` ile `navigator.*`
+  ezmek hCaptcha challenge'ini tetikler — kaldirildi, geri eklemeyin.
+- **Kuyruk**: `ram:<opId>` notlu satirlar stok kartidir; `finishRow` yeni `accounts` kaydi acmaz, sadece `done` isaretler.
