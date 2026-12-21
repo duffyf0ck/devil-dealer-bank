@@ -7,6 +7,8 @@ import { StatsBar } from '@/components/layout/stats-bar'
 import { VersionBadge } from '@/components/layout/version-badge'
 import { FilterBar, Filters } from '@/components/layout/filter-bar'
 import { RankBar } from '@/components/layout/rank-bar'
+import { MailBar } from '@/components/layout/mail-bar'
+import { mailServiceOf, mailServiceInfo, type MailServiceId } from '@/lib/mail-provider'
 import { AddAccountModal } from '@/components/accounts/add-account-modal'
 import { AccountDetailModal } from '@/components/accounts/account-detail-modal'
 import { RawQueueModal } from '@/components/accounts/raw-queue-modal'
@@ -25,6 +27,7 @@ export default function HomePage() {
   const [detailAccount, setDetailAccount] = useState<Account | null>(null)
   const [filters, setFilters]     = useState<Filters>(RESET_FILTERS)
   const [rankTier, setRankTier]   = useState('')   // '' = hepsi
+  const [mailService, setMailService] = useState('') // '' = hepsi (gmail/hotmail/yahoo...) 
   const [ramMap, setRamMap]       = useState<Record<string, string>>({})
 
   // ── Fetch ──────────────────────────────────────────────────
@@ -80,6 +83,7 @@ export default function HomePage() {
   const goHome = useCallback(() => {
     setFilters(RESET_FILTERS)
     setRankTier('')
+    setMailService('')
   }, [])
 
   // ── Status mutations ───────────────────────────────────────
@@ -119,6 +123,7 @@ export default function HomePage() {
     if (rankTier && a.rank !== rankTier) return false
     if (filters.rank && a.rank !== filters.rank) return false
     if (filters.region && a.region !== filters.region) return false
+    if (mailService && mailServiceOf(a.email) !== mailService) return false
     if (filters.search) {
       const q = filters.search.toLowerCase()
       const hay = [a.username, a.account_code, a.rank, a.region, a.email,
@@ -126,12 +131,13 @@ export default function HomePage() {
       if (!hay.includes(q)) return false
     }
     return true
-  }), [accounts, filters, rankTier])
+  }), [accounts, filters, rankTier, mailService])
 
-  const isFiltered = rankTier || filters.rank || filters.region || filters.search || filters.status !== 'all'
+  const isFiltered = rankTier || mailService || filters.rank || filters.region || filters.search || filters.status !== 'all'
 
   const sectionLabel = rankTier
     ? `${rankTier.toUpperCase()} HESAPLARI`
+    : mailService ? `${mailServiceInfo(mailService as MailServiceId).label} HESAPLARI`
     : filters.status === 'all' ? 'TÜM HESAPLAR'
     : filters.status === 'in_stock' ? 'STOKTAKİLER'
     : filters.status === 'bomba' ? 'BOMBA'
@@ -247,6 +253,16 @@ export default function HomePage() {
             setRankTier(tier)
             // RankBar seçimi dropdown rank filtresiyle çakışmasın
             if (tier) setFilters(f => ({ ...f, rank: '' }))
+          }}
+        />
+
+        {/* ── Mail servisleri kategorisi (Gmail / Hotmail / Yahoo ...) ── */}
+        <MailBar
+          accounts={accounts}
+          active={mailService}
+          onSelect={service => {
+            setMailService(service)
+            if (service) { setRankTier(''); setFilters(f => ({ ...f, rank: '' })) }
           }}
         />
 

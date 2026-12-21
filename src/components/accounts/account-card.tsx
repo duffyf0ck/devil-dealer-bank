@@ -8,6 +8,7 @@ import { useBombaTimer } from '@/hooks/use-bomba-timer'
 import { RANK_TIER_COLORS, PASSWORD_REVEAL_TIMEOUT_MS } from '@/lib/constants'
 import { cn } from '@/lib/utils'
 import { DeliverySection } from './delivery-section'
+import { mailServiceOf, mailServiceInfo, type MailServiceId } from '@/lib/mail-provider'
 
 interface AccountCardProps {
   account: Account
@@ -93,11 +94,27 @@ function RevealField({ label, value, copyKey }: { label: string; value: string; 
   )
 }
 
-function PlainField({ label, value, copyKey }: { label: string; value: string; copyKey: string }) {
+function PlainField({ label, value, copyKey, service }: { label: string; value: string; copyKey: string; service?: MailServiceId }) {
+  const info = service ? mailServiceInfo(service) : null
   return (
     <div className="cred-row">
       <div className="cred-label">{label}</div>
-      <div className="cred-val">{value}</div>
+      <div className="cred-val">
+        {value}
+        {info && (
+          <span
+            title={`Mail servisi: ${info.label}`}
+            style={{
+              marginLeft: 6, padding: '1px 5px', borderRadius: 3,
+              border: `1px solid ${info.color}66`, color: info.color,
+              fontFamily: 'var(--font-mono)', fontSize: 10, fontWeight: 600, letterSpacing: '0.08em',
+              verticalAlign: 'middle',
+            }}
+          >
+            {info.label}
+          </span>
+        )}
+      </div>
       <CopyBtn text={value} copyKey={copyKey} />
     </div>
   )
@@ -222,7 +239,7 @@ export function AccountCard({
       <div className="cred-list">
         <PlainField  label="USER"  value={account.username} copyKey={`user-${account.id}`} />
         <RevealField label="PASS"  value={account.password}       copyKey={`pass-${account.id}`} />
-        <PlainField  label="MAIL"  value={account.email}          copyKey={`mail-${account.id}`} />
+        <PlainField  label="MAIL"  value={account.email}          copyKey={`mail-${account.id}`} service={mailServiceOf(account.email)} />
         <RevealField label="MPASS" value={account.email_password} copyKey={`mpass-${account.id}`} />
       </div>
 

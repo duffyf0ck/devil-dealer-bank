@@ -5,6 +5,7 @@ import type { AccountView } from '../../api/contract'
 import { describeError, type RiotAmApiError } from '../api-client'
 import { ACCOUNT_STATUS_LABELS, ACCOUNT_STATUS_TONES } from '../view-model'
 import { Notice, Pill } from './Modal'
+import { mailServiceInfo, mailServiceOf } from '@/lib/mail-provider'
 
 interface AccountListProps {
   accounts: AccountView[]
@@ -116,6 +117,10 @@ export function AccountList({
                     {account.currentEmailHint ? (
                       <span className="font-mono" style={{ fontSize: 11, color: 'var(--text-dim)' }}>
                         {account.currentEmailHint}
+                        {' '}
+                        <span style={{ color: mailServiceInfo(mailServiceOf(account.currentEmailHint)).color, fontSize: 10, fontWeight: 600, letterSpacing: '0.08em' }}>
+                          {mailServiceInfo(mailServiceOf(account.currentEmailHint)).label}
+                        </span>
                       </span>
                     ) : null}
                   </span>

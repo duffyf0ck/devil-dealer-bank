@@ -32,7 +32,8 @@ Panel ile agent arasında HTTP yoktur; panel `agent/` dosyalarını import etmez
 | Hesap güncelleme | `lib/account-update.js` | şifre/mail değişimi (Riot tek sayfa formu) |
 | Captcha | `lib/captcha.js` | hCaptcha tespiti + CapSolver/2Captcha + token enjeksiyonu; yoksa pencereyi öne alır, bekler |
 | İnsan taklidi | `lib/human.js` | yazma/tıklama/bekleme |
-| 2FA | `lib/mailbox.js`, `lib/totp.js` | IMAP'ten kod okuma (sunucu erişilemezse hızlı hata), TOTP |
+| 2FA | `lib/mailbox.js`, `lib/totp.js` | IMAP'ten kod okuma (sunucu erişilemezse/şifre reddinde hızlı hata), TOTP |
+| Mail servisi | `src/lib/mail-provider.ts` · `MailBar` | E-posta domaininden servis (Gmail/Hotmail/Yahoo/iCloud/Yandex/Mail.ru/GMX/Zoho/AOL/Diğer) çıkarır; panelde kategori + filtre, kartta etiket |
 | Tarayıcı | `riot-agent.js → openSession` | patchright + kalıcı Chrome profili (profil klasörü kullanıcı + e-posta ile ayrılır) |
 | CLI | `tools/queue-*.js` | Panelden bağımsız toplu ekleme (`raw_accounts` kuyruğu) |
 

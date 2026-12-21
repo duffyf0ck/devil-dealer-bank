@@ -54,7 +54,8 @@ async function candidates(email) {
     if (d && h && d.toLowerCase() === domain) { const [host, port] = h.split(':'); push(host, port) }
   }
 
-  if (PROVIDERS[domain]) for (const [h, p] of PROVIDERS[domain]) push(h, p)
+  const prov = providerHosts(domain)
+  if (prov) for (const [h, p] of prov) push(h, p)
 
   if (process.env.CPANEL_DOMAIN && domain === process.env.CPANEL_DOMAIN.toLowerCase()) {
     push(process.env.CPANEL_IMAP_HOST || 'mail.' + domain, 993)
@@ -65,7 +66,7 @@ async function candidates(email) {
     return out.filter(([h, p]) => { const k = h + ':' + p; if (seen.has(k)) return false; seen.add(k); return true })
   }
 
-  if (PROVIDERS[domain]) return dedupe()
+  if (prov) return dedupe()
 
   for (const mx of await mxHosts(domain)) {
     push(mx, 993)
@@ -77,10 +78,20 @@ async function candidates(email) {
   return dedupe()
 }
 
-async function connect(email, password) {
+/** Domain → IMAP host listesi. Bilinen servisler (Gmail/Outlook/Yahoo/...) icin sabit,
+ *  alt alan adlari (hotmail.co.uk, yahoo.fr, gmx.de ...) icin de eslesir. Bilinmeyen domain null. */
+function providerHosts(domain) {
+  if (PROVIDERS[domain]) return PROVIDERS[domain]
+  if (/^(hotmail|outlook|live|msn)\./.test(domain)) return [['outlook.office365.com', 993]]
+  if (/^yahoo\./.test(domain)) return [['imap.mail.yahoo.com', 993]]
+  if (/^yandex\./.test(domain)) return [['imap.yandex.com', 993]]
+  if (/^gmx\./.test(domain)) return [['imap.gmx.net', 993]]
+  if (/^zohomail\./.test(domain)) return [['imap.zoho.com', 993]]
+  return null
+}
+
+async function connectWith(email, pass) {
   const domain = (email.split('@')[1] || '').toLowerCase()
-  let pass = password
-  if (/@(gmail|googlemail)\.com$/i.test(email) && process.env.GMAIL_APP_PASSWORD) pass = process.env.GMAIL_APP_PASSWORD
 
   const errs = []
   for (const [host, port] of await candidates(email)) {
@@ -108,10 +119,27 @@ async function connect(email, password) {
   }
   const allAuth = errs.length > 0 && errs.every((x) => x.endsWith(' AUTH'))
   const e = new Error('IMAP baglanamadi -> ' + errs.join(' | ') + (allAuth ? ' (sifre reddedildi: uygulama sifresi gerekli)' : ''))
-  e.code = 'NO_IMAP'
+  e.code = allAuth ? 'NO_AUTH' : 'NO_IMAP'
   // Sunucuya hic ulasilamadi (DNS/port/timeout): tekrar denemek bosa zaman kaybi.
   e.unreachable = errs.length > 0 && errs.every((x) => /TIMEOUT|ECONNREFUSED|ENOTFOUND|EHOSTUNREACH|ENETUNREACH|ECONNRESET|ETIMEDOUT|EPIPE|SSL/i.test(x))
   throw e
+}
+
+/**
+ * 2FA kutusuna baglanir: once hesabin KENDI mail sifresi denenir; reddedilirse (yalnizca Gmail icin)
+ * .env'deki GMAIL_APP_PASSWORD yedek olarak bir kez denenir.
+ */
+async function connect(email, password) {
+  try {
+    return await connectWith(email, password)
+  } catch (err) {
+    const gmail = /@(gmail|googlemail)\.com$/i.test(email)
+    const envPass = process.env.GMAIL_APP_PASSWORD
+    if (err.code === 'NO_AUTH' && gmail && envPass && envPass !== password) {
+      return await connectWith(email, envPass)
+    }
+    throw err
+  }
 }
 
 async function verify(email, password) {
@@ -211,6 +239,13 @@ async function waitForRiot(email, password, opts) {
             const dom = String(email.split('@')[1] || '')
             const e2 = new Error('2FA kodu alinamadi (imap erisilemedi: ' + dom + ')')
             e2.code = 'NO_IMAP_UNREACHABLE'
+            throw e2
+          }
+          // Mail sifresi reddedildi (uygulama sifresi gerekli): beklemek cozmez.
+          if (err.code === 'NO_AUTH') {
+            const dom = String(email.split('@')[1] || '')
+            const e2 = new Error('2FA kodu alinamadi (mail sifresi reddedildi: ' + dom + ')')
+            e2.code = 'NO_IMAP_AUTH'
             throw e2
           }
           await new Promise((r) => setTimeout(r, errs >= 3 ? 10000 : intervalMs))

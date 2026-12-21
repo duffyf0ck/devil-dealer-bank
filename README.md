@@ -74,6 +74,9 @@ Panel: `GET /api/riot-accounts/health` → `agentMode: true`, `driver.name: "age
 
 ## Notlar
 
+- **Mail servisleri**: panelde kartların üstünde `MAIL` kategorisi var (Gmail / Hotmail / Yahoo / iCloud / Yandex / Mail.ru / GMX / Zoho / AOL / Diğer) — kaç hesap olduğunu gösterir, tıklayınca listeyi süzer. Kartın MAIL satırında da servis etiketi görünür.
+  Agent 2FA kodunu hesabın **mail adresi + mail şifresiyle** ilgili servisin IMAP'inden okur (Gmail `imap.gmail.com`, Hotmail/Outlook `outlook.office365.com`, Yahoo `imap.mail.yahoo.com`, ...). Bilinmeyen domainde MX kaydı denenir.
+  Gmail'de hesabın kendi şifresi reddedilirse `.env`'deki `GMAIL_APP_PASSWORD` bir kez yedek olarak denenir; şifre reddi/erişilemeyen sunucu ~1 dk içinde net hatayla döner.
 - Captcha: `CAPSOLVER_KEY` veya `TWOCAPTCHA_KEY` varsa otomatik; yoksa pencere öne gelir, operatör çözer (180 sn).
 - 2FA kodu e-postadan IMAP ile okunur (`lib/mailbox.js`); Gmail için `GMAIL_APP_PASSWORD`. Sunucu erişilemezse
   işlem ~1 dk içinde net hatayla düşer (5 dk beklemez).
