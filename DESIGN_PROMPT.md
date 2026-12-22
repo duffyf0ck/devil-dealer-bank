@@ -1,5 +1,8 @@
 # Valorant Stock — Design Brief
 
+> **Durum notu (v0.5.0):** Bu dosya projenin ilk tasarım brifidir. Aşağıdaki mock veri, PWA, Supabase bağlanmamış state ve plan notları tarihsel bağlam içindir; güncel uygulama Next.js 16.2 + Supabase + ayrı agent süreciyle çalışır. Güncel kurulum, akış ve güvenlik sınırları için `README.md` ve `docs/SISTEM-HARITASI.md` dosyalarına bakın.
+
+
 ## Proje Bağlamı
 
 **Ne:** Valorant hesap satıcıları için web tabanlı stok yönetim paneli (PWA).  

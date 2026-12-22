@@ -1,5 +1,8 @@
 # Design System Master File
 
+> **Not:** Bu dosya 2026-11-19 tarihinde üretilmiş bir tasarım sistemi referansıdır. Kategori, renk ve tipografi varsayılanları güncel arayüzle (koyu tema, `src/app/globals.css`) kısmen uyuşmayabilir; güncel stil değişkenleri ve bileşen sınıfları `src/app/globals.css` içindedir.
+
+
 > **LOGIC:** When building a specific page, first check `design-system/pages/[page-name].md`.
 > If that file exists, its rules **override** this Master file.
 > If not, strictly follow the rules below.

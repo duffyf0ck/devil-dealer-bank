@@ -59,7 +59,7 @@ async function openSession(sub, proxyUrl) {
     viewport: null,
     locale: 'en-US',
     timezoneId: process.env.TZ_ID || 'Europe/Istanbul',
-    // Gercek profil izlenimi: otomasyon bayraklari kaldirilir, navigator.webdriver gizlenir.
+    // Kalici Chrome profili + Patchright: otomasyon bayraklari kaldirilir; ek navigator override eklenmez.
     ignoreDefaultArgs: ['--enable-automation'],
     args: [
       '--no-first-run', '--no-default-browser-check', '--hide-crash-restore-bubble',

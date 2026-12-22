@@ -397,10 +397,9 @@ async function failRow(row, e) {
   }).catch(() => {})
 }
 
-// Claim sonrasi blok: openSession -> login -> step=login_done -> readRun snapshot -> basari/hata -> ctx.close
-// row null ise (dogrudan --user ile giris) kuyruga hic dokunulmaz.
-// Basarili giris + snapshot sonrasi: mail/sifre degisimi, sonra hesabi stoga (accounts) yaz.
-// Panel artik ayri hesap tablosu tutmadigi icin tek kayit yeri burasidir.
+// Claim sonrasi blok: openSession -> login -> step=login_done -> readRun snapshot -> basari/hata -> ctx.close.
+// row null ise (dogrudan --user ile giris) kuyruga dokunulmaz.
+// Basarili giris + snapshot sonrasi: mail/sifre degisimi uygulanir; satir done olur, stok karti acilmaz.
 async function finishRow(row, ctx, page) {
   const db = require('./lib/db')
   const { updateAccount } = require('./lib/account-update')

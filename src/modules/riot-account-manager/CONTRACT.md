@@ -1,5 +1,17 @@
 # Riot Account Manager — Module Contract
 
+> **Implementation note (v0.5.0, local agent mode).** In this deployment `RIOT_AM_AGENT_MODE=true` is the
+> default: sign-in and post-login credential updates are delegated to the separate `agent/` process through the
+> `raw_accounts` queue (`orchestrator.autoLogin` → `enqueueForAgent`). The agent types the saved username and
+> password, handles hCaptcha (solver or operator), reads e-mail 2FA over IMAP, verifies the session via
+> `/api/account/v1/user`, and applies email/password updates. The panel does not open a Riot window in this
+> mode. Sections below that describe operator sign-in apply to the module-driver path
+> (`RIOT_AM_AGENT_MODE=false`). In agent mode the agent does not create stock records in `accounts`; the queue
+> row becomes `done` and is optionally linked to an existing card through `result_account_id`.
+>
+> `RIOT_AM_LOCAL_MODE=true` (this deployment) disables the module login screen and reveal re-prompt. The auth,
+> session and reauth descriptions below describe multi-user mode.
+
 Binding contract between the coordinator, the backend agent and the frontend agent.
 Shared types live in `api/contract.ts` (coordinator-owned; do not edit — request changes).
 
@@ -66,7 +78,7 @@ Handlers return Web `Response` (no `next/server` import inside the module).
 ## 3. HTTP API (base `/api/riot-accounts`)
 
 All responses: JSON, `Cache-Control: no-store`. Errors: `ApiErrorBody` with HTTP status per §3.3.
-Every endpoint except `GET /auth/session` and `POST /auth/login` requires a valid module session cookie.
+Every endpoint except `GET /auth/session` and `POST /auth/login` requires a valid module session cookie (except in local single-operator mode; see the implementation note).
 Every POST/PATCH/DELETE requires header `x-riot-am-request: 1`; if an `Origin` header is present it must match the request host.
 Request bodies ≤ 16 KB. Mutating endpoints + reveal + auth are rate limited (§7).
 
@@ -101,10 +113,10 @@ Cross-user access returns **404 NOT_FOUND** (never reveal existence).
 
 ### 3.2 Operation workflow (what each action does)
 
-1. `POST /accounts/:id/operations` → op `PENDING`, then the orchestrator tries `open-portal` (failure leaves `PENDING` + event).
+1. `POST /accounts/:id/operations` → op `PENDING`, then the orchestrator tries `open-portal` (failure leaves `PENDING` + event). In agent mode the operation moves directly to `AUTHENTICATION_REQUIRED` and `auto-login` enqueues the account for the agent.
 2. `open-portal` → driver opens `https://account.riotgames.com/` in an isolated headed browser profile for that account. `PENDING → AUTHENTICATION_REQUIRED`; in later states it only (re)opens the window.
-3. User signs in and completes Riot's own verification **in that window**. The system never types credentials.
-4. `check-session` → probe. `AUTHENTICATED` sets `sessionVerifiedAt` and, if checkpoints exist, resumes to `resumeTarget()`. `LOGIN_REQUIRED` + `userReportsVerification` → `VERIFICATION_REQUIRED`. Probe `VERIFICATION_REQUIRED` (Riot's sign-in page in the operator's window shows a captcha or a code field) → `VERIFICATION_REQUIRED` without the report; the panel tells the operator to finish the step in the window. For session-bound actions a pending verification counts as signed out (`SESSION_EXPIRED`).
+3. **Operator path (`RIOT_AM_AGENT_MODE=false`):** the operator signs in and completes Riot's own verification in that window; the module driver never types credentials. **Agent path (default):** the agent fills the saved username and password, handles hCaptcha (configured solver or operator), reads the e-mail 2FA code over IMAP, and verifies the session against `/api/account/v1/user`.
+4. `check-session` → probe (module-driver mode; in agent mode `check-session` returns the current operation and queue synchronisation drives the status). `AUTHENTICATED` sets `sessionVerifiedAt` and, if checkpoints exist, resumes to `resumeTarget()`. `LOGIN_REQUIRED` + `userReportsVerification` → `VERIFICATION_REQUIRED`. Probe `VERIFICATION_REQUIRED` (Riot's sign-in page in the operator's window shows a captcha or a code field) → `VERIFICATION_REQUIRED` without the report; the panel tells the operator to finish the step in the window. For session-bound actions a pending verification counts as signed out (`SESSION_EXPIRED`).
 5. `generate-email` → requires fresh probe `AUTHENTICATED`; write-ahead `inflight_action`; provider `createMailbox` → mailbox persisted (address encrypted) → `EMAIL_CREATED`. Allowed again (regenerate) in `EMAIL_CREATED` / `USER_APPROVAL_REQUIRED` before approval; old mailbox marked `ABANDONED`.
    - Alternative `set-email` (body `{ email }`): an address the operator owns. Same preconditions and target status as `generate-email`, but no provider mailbox (`mailbox_id` null; a previous op mailbox becomes `ABANDONED`). Approval skips provider validation, and `confirm-email-change` is the operator's explicit confirmation (the system cannot read that inbox); the account's `mailbox_id` becomes null.
    - After approval: `auto-email-change` (driver fills the portal e-mail form), `submit-code` (body `{ code }`, 4–12 letters/digits, typed into the portal code field) and, in `EMAIL_CHANGED`, `auto-password-change` (a clean submit → `PASSWORD_CHANGED`). Outcomes `form_not_found` / `rejected` → `AUTOMATION_FAILED` (409) with the state unchanged; `login_required` → `AUTHENTICATION_REQUIRED` + `SESSION_EXPIRED`.
@@ -193,12 +205,14 @@ Ciphertext format (TEXT column): JSON `{"v":1,"kid":"<8 hex>","iv":"<b64>","ct":
 
 ## 6. Riot driver
 
+This driver is used when `RIOT_AM_AGENT_MODE=false`. In agent mode, `agent/riot-login.js` drives a separate persistent Chrome profile; see `docs/SISTEM-HARITASI.md`.
+
 `RiotWebDriver { name; isAvailable(); openPortal(key, {signal}); probeSession(key, {signal}): SessionProbe; resetSession(key); closeSession(key, { deleteProfile }); shutdown() }`.
 Playwright implementation: `playwright-core` resolved at runtime via `createRequire` (non-literal specifier → no build-time resolution); `launchPersistentContext(<profileRoot>/<accountId>, { headless: false, channel })`; no stealth flags, no UA spoofing, no form filling, no screenshots. Probe first reads the operator's open tabs (no clicks, no input): a Riot auth-host page with a visible challenge frame or one-time code field (`RIOT_CHALLENGE_FRAME_SELECTORS` / `RIOT_CODE_INPUT_SELECTORS`) → `VERIFICATION_REQUIRED`, and no probe tab is opened so the operator's sign-in is not restarted. If an operator tab is on a Riot auth host (signing in), it answers `LOGIN_REQUIRED` from `page.url()` alone, again without a probe tab, so the UI's automatic 10 s polling never steals focus. Otherwise it opens a separate tab in the same context, navigates to the portal, waits for the URL to settle, classifies the host (`account.riotgames.com` → AUTHENTICATED; `auth.riotgames.com` / `authenticate.riotgames.com` → LOGIN_REQUIRED; else UNKNOWN), closes the probe tab. Missing package → `isAvailable() = { available:false, reason }` and actions needing the driver return 503 DRIVER_UNAVAILABLE.
 
 ## 7. Auth, sessions, rate limits
 
-- Identity: Supabase Auth e-mail + password (`signInWithPassword` with the publishable key, then `signOut({ scope: 'local' })`). `userId` = `auth.users.id`.
+- Identity: Supabase Auth e-mail + password (`signInWithPassword` with the publishable key, then `signOut({ scope: 'local' })`). `userId` = `auth.users.id`. In local single-operator mode (`RIOT_AM_LOCAL_MODE=true`) the module skips the login screen and uses a fixed local owner id.
 - Module session: random 32-byte token in cookie `riot_am_session` (HttpOnly, SameSite=Strict, Path=`/api/riot-accounts`, Secure on https); only its SHA-256 is stored. Idle timeout and absolute lifetime from constants.
 - Reauth: `POST /auth/reauth` re-verifies the password and opens a reveal window (`REAUTH_WINDOW_MINUTES`).
 - Rate limits (in-process sliding window): per user `RIOT_AM_RATE_LIMIT_PER_MINUTE` for mutating + reveal endpoints; login/reauth per IP and per e-mail (constants).

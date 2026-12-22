@@ -1,7 +1,16 @@
 # Devil Dealer Bank — v0.5.0
 
-Riot hesap stok paneli (banka kartları) + Riot hesap yönetimi (RAM) + **agent** tabanlı otomatik giriş.
-İki ayrı süreç, tek ortak nokta Supabase:
+Yerel, tek operatörlü Riot Games hesap stok paneli ve Riot Account Manager (RAM) arayüzü.
+Riot oturum açma, e-posta doğrulama kodu (2FA) ve hesap bilgisi güncelleme adımları ayrı bir
+Node.js **agent** süreci tarafından otomatikleştirilir.
+
+Bu araç, operatörün sahip olduğu veya yönetmeye yetkili olduğu Riot Games hesapları için kullanılır.
+Otomasyon Riot'un standart giriş akışını kullanır: hesaba kayıtlı kimlik bilgileriyle oturum açar,
+gerektiğinde hesabın e-posta kutusundan doğrulama kodunu okur ve tanımlı hedef e-posta/şifre
+güncellemelerini uygular. Captcha doğrulaması yapılandırılmış bir çözüm servisiyle veya operatör
+tarafından tamamlanır.
+
+## Bileşenler
 
 ```
 Panel (Next.js :3000)        Supabase                 Agent (node)
@@ -10,9 +19,10 @@ Panel (Next.js :3000)        Supabase                 Agent (node)
                                                                   mail/şifre değişimi
 ```
 
-- **Panel** Riot'a girmez; sadece stok, işlem akışı ve kuyruğu gösterir/yazar.
+- **Panel** Riot'a bağlanmaz; stok kartlarını, RAM işlem akışını ve kuyruğu gösterir/yazar.
 - **Agent** `raw_accounts` kuyruğunu dinler: giriş → hCaptcha → 2FA (IMAP) → mail/şifre değişimi.
-  **Stok kartı açmaz**: RAM ile Hesaplar ayrı kategoridir; kart istenirse panelden `+ YENİ HESAP` ile elle eklenir.
+  **Stok kartı açmaz**: RAM hesapları ile banka stok kartları ayrı kategorilerdir; stok kartı
+  istenirse panelden `+ YENİ HESAP` ile elle eklenir.
 - Ayrıntılı harita: [`docs/SISTEM-HARITASI.md`](docs/SISTEM-HARITASI.md) · Agent kuralları: [`agent/CLAUDE.md`](agent/CLAUDE.md)
 
 ## Kurulum
@@ -58,7 +68,7 @@ Panel: `GET /api/riot-accounts/health` → `agentMode: true`, `driver.name: "age
 - **RAM arayüzü (`/riot-accounts`)**: hesap ekle → **İŞLEM BAŞLAT** → **Otomatik ilerle** (varsayılan açık) →
   aynı agent akışı. Hatalar işlem olaylarında Türkçe mesajla görünür.
 - **HAM HESAP kuyruğu**: panelde satır ekle → agent işler (giriş + mail/şifre güncelleme) → satır `done`.
-  Stok kartı açılmaz; aynı kullanıcı adından kart varsa satır ona bağlanır.
+  Stok kartı açılmaz; aynı kullanıcı adından tek kart varsa satır ona bağlanır.
 
 ## Komutlar
 
@@ -72,13 +82,35 @@ Panel: `GET /api/riot-accounts/health` → `agentMode: true`, `driver.name: "age
 | `cd agent && npm run enqueue -- --user U --pass P --mail M --mailpass MP` | Kuyruğa ekle + hemen işle |
 | `cd agent && npm run status` | Kuyruk durumu |
 
-## Notlar
+## Mail servisleri
 
-- **Mail servisleri**: panelde kartların üstünde `MAIL` kategorisi var (Gmail / Hotmail / Yahoo / iCloud / Yandex / Mail.ru / GMX / Zoho / AOL / Diğer) — kaç hesap olduğunu gösterir, tıklayınca listeyi süzer. Kartın MAIL satırında da servis etiketi görünür.
-  Agent 2FA kodunu hesabın **mail adresi + mail şifresiyle** ilgili servisin IMAP'inden okur (Gmail `imap.gmail.com`, Hotmail/Outlook `outlook.office365.com`, Yahoo `imap.mail.yahoo.com`, ...). Bilinmeyen domainde MX kaydı denenir.
-  Gmail'de hesabın kendi şifresi reddedilirse `.env`'deki `GMAIL_APP_PASSWORD` bir kez yedek olarak denenir; şifre reddi/erişilemeyen sunucu ~1 dk içinde net hatayla döner.
-- Captcha: `CAPSOLVER_KEY` veya `TWOCAPTCHA_KEY` varsa otomatik; yoksa pencere öne gelir, operatör çözer (180 sn).
-- 2FA kodu e-postadan IMAP ile okunur (`lib/mailbox.js`); Gmail için `GMAIL_APP_PASSWORD`. Sunucu erişilemezse
-  işlem ~1 dk içinde net hatayla düşer (5 dk beklemez).
-- Sırlar (`agent/.env`, `.env.local`, `agent/data/`, `agent/profiles/`) commit edilmez; loglara şifre/kod yazılmaz.
-- Sürüm başlıkta görünür: `v<package sürümü> <dal>@<commit>`.
+- Panelde kartların üstünde `MAIL` kategorisi bulunur (Gmail / Hotmail / Yahoo / iCloud / Yandex /
+  Mail.ru / GMX / Zoho / AOL / Diğer). Kategori, her serviste kaç hesap olduğunu gösterir ve tıklanınca
+  listeyi o servise göre süzer. Kartın MAIL satırında da servis etiketi görünür.
+- Agent, 2FA kodunu hesabın **mail adresi + mail şifresiyle** ilgili servisin IMAP sunucusundan okur
+  (Gmail `imap.gmail.com`, Hotmail/Outlook `outlook.office365.com`, Yahoo `imap.mail.yahoo.com`, ...).
+  Bilinmeyen domainde MX kaydı denenir.
+- Gmail'de hesabın kendi mail şifresi reddedilirse `agent/.env` içindeki `GMAIL_APP_PASSWORD` bir kez
+  yedek olarak denenir. Şifre reddi veya erişilemeyen posta sunucusu ~1 dk içinde net hatayla döner.
+
+## Captcha
+
+- `CAPSOLVER_KEY` veya `TWOCAPTCHA_KEY` tanımlıysa hCaptcha otomatik çözülür; değilse pencere öne gelir
+  ve operatör çözene kadar beklenir (`MANUAL_CAPTCHA_TIMEOUT_SEC`, varsayılan 180 sn).
+
+## Sahiplik, güvenlik ve operasyon sınırları
+
+- **Kullanım kapsamı**: Bu kurulum tek operatör içindir ve varsayılan olarak `localhost:3000` üzerinde
+  çalışır. Panelin yerel modu (`RIOT_AM_LOCAL_MODE=true`) ayrı bir oturum açma ekranı istemez; internet'e
+  açık çok kullanıcılı bir kurulum için ek erişim kontrolü gerekir.
+- **Kimlik bilgileri**: Banka kartları (`accounts`) düz metin kimlik bilgileri tutar; Riot Account Manager
+  hesapları (`riot_accounts`) ve işlem verilerinin hassas alanları `RIOT_AM_ENCRYPTION_KEY` ile AES-256-GCM şifrelenerek saklanır.
+  Riot giriş bilgileri yalnızca agent tarafından kullanılır ve panel Riot'a bağlanmaz.
+- **Supabase erişimi**: Sunucu tarafı `SUPABASE_SERVICE_ROLE_KEY` kullanır; RAM tablolarında RLS açıktır ve
+  yalnızca service role erişebilir. Service role anahtarı tarayıcıya verilmez (`NEXT_PUBLIC_*` değildir).
+- **Sırlar ve yerel veriler**: `.env.local`, `agent/.env`, `agent/data/` (kalıcı tarayıcı profili, anlık
+  görüntüler ve çalışma verileri) ve `agent/logs/` git'e girmez. Tarayıcı profili oturum çerezlerini
+  içerdiğinden yerelde hassas veri olarak korunmalıdır. Loglarda şifre, doğrulama kodu veya tam e-posta
+  adresi tutulmaz.
+- **Sürüm bilgisi**: Başlıkta `v<package sürümü> <dal>@<commit>` biçiminde görünür.
+- **Bağımsız proje**: Riot Games ile resmi bağlantısı olmayan yerel bir araçtır.

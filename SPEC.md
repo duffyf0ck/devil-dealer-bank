@@ -1,5 +1,8 @@
 # Valorant Hesap Stok Yönetim Sistemi — Teknik Spec
 
+> **Durum notu (v0.5.0):** Bu teknik spec projenin ilk tasarımını belgeler. Güncel uygulama Next.js 16.2, Supabase (`supabase-js`), yerel tek operatörlü panel ve ayrı `agent/` otomasyon sürecinden oluşur. Aşağıdaki Drizzle, Vercel hosting, PWA, GitHub Actions yedekleme ve çok kullanıcılı RLS bölümleri tarihsel tasarım hedefleridir; mevcut sürüm için `README.md` ve `docs/SISTEM-HARITASI.md` esas alınır.
+
+
 **Versiyon:** 1.0
 **Tarih:** 2026-05-27
 **Sahibi:** G2G üzerinden Valorant hesap satışı yapan operatör (tek kullanıcı, ileride ekip)

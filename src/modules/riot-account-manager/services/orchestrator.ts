@@ -514,8 +514,9 @@ export class OperationOrchestrator {
   }
 
   /**
-   * The system signs in on the Riot auth host: fills username + password and types the e-mail 2FA
-   * code (read from IMAP). Captcha / non-code challenges stay with the operator (VERIFICATION_REQUIRED).
+   * Module-driver sign-in path (RIOT_AM_AGENT_MODE=false): fills username + password and types the
+   * e-mail 2FA code (read from IMAP). Captcha / non-code challenges stay with the operator
+   * (VERIFICATION_REQUIRED). In agent mode this method delegates to enqueueForAgent above.
    */
   private async autoLogin(op: OperationRecord, account: AccountRecord): Promise<OperationRecord> {
     if (this.agentMode && this.queue) return this.enqueueForAgent(op, account)

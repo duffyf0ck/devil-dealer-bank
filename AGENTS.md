@@ -1,5 +1,7 @@
 <!-- BEGIN:nextjs-agent-rules -->
-# This is NOT the Next.js you know
+# Next.js 16 project rules
 
-This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` before writing any code. Heed deprecation notices.
+This repository uses Next.js 16.2. APIs, conventions and file structure may differ from older Next.js
+versions and from common training examples. Before writing code that uses a Next.js API, read the
+relevant guide under `node_modules/next/dist/docs/` and follow deprecation notices.
 <!-- END:nextjs-agent-rules -->

@@ -1,62 +1,84 @@
-# Riot Agent — calistirma sozlesmesi
+# Riot Agent — çalışma sözleşmesi
 
-Panel tek otomatik giris yoludur: RAM "Otomatik ilerle" -> modul `raw_accounts` satiri yazar -> `npm run listen`
-(`riot-login.js --loop`) claim eder -> giris -> mail/sifre guncelleme -> `done` (stok karti ACMAZ).
-Supabase tablosudur; agent ayri surectir.
+Panel ana otomatik giriş yoludur: RAM "Otomatik ilerle" → modül `raw_accounts` satırı yazar →
+`npm run listen` (`riot-login.js --loop`) satırı claim eder → giriş → mail/şifre güncelleme →
+satır `done` (stok kartı açılmaz). Panel ile agent arasındaki tek bağlantı Supabase `raw_accounts`
+tablosudur; agent ayrı bir süreçtir.
 
-CLI yolu (panelden bagimsiz) `raw_accounts` kuyrugunu kullanir ve ayni `runOne`'i cagirir.
+CLI yolu (panelden bağımsız) `raw_accounts` kuyruğunu kullanır ve aynı `runRow` fonksiyonunu çağırır.
 
-Akis: ham hesap kuyruga eklenir -> ayni satir hemen claim edilir -> otomatik giris -> mail/sifre degisimi -> `done`. Stok karti acilmaz; RAM ile Hesaplar ayri kategoridir.
+Akış: ham hesap kuyruğa eklenir → aynı satır hemen claim edilir → otomatik giriş → mail/şifre değişimi
+→ `done`. Stok kartı açılmaz; RAM hesapları ile banka stok kartları ayrı kategorilerdir. Aynı kullanıcı
+adından tek stok kartı varsa `result_account_id` o karta bağlanır; yeni kart panelden `+ YENİ HESAP` ile
+elle eklenir.
 
-## Tetikleyici sozlesmesi
-"ham hesapta kuyruga ekle" = TEK komut, ayri `npm start` beklenmez:
+## Tetikleyici sözleşmesi
+
+"Ham hesapta kuyruğa ekle" tek komuttur; ayrı `npm start` beklenmez:
 
     npm run enqueue -- --user U --pass P --mail M --mailpass MP
 
-- insert + giris birlikte calisir: `raw_accounts` insert -> `claimById(id)` (atomik, status guard'li) -> `runRow(row)` (riot-login.js).
-- Varsayilan: giris sonrasi hesap yonetim ekraninda bekler (`--keep-open`). `--exit` ile tarayici kapanir, process cikar.
-- `--no-login` = sadece kuyruk (eski davranis), exit 0. Satir sonra `npm start` ile islenir.
+- insert + giriş birlikte çalışır: `raw_accounts` insert → `claimById(id)` (atomik, status guard'lı) →
+  `runRow(row)` (`riot-login.js`).
+- Varsayılan: giriş sonrası hesap yönetim ekranında bekler (`--keep-open`). `--exit` ile tarayıcı kapanır,
+  süreç çıkar.
+- `--no-login` = sadece kuyruk (eski davranış), exit 0. Satır sonra `npm start` ile işlenir.
 - `--totp T`, `--notes N` opsiyonel.
-- Satir claim edilemezse (baska bir `npm start` onu aldiysa) `zaten isleniyor` yazar, exit 0 — cift isleme yok.
-- Sadece riot-login.js yolu kullanilir; legacy riot.js / agent.js tetiklenmez.
-- `claimById` icin `sql/02_claim_by_id.sql` (RPC `claim_raw_account_by_id`) bir kez calistirilmali; kurulmamissa ayni guard'li tek UPDATE'e duser.
+- Satır claim edilemezse (başka bir `npm start` onu aldıysa) `zaten isleniyor` yazar, exit 0 — çift işleme
+  yapılmaz.
+- Yalnızca `riot-login.js` yolu kullanılır; legacy `riot.js` / `agent.js` tetiklenmez.
+- `claimById` için `sql/02_claim_by_id.sql` (RPC `claim_raw_account_by_id`) bir kez çalıştırılmalı;
+  kurulmamışsa aynı guard'lı tek UPDATE kullanılır.
 
 ## Komutlar
-- `npm run listen` — `raw_accounts` tablosunu dinler: eklenen her pending satir birkac saniye icinde alinir, giris + guncelleme yapilir (stok karti acilmaz), pencere is bitince kapanir. Ayni kullanici adindan ikinci satir `failed` (tekrar) olarak isaretlenir. `POLL_SEC` (vars. 5).
-- `npm start` — en eski pending'i claim + giris + snapshot, ekranda bekler (`--exit` ile kapanir).
-- `npm run login -- --user U --pass P --mail M --mailpass MP` — tek hesap, kuyruga dokunmaz.
-- `npm run enqueue -- --user U --pass P --mail M --mailpass MP` — kuyruga ekle + hemen otomatik giris.
-- `npm run enqueue -- --no-login -- --user U ...` — sadece kuyruga ekle.
-- `npm run login -- --claim` — `npm start` ile ayni (en eski pending).
-- `npm run watch` — aralikli sadece okuma.
-- `npm run legacy` — eski agent.js (kullanma).
 
-## Cikis kodlari
-0 basarili | 1 hata | 2 giris dogrulanamadi | 3 kuyruk bos
+- `npm run listen` — `raw_accounts` tablosunu dinler: eklenen her pending satır birkaç saniye içinde alınır,
+  giriş + mail/şifre güncelleme yapılır (stok kartı açılmaz), pencere iş bitince kapanır. Aynı kullanıcı
+  adından ikinci satır `failed` (tekrar) olarak işaretlenir. `POLL_SEC` (varsayılan 5).
+- `npm start` — en eski pending satırı claim eder + giriş + snapshot alır, ekranda bekler (`--exit` ile kapanır).
+- `npm run login -- --user U --pass P --mail M --mailpass MP` — tek hesap; kuyruğa dokunmaz.
+- `npm run enqueue -- --user U --pass P --mail M --mailpass MP` — kuyruğa ekle + hemen otomatik giriş.
+- `npm run enqueue -- --no-login -- --user U ...` — sadece kuyruğa ekle.
+- `npm run login -- --claim` — `npm start` ile aynı (en eski pending).
+- `npm run watch` — aralıklı, salt okunur izleme.
+- `npm run legacy` — eski `agent.js` (kullanılmıyor).
+
+## Çıkış kodları
+
+0 başarılı | 1 hata | 2 giriş doğrulanamadı | 3 kuyruk boş
 
 ## Kurallar
-- Sifre/kod loglanmaz, `data/` commit edilmez.
-- `CAPTCHA — coz` satiri duserse kullaniciya haber ver, 180 sn bekle.
-- 2FA kodu `current_email` uzerinden IMAP ile alinir; `totp_secret` varsa TOTP.
-- `step: login_done` = giris dogrulandi.
-- Basarisiz satir `attempts` artirilarak `pending`'e doner, 3'te `failed` (tarayici acilamazsa da). Satir `processing`'de kilitli kalmaz.
-- `processing`'de takili kalan satiri `releaseStuck` (`STUCK_MINUTES`, vars. 20) `npm start` basinda acar.
-- Sifre/email degistirme `lib/account-update.js`; giris basarili olunca `finishRow` satiri `done` yapar; yeni `accounts` kaydi ACMAZ (ayni kullanici adindan kart varsa `result_account_id` ona baglanir).
-- Manuel captcha'da satir `step=captcha` isaretlenir; panel bunu `VERIFICATION_REQUIRED` olarak gosterir.
 
-## Dersler (bozma!)
+- Şifre/kod loglanmaz; `data/` commit edilmez. Tarayıcı profili (`data/profile/`) oturum çerezleri içerir.
+- `CAPTCHA — coz` satırı oluşursa operatöre haber ver; `MANUAL_CAPTCHA_TIMEOUT_SEC` (varsayılan 180 sn) beklenir.
+- 2FA kodu `current_email` + `current_email_password` ile IMAP üzerinden alınır; `totp_secret` varsa TOTP kullanılır.
+  Gmail'de hesabın kendi mail şifresi reddedilirse `GMAIL_APP_PASSWORD` bir kez yedek olarak denenir.
+- `step: login_done` = giriş doğrulandı.
+- Başarısız satır `attempts` artırılarak `pending`'e döner, 3'te `failed` (tarayıcı açılamazsa da). Satır
+  `processing` durumunda kilitli kalmaz. Yanlış şifre (`reddedildi`) ve erişilemeyen/reddedilen posta
+  (`erisilemedi`, `mail sifresi reddedildi`) hatalarında tekrar denenmez.
+- `processing` durumunda uzun süre kalan satırı `releaseStuck` (`STUCK_MINUTES`, varsayılan 20) serbest bırakır;
+  `--loop` bunu her dakika çalıştırır.
+- Şifre/email değiştirme `lib/account-update.js`; giriş başarılı olunca `finishRow` satırı `done` yapar; yeni
+  `accounts` kaydı açmaz (aynı kullanıcı adından tek kart varsa `result_account_id` ona bağlanır).
+- Manuel captcha'da satır `step=captcha` işaretlenir; panel bunu `VERIFICATION_REQUIRED` olarak gösterir.
 
-- **Giris sonrasi basari**: `account.riotgames.com`'da "Sign out" linki gorunmeyebilir (hamburger menude).
-  `onAccountPanel` once gorunur linke bakar, yoksa `/api/account/v1/user` 200 donusunu esas alir.
-- **Sifre formu**: Riot hesap sayfasi tek sayfa; bolum `#riot-account`. Input'larin `name`/`id`'si yok —
-  bolum icindeki `input[type="password"]` sirasi: 0 = mevcut, 1 = yeni (maxlength 128), 2 = onay.
-  Hata metni "The password did not match our records" (regex'e dahil).
-- **Profil klasoru**: `profileId(user + '|' + mail)`. Sadece kullanici adi kullanilirsa ayni adli farkli
-  bolge hesaplari (orn. ornekhesap NA + EU) ayni profili paylasir ve "oturum zaten acik" yanlis pozitif verir.
-- **2FA/IMAP**: posta sunucusuna hic ulasilamiyorsa (`NO_IMAP` + `unreachable`) 5 dk beklenmez, ~1 dk'da
-  `2FA kodu alinamadi (imap erisilemedi: <domain>)` ile duser; `failRow` bu hatada retry etmez.
-  Gmail adresleri icin sifre olarak `GMAIL_APP_PASSWORD` kullanilir.
-- **Dongu kurtarma**: `--loop` her dakika `releaseStuck(STUCK_MINUTES)` cagirir; yarim kalan satir asili kalmaz.
-- **Stealth**: patchright parmak izini kendisi duzeltir. Sayfaya ayrica `addInitScript` ile `navigator.*`
-  ezmek hCaptcha challenge'ini tetikler — kaldirildi, geri eklemeyin.
-- **Kuyruk/Stok**: RAM ile Hesaplar ayri kategoridir. `finishRow` hicbir satirda stok karti acmaz; kart panelden "+ YENI HESAP" ile elle eklenir. Ayni kullanici adindan kart varsa satirin `result_account_id` alani o karta baglanir.
+## Doğrulanmış tasarım kararları (koruyun)
+
+- **Giriş sonrası başarı**: `account.riotgames.com` sayfasında "Sign out" bağlantısı görünmeyebilir (hamburger
+  menüde). `onAccountPanel` önce görünür bağlantıya bakar, yoksa `/api/account/v1/user` 200 yanıtını esas alır.
+- **Şifre formu**: Riot hesap sayfası tek sayfadır; bölüm `#riot-account`. Girdi alanlarının `name`/`id`
+  özelliği yoktur — bölüm içindeki `input[type="password"]` sırası: 0 mevcut, 1 yeni (maxlength 128), 2 onay.
+  Hata metni "The password did not match our records" ifadesini içerir ve algılanır.
+- **Profil klasörü**: `profileId(user + '|' + mail)`. Yalnızca kullanıcı adı kullanılırsa aynı adlı farklı
+  bölge hesapları (ör. `ornekhesap` NA + EU) aynı profili paylaşır ve "oturum zaten açık" yanlış pozitifi oluşur.
+- **2FA/IMAP**: posta sunucusuna ulaşılamıyorsa (`NO_IMAP` + `unreachable`) 5 dk beklenmez, ~1 dk içinde
+  `2FA kodu alinamadi (imap erisilemedi: <domain>)` hatasıyla düşer. Mail şifresi reddedilirse
+  `2FA kodu alinamadi (mail sifresi reddedildi: <domain>)` döner ve `failRow` tekrar denemez.
+- **Döngü kurtarma**: `--loop` her dakika `releaseStuck(STUCK_MINUTES)` çağırır; yarım kalan satır asılı kalmaz.
+- **Tarayıcı tutarlılığı**: Patchright gerekli ayarları CDP üzerinden kendisi uygular. Sayfaya ayrıca
+  `addInitScript` ile `navigator.*` eklemek parmak izi tutarlılığını bozar ve hCaptcha doğrulamasını tetikler;
+  bu nedenle ek tarayıcı betiği eklenmez.
+- **Kuyruk/Stok**: RAM ile Hesaplar ayrı kategorilerdir. `finishRow` hiçbir satırda stok kartı açmaz; kart
+  panelden "+ YENİ HESAP" ile elle eklenir. Aynı kullanıcı adından tek kart varsa satırın `result_account_id`
+  alanı o karta bağlanır.
