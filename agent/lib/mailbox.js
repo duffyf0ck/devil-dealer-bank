@@ -112,7 +112,11 @@ async function connectWith(email, pass) {
       return client
     } catch (err) {
       const raw = String(err.responseText || err.message || err.code || '')
-      const tag = /auth|invalid|credential|command failed|login/i.test(raw) ? 'AUTH' : (err.code || String(err.message || 'ERR').slice(0, 70))
+      const serverCode = String(err.serverResponseCode || '').toUpperCase()
+      const authFail = err.authenticationFailed === true ||
+        /AUTHENTICATIONFAILED|AUTHORIZATIONFAILED/i.test(serverCode) ||
+        /auth|invalid|credential|command failed|password|login|application-specific/i.test(raw)
+      const tag = authFail ? 'AUTH' : (err.code || String(err.message || 'ERR').slice(0, 70))
       errs.push(host + ':' + port + ' ' + tag)
       try { await client.logout() } catch (e) {}
     }

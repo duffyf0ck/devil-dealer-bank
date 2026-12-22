@@ -74,7 +74,10 @@ elle eklenir.
   bölge hesapları (ör. `ornekhesap` NA + EU) aynı profili paylaşır ve "oturum zaten açık" yanlış pozitifi oluşur.
 - **2FA/IMAP**: posta sunucusuna ulaşılamıyorsa (`NO_IMAP` + `unreachable`) 5 dk beklenmez, ~1 dk içinde
   `2FA kodu alinamadi (imap erisilemedi: <domain>)` hatasıyla düşer. Mail şifresi reddedilirse
-  `2FA kodu alinamadi (mail sifresi reddedildi: <domain>)` döner ve `failRow` tekrar denemez.
+  `2FA kodu alinamadi (mail sifresi reddedildi: <domain>)` döner ve `failRow` tekrar denemez. Kimlik doğrulama hatası
+  `err.authenticationFailed`, `serverResponseCode` veya `responseText` içindeki `password`/`application-specific`
+  ifadesiyle AUTH sayılır; Gmail'in "Application-specific password required" yanıtı da bu yolla
+  `GMAIL_APP_PASSWORD` yedeğini devreye sokar.
 - **Döngü kurtarma**: `--loop` her dakika `releaseStuck(STUCK_MINUTES)` çağırır; yarım kalan satır asılı kalmaz.
 - **Tarayıcı tutarlılığı**: Patchright gerekli ayarları CDP üzerinden kendisi uygular. Sayfaya ayrıca
   `addInitScript` ile `navigator.*` eklemek parmak izi tutarlılığını bozar ve hCaptcha doğrulamasını tetikler;
