@@ -65,6 +65,8 @@ tetikleyebilir; bu nedenle ek tarayıcı betiği kullanılmaz.
 
 - `baslat.cmd` (kök): agent (`agent/run-loop.cmd` → `riot-login.js --loop`) ve panel (`npm run dev`)
   birlikte açılır.
+- `agent-baslat.cmd` (kök, Windows): panel kapalıysa arka planda başlatır, `http://localhost:3000` adresini
+tarayıcıda açar ve agent kuyruk döngüsünü aynı terminalde çalıştırır.
 - Ayrı ayrı: `cd agent && npm run listen` ve kökte `npm run dev`.
 - Kurulum: `npm install` (kök + `agent/`), `npx patchright install chrome`.
 - Panelin `predev` betiği (`scripts/panel-guard.mjs`) port 3000 zaten kullanılıyorsa ikinci kopyayı

@@ -58,6 +58,11 @@ cd agent && npm run listen    # kuyruk döngüsü
 npm run dev                   # panel: http://localhost:3000
 ```
 
+Windows'ta tek tıkla başlatma: `agent-baslat.cmd`. Panel kapalıysa arka planda başlatır,
+`http://localhost:3000` adresini tarayıcıda açar, konsola linki yazar ve agent kuyruk döngüsünü
+aynı pencerede çalıştırır. İlk indirmede `.env.local` / `agent/.env` yoksa örneklerini kopyalar ve
+doldurmanız için durur; bağımlılıklar eksikse `npm install` adımlarını da çalıştırır.
+
 Agent ayakta mı: `agent/data/.heartbeat` dosyasının yaşı 20 sn'den küçük olmalı.
 Panel: `GET /api/riot-accounts/health` → `agentMode: true`, `driver.name: "agent"`.
 
