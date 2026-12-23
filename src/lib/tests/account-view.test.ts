@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { Account, Tag } from '@/types'
+import type { ContentSummary } from '@/modules/account-content/domain/types'
 import {
   buildIndex, countStatuses, emptyFilters, facetOptions, filterAccounts, filtersFromQuery, filtersToQuery,
   groupAccounts, mailKeyOf, mailLabel, nextAccountCode, sortAccounts, statusPatch, toggleFacet,
@@ -124,5 +125,38 @@ describe('yardımcılar', () => {
   it('satılan hesap stoğa dönünce satış ve bomba zamanı temizlenir', () => {
     assert.deepEqual(statusPatch('in_stock', 'n'), { status: 'in_stock', bomba_marked_at: null, sold_at: null })
     assert.deepEqual(statusPatch('sold', 'n'), { status: 'sold', sold_at: 'n' })
+  })
+})
+
+describe('okunan içerik', () => {
+  const summary = (accountId: string, patch: Partial<ContentSummary> = {}): ContentSummary => ({
+    accountId, readAt: '2026-12-22T10:00:00Z', riotId: 'Kuzey#TR1', level: 1, region: 'eu', cardRegion: 'EU', rank: 'Gold', rankLabel: 'Gold 2', peakLabel: null, lastRank: null, vp: 0,
+    hasPass: false, skinCount: 2, skinValueVp: 3550, skinValueEstimated: false, skinNames: ['Prime Vandal', 'Glitchpop Dagger'], topSkins: [], rankIcon: null, lastLabel: null, agentCount: 10, agentTotal: 30, problemCount: 0, restricted: false, ...patch,
+  })
+  const accounts = [account({ id: 'a' }), account({ id: 'b' }), account({ id: 'c', status: 'sold' })]
+  const contents = new Map([['a', summary('a', { restricted: true, problemCount: 1 })], ['b', summary('b', { skinValueVp: 9000, skinNames: [] })], ['c', summary('c', { restricted: true })]])
+  const index = buildIndex(accounts, NOW, contents, (_, c) => c.accountId === 'b')
+
+  it('skin adıyla ve Riot ID ile aranır', () => {
+    assert.deepEqual(filterAccounts(accounts, index, { ...emptyFilters(), search: 'glitchpop vandal' }).map(a => a.id), ['a', 'c'])
+    assert.equal(filterAccounts(accounts, index, { ...emptyFilters(), search: 'kuzey#tr1' }).length, 3)
+  })
+  it('kontrol ve özellik kategorileri; satılan hesap kontrol istemez', () => {
+    assert.deepEqual(facetOptions('check', accounts, index, emptyFilters(), []).map(o => [o.value, o.total]), [['restricted', 1], ['content_differs', 1], ['content_partial', 1]])
+    const unread = facetOptions('feature', [...accounts, account({ id: 'd' })], buildIndex([...accounts, account({ id: 'd' })], NOW, contents), emptyFilters(), [])
+    assert.deepEqual(unread.map(o => [o.value, o.total]), [['skins', 3], ['content', 3], ['no_content', 1]])
+  })
+  it('giriş bilgisi yanlış olanlar süzülür; satılan hesap sayılmaz', () => {
+    const flagged = buildIndex(accounts, NOW, null, undefined, { a: { kind: 'code', at: '2026-12-23T10:00:00Z' }, b: { kind: 'login', at: '2026-12-23T10:00:00Z' }, c: { kind: 'login', at: '2026-12-23T10:00:00Z' } })
+    const filters = { ...emptyFilters(), facets: { ...emptyFilters().facets, check: ['bad_login'] } }
+    assert.deepEqual(filterAccounts(accounts, flagged, filters).map(a => a.id), ['b'])
+    filters.facets.check = ['mail_code']
+    assert.deepEqual(filterAccounts(accounts, flagged, filters).map(a => a.id), ['a'])
+  })
+  it('içerik bilgisi gelmeden hiçbir hesap okunmadı sayılmaz', () => {
+    assert.deepEqual(facetOptions('feature', accounts, buildIndex(accounts, NOW), emptyFilters(), []), [])
+  })
+  it('skin değerine göre sıralar', () => {
+    assert.equal(sortAccounts(accounts, 'skins', contents)[0].id, 'b')
   })
 })

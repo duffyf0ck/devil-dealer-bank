@@ -30,7 +30,7 @@ RAM hesapları ile banka stok kartları ayrı kategorilerdir. Aynı kullanıcı 
 
 Kurallar:
 - Panel `agent/` dosyalarına import ile bağlanmaz; süreçler arası tek veri bağı Supabase'dir (`raw_accounts` kuyruğu ve RAM tabloları). İki taraf ayrı süreçtir.
-- Panelde Riot penceresi açılmaz; captcha ve 2FA işlemleri agent'ta yapılır (`agent/lib/captcha.js`, `agent/lib/mailbox.js`).
+- Hesap içeriği okuyucusu (`src/modules/account-content/`) operatörün istediği hesap için Riot Client'ın giriş alanlarını doldurur ve giriş düğmesine bir kez basar. Riot mail kodu isterse kodu kartın kendi mail kutusundan IMAP ile okuyup bir kez yazar (`mail/mailbox.ts`; agent'ı kullanmaz, hesapta bir şey değiştirmez). Yanlış şifrede ya da kod alınamazsa hesabı işaretleyip sıradakine geçer; captcha'da durur ve operatöre bırakır, captcha çözmez. Ham hesap akışının captcha ve 2FA işlemleri agent'ta yapılır (`agent/lib/captcha.js`, `agent/lib/mailbox.js`).
 - `RIOT_AM_AGENT_MODE=true` (varsayılan) girişi agent'a devreder; `false` eski davranışa (modülün kendi Playwright sürücüsü) döner.
 - Agent sırrı `agent/.env` (Supabase service key, `CAPSOLVER_KEY`/`TWOCAPTCHA_KEY`, `GMAIL_APP_PASSWORD`); panelin `.env.local` dosyası RAM anahtarları ve Supabase ayarlarını tutar.
 - Sırlar loglanmaz; `agent/.env`, `.env.local`, `agent/data/`, `agent/logs/` commit edilmez.

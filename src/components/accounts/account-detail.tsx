@@ -6,7 +6,10 @@ import type { AccountPatch } from '@/hooks/use-accounts'
 import { RANKS, REGIONS } from '@/lib/constants'
 import { formatProfit, formatUsd } from '@/lib/account-view'
 import { isRamBusy } from '@/lib/ram-labels'
-import { BombaAge, CopyAccountButton, Credentials, RamBadge, StatusActions, StatusBadge } from './account-parts'
+import type { ContentApi } from '@/hooks/use-content'
+import { ContentSection } from '@/components/content/content-section'
+import { formatReadAt } from '@/lib/content-view'
+import { BombaAge, CopyAccountButton, Credentials, LoginFlagBadge, RamBadge, StatusActions, StatusBadge } from './account-parts'
 import { DeliverySection } from './delivery-section'
 import { RamHistory } from './ram-history'
 import { TagPicker } from './tag-editor'
@@ -15,7 +18,9 @@ interface AccountDetailProps {
   account: Account
   tags: Tag[]
   ramStatus: string | undefined
+  content: ContentApi
   onClose: () => void
+  onViewContent: () => void
   onEdit: () => void
   onStatus: (status: AccountStatus) => void
   onPatch: (patch: AccountPatch, message: string) => void
@@ -29,12 +34,13 @@ const addedOn = (iso: string) => new Date(iso).toLocaleDateString('tr-TR', { day
 /** Listede olmayan eski değer ("Immortal 2") seçenek olarak korunur. */
 const withCurrent = (values: readonly string[], current: string) => (values.includes(current) ? values : [current, ...values])
 
-export function AccountDetail({ account, tags, ramStatus, onClose, onEdit, onStatus, onPatch, onCreateTag, onStartRam, onDelete }: AccountDetailProps) {
+export function AccountDetail({ account, tags, ramStatus, content, onClose, onViewContent, onEdit, onStatus, onPatch, onCreateTag, onStartRam, onDelete }: AccountDetailProps) {
   const extras = [
     `Seviye ${account.level}`,
     account.vp_balance > 0 ? `${account.vp_balance.toLocaleString('tr-TR')} VP` : null,
     account.has_battlepass ? 'Battlepass var' : null,
   ].filter(Boolean).join(' · ')
+  const flag = content.state?.loginFlags[account.id]
 
   return (
     <div className="ws-panel">
@@ -50,6 +56,7 @@ export function AccountDetail({ account, tags, ramStatus, onClose, onEdit, onSta
       <div className="ws-panel-body">
         <div className="ws-panel-status">
           <StatusBadge status={account.status} />
+          {flag ? <LoginFlagBadge flag={flag} /> : null}
           {account.status === 'bomba' && account.bomba_marked_at ? <BombaAge since={account.bomba_marked_at} /> : null}
           {isRamBusy(ramStatus) ? <RamBadge status={ramStatus} /> : null}
           <span className="ws-sub">{extras}</span>
@@ -57,8 +64,19 @@ export function AccountDetail({ account, tags, ramStatus, onClose, onEdit, onSta
 
         <section>
           <div className="ws-section-head"><h3>Giriş bilgileri</h3><CopyAccountButton account={account} /></div>
+          {flag ? (
+            <div className="ws-flag-note" data-kind={flag.kind} role="note">
+              {flag.kind === 'login'
+                ? <p>Riot bu kullanıcı adını ya da şifreyi kabul etmedi ({formatReadAt(flag.at)}). Doğrusunu <strong>Düzenle</strong>&apos;den yazınca işaret kalkar.</p>
+                : <p>Riot mail kodu istedi, kod alınamadı ({formatReadAt(flag.at)}). Mail kutusu çalışınca içeriği yeniden iste; hesap okununca işaret kalkar.</p>}
+              <button type="button" className="ws-link" onClick={() => void content.act({ action: 'clear-login-flag', accountId: account.id })}>İşareti kaldır</button>
+            </div>
+          ) : null}
           <Credentials account={account} />
         </section>
+
+        <ContentSection account={account} summary={content.summaries.get(account.id)} reader={content.state} onApply={onPatch} onView={onViewContent}
+          onRead={() => void content.read([account.id])} onSkip={() => void content.act({ action: 'skip', accountId: account.id })} />
 
         <section>
           <h3>Kategoriler</h3>
@@ -96,7 +114,7 @@ export function AccountDetail({ account, tags, ramStatus, onClose, onEdit, onSta
 
         {account.skins.length > 0 ? (
           <section>
-            <h3>Skinler <span className="ws-count">{account.skins.length}</span></h3>
+            <h3>Karta yazılan skinler <span className="ws-count">{account.skins.length}</span></h3>
             <ul className="ws-skins">{account.skins.map(s => <li key={s.id}>{s.display_name}</li>)}</ul>
           </section>
         ) : null}

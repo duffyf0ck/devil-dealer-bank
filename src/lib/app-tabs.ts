@@ -9,6 +9,7 @@ export interface AppTab {
 /** Top-level dashboard sections, rendered by `AppTabs`. */
 export const APP_TABS: readonly AppTab[] = [
   { id: 'accounts', label: 'Hesaplar', href: '/' },
+  { id: 'contents', label: 'Okunan hesaplar', href: '/icerik' },
   { id: 'queue', label: 'Agent kuyruğu', href: '/kuyruk' },
   { id: TAB_ID, label: TAB_LABEL, href: `/${TAB_ID}` },
 ]

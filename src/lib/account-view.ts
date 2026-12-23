@@ -1,4 +1,5 @@
 import type { Account, AccountStatus, Tag } from '@/types'
+import type { ContentSummary, LoginFlags } from '@/modules/account-content/domain/types'
 import { REGIONS } from '@/lib/constants'
 import { mailServiceOf, type MailServiceId } from '@/lib/mail-provider'
 import { RANK_TIERS, rankTierOf } from '@/lib/ranks'
@@ -50,9 +51,14 @@ export const FACET_TITLES: Record<FacetKey, string> = {
 }
 
 const CHECK_LABELS: Record<string, string> = {
+  bad_login: 'ID/şifre yanlış',
+  mail_code: 'Mail kodu gerekiyor',
   duplicate: 'Aynı kullanıcı adı',
   unpriced: 'Satış fiyatı yok',
   old_bomba: '7+ gündür bomba',
+  restricted: 'Ban veya ceza kaydı',
+  content_differs: 'Kart bilgisi eski',
+  content_partial: 'Eksik okunan içerik',
 }
 
 const FEATURE_LABELS: Record<string, string> = {
@@ -60,6 +66,8 @@ const FEATURE_LABELS: Record<string, string> = {
   vp: 'VP var',
   battlepass: 'Battlepass',
   note: 'Notu var',
+  content: 'İçeriği okundu',
+  no_content: 'İçeriği okunmadı',
 }
 
 const MAIL_LABELS: Record<Exclude<MailServiceId, 'other'>, string> = {
@@ -93,8 +101,11 @@ interface Entry {
 }
 
 export type AccountIndex = Map<string, Entry>
+export type ContentSummaries = ReadonlyMap<string, ContentSummary>
+const NO_SUMMARIES: ContentSummaries = new Map()
 
-export function buildIndex(accounts: Account[], now: number): AccountIndex {
+/** `summaries` null ise içerik bilgisi henüz gelmemiştir; hiçbir hesap "okunmadı" sayılmaz. */
+export function buildIndex(accounts: Account[], now: number, summaries: ContentSummaries | null = null, differs: (account: Account, content: ContentSummary) => boolean = () => false, flags: LoginFlags = {}): AccountIndex {
   const usernames = new Map<string, number>()
   for (const a of accounts) {
     const key = a.username.trim().toLowerCase()
@@ -105,14 +116,24 @@ export function buildIndex(accounts: Account[], now: number): AccountIndex {
   for (const a of accounts) {
     const check: string[] = []
     if ((usernames.get(a.username.trim().toLowerCase()) ?? 0) > 1) check.push('duplicate')
+    const flag = flags[a.id]
+    if (a.status !== 'sold' && flag) check.push(flag.kind === 'login' ? 'bad_login' : 'mail_code')
     if (a.status !== 'sold' && !(a.sell_price_usd > 0)) check.push('unpriced')
     if (a.status === 'bomba' && a.bomba_marked_at && now - Date.parse(a.bomba_marked_at) >= 7 * DAY_MS) check.push('old_bomba')
 
+    const content = (summaries ?? NO_SUMMARIES).get(a.id)
+    if (content && a.status !== 'sold') {
+      if (content.restricted) check.push('restricted')
+      if (differs(a, content)) check.push('content_differs')
+      if (content.problemCount > 0) check.push('content_partial')
+    }
+
     const feature: string[] = []
-    if (a.skins.length > 0) feature.push('skins')
+    if (a.skins.length > 0 || (content?.skinCount ?? 0) > 0) feature.push('skins')
     if (a.vp_balance > 0) feature.push('vp')
     if (a.has_battlepass) feature.push('battlepass')
     if (a.notes?.trim()) feature.push('note')
+    if (summaries) feature.push(content ? 'content' : 'no_content')
 
     index.set(a.id, {
       facets: {
@@ -125,7 +146,7 @@ export function buildIndex(accounts: Account[], now: number): AccountIndex {
       },
       text: foldText([
         a.account_code, a.username, a.email, a.rank, a.region, a.notes ?? '', a.buyer ?? '',
-        ...a.skins.map(s => s.display_name), ...a.tags.map(t => t.tag_name),
+        ...a.skins.map(s => s.display_name), ...a.tags.map(t => t.tag_name), content?.riotId ?? '', ...(content?.skinNames ?? []),
       ].join(' ')),
     })
   }
@@ -257,12 +278,14 @@ export const SORTS = {
   rank_asc:  'Rank, düşükten',
   price:     'Satış fiyatı',
   profit:    'Kâr',
+  skins:     'Skin değeri',
 } as const
 export type SortKey = keyof typeof SORTS
 
 const rankIndex = (a: Account) => RANK_TIERS.findIndex(t => t.key === rankTierOf(a.rank))
 
-export function sortAccounts(accounts: Account[], sort: SortKey): Account[] {
+export function sortAccounts(accounts: Account[], sort: SortKey, summaries: ContentSummaries = NO_SUMMARIES): Account[] {
+  const skinValue = (a: Account) => summaries.get(a.id)?.skinValueVp ?? -1
   const newest = (a: Account, b: Account) => Date.parse(b.created_at) - Date.parse(a.created_at)
   const compare: Record<SortKey, (a: Account, b: Account) => number> = {
     newest,
@@ -272,6 +295,7 @@ export function sortAccounts(accounts: Account[], sort: SortKey): Account[] {
     rank_asc:  (a, b) => rankIndex(a) - rankIndex(b) || newest(a, b),
     price:     (a, b) => b.sell_price_usd - a.sell_price_usd || newest(a, b),
     profit:    (a, b) => b.profit_usd - a.profit_usd || newest(a, b),
+    skins:     (a, b) => skinValue(b) - skinValue(a) || newest(a, b),
   }
   return [...accounts].sort(compare[sort])
 }

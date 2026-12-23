@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { getSupabase } from '@/lib/supabase-server'
 import { RANKS } from '@/lib/constants'
+import { getContentReader } from '@/modules/account-content/container'
 
 export const dynamic = 'force-dynamic'
 
@@ -24,6 +25,12 @@ export async function PATCH(request: Request, { params }: Params) {
     fields.rank_order = rankEntry?.order ?? 0
   }
 
+  const LOGIN = ['username', 'password'] as const
+  const MAIL = ['email', 'email_password'] as const
+  const before = [...LOGIN, ...MAIL].some(key => key in fields)
+    ? (await sb.from('accounts').select('username, password, email, email_password').eq('id', id).maybeSingle()).data
+    : null
+
   // 1. Update account fields
   const { error: accErr } = await sb
     .from('accounts')
@@ -33,6 +40,14 @@ export async function PATCH(request: Request, { params }: Params) {
   if (accErr) {
     console.error('[PATCH /api/accounts/[id]]', accErr)
     return NextResponse.json({ error: accErr.message }, { status: 500 })
+  }
+
+  // Giriş ya da mail bilgisi değiştiyse o bilgiyle ilgili "giriş yapılamadı" işareti artık geçerli değil
+  if (before) {
+    const changed = (keys: readonly (keyof typeof before)[]) => keys.some(key => (fields[key] ?? before[key]) !== before[key])
+    const reader = await getContentReader()
+    if (changed(LOGIN)) reader.clearLoginFlags([id], 'login')
+    if (changed(MAIL)) reader.clearLoginFlags([id], 'code')
   }
 
   // 2. Full-replace skins if provided

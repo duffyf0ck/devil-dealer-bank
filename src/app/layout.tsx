@@ -3,6 +3,7 @@ import { Geist_Mono, Press_Start_2P } from "next/font/google";
 import { Toaster } from "sonner";
 import "./globals.css";
 import "./workspace.css";
+import "./content.css";
 
 const geistMono = Geist_Mono({
   variable: "--font-mono",

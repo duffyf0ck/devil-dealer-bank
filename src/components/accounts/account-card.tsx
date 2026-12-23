@@ -2,26 +2,33 @@
 
 import { Zap } from 'lucide-react'
 import type { Account, AccountStatus } from '@/types'
+import type { ContentSummary, LoginFlag } from '@/modules/account-content/domain/types'
 import { formatProfit, formatUsd } from '@/lib/account-view'
+import { formatVp } from '@/lib/content-view'
 import { isRamBusy } from '@/lib/ram-labels'
+import { ViewContentButton } from '@/components/content/content-parts'
 import { Checkbox } from '@/components/workspace/list-parts'
 import { formatAccountForCopy } from '@/lib/copy-format'
-import { BombaAge, CopyButton, Credentials, RamBadge, RankIcon, StatusActions, StatusBadge } from './account-parts'
+import { BombaAge, CopyButton, Credentials, LoginFlagBadge, RamBadge, RankIcon, StatusActions, StatusBadge } from './account-parts'
 
 interface AccountCardProps {
   account: Account
   active: boolean
   selected: boolean
   ramStatus: string | undefined
+  content: ContentSummary | undefined
+  flag: LoginFlag | undefined
   onOpen: (id: string) => void
+  onViewContent: (id: string) => void
   onSelect: (ids: string[], selected: boolean) => void
   onStatus: (account: Account, status: AccountStatus) => void
   onStartRam: (id: string) => void
 }
 
 /** Kart görünümü: giriş bilgileri listeden çıkmadan elde. Ayrıntılar yan panelde. */
-export function AccountCard({ account, active, selected, ramStatus, onOpen, onSelect, onStatus, onStartRam }: AccountCardProps) {
-  const extras = [...account.tags.map(t => t.tag_name), ...account.skins.map(s => s.display_name)]
+export function AccountCard({ account, active, selected, ramStatus, content, flag, onOpen, onViewContent, onSelect, onStatus, onStartRam }: AccountCardProps) {
+  const extras = [...account.tags.map(t => t.tag_name), ...(content?.skinNames ?? account.skins.map(s => s.display_name))]
+  const skins = content?.skinCount ? `${content.skinCount} skin${content.skinValueVp ? `, ${formatVp(content.skinValueVp, content.skinValueEstimated)}` : ''}` : null
   return (
     <article className="ws-card" data-active={active ? '' : undefined} data-status={account.status} aria-label={`${account.username}, ${account.account_code}`}>
       <header>
@@ -37,14 +44,17 @@ export function AccountCard({ account, active, selected, ramStatus, onOpen, onSe
       </header>
       <div className="ws-card-meta">
         <StatusBadge status={account.status} />
+        {flag ? <LoginFlagBadge flag={flag} /> : null}
         {account.status === 'bomba' && account.bomba_marked_at ? <BombaAge since={account.bomba_marked_at} /> : null}
         {isRamBusy(ramStatus) ? <RamBadge status={ramStatus} /> : null}
         <span className="c-rank"><RankIcon rank={account.rank} /> {account.rank}</span>
         <span>{account.region}</span>
         <span>Lv.{account.level}</span>
+        {skins ? <span>{skins}</span> : null}
       </div>
       <Credentials account={account} />
-      {extras.length > 0 ? <p className="ws-card-extras" title={extras.join(', ')}>{extras.join(' · ')}</p> : null}
+      {extras.length > 0 ? <p className="ws-card-extras" title={extras.slice(0, 40).join(', ')}>{extras.slice(0, 12).join(' · ')}</p> : null}
+      <ViewContentButton className="ghost-btn" name={account.username} onClick={() => onViewContent(account.id)} />
       <footer>
         <button type="button" className="icon-btn" onClick={() => onStartRam(account.id)} disabled={isRamBusy(ramStatus)}
           title="RAM: agent ile giriş yap, mail ve şifreyi değiştir" aria-label={`${account.username} için RAM başlat`}>

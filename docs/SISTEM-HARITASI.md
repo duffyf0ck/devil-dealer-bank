@@ -1,10 +1,10 @@
-# Sistem Haritası — v0.6.2
+# Sistem Haritası — v0.7.0
 
 Bu sistem iki ayrı süreçten oluşur ve ortak veri katmanı Supabase'dir:
 
 | Süreç | Sorumluluk | Konum |
 |---|---|---|
-| Panel (Next.js, port 3000) | Banka stok defteri (`/`: kategoriler, hesap listesi, satış), agent kuyruğu (`/kuyruk`) ve RAM arayüzü (`/riot-accounts`) (hesap ekleme, işlem akışı, adım takibi, reveal). Riot'a bağlanmaz. | `src/` |
+| Panel (Next.js, port 3000) | Banka stok defteri (`/`: kategoriler, hesap listesi, satış), agent kuyruğu (`/kuyruk`) ve RAM arayüzü (`/riot-accounts`) (hesap ekleme, işlem akışı, adım takibi, reveal). Açık Riot Client'tan hesap içeriğini okur; Riot'a giriş yapmaz. | `src/` |
 | Agent (Node.js) | Kuyruk yönetimi, Riot oturum açma, captcha işleme, 2FA kodu okuma, mail/şifre güncelleme | `agent/` |
 
 Ortak tablo: `raw_accounts` (kuyruk) ve RAM tabloları (`riot_accounts`, `riot_operations`, `riot_operation_events`).
@@ -37,6 +37,27 @@ Panel ile agent arasında doğrudan HTTP bağlantısı yoktur; panel `agent/` do
 
 `RIOT_AM_AGENT_MODE=true` (varsayılan) bu akışı etkinleştirir. `false` değeri modülün kendi Playwright
 sürücüsüne döner.
+
+## Hesap içeriği okuyucusu
+
+Konum `src/modules/account-content/`; panel sürecinde tek örnek olarak çalışır (`container.ts`), agent ile bağı yoktur.
+
+| Parça | Görev |
+|---|---|
+| `riot/local-client.ts` | Riot Client'ın yerel arayüzü (lockfile, 127.0.0.1): oturum var mı, hangi hesap, çıkış. Giriş yapmaz. |
+| `riot/client-window.ts` · `riot/client-window.ps1` | Riot Client penceresini öne getirir ve küçültür; giriş ekranındaki iki alanı Windows erişilebilirlik arayüzüyle doldurur (alan kimlikleri `username`, `password`) ve giriş düğmesine (sınıfı `icon-button`, tek aday olmalı) bir kez basar. `look`: girişten sonra görünen hatayı ya da kod ekranını okur; `code`: kodu altı kutuya (`mfa-field__input`) yazar ve bir kez onaylar. Captcha'ya dokunmaz. Bilgi komut satırına değil standart girdiye verilir. |
+| `mail/mailbox.ts` · `mail/code-mail.ts` | Riot'un giriş kodunu kartın mail kutusundan okur (IMAP, salt okunur, en fazla 2 dk). Yalnızca girişten sonra gelen `riotgames.com` maillerine bakar; şifreyi sertifikası geçerli sunucuya gönderir. Ekrandaki maskeli adres kartın mailine uymuyorsa kutuya hiç bakılmaz. |
+| `riot/player-data.ts` | Envanter, cüzdan, seviye, rank, kontrat, donanım, ceza (yalnızca okuma). Bölgeyi tahmin etmez; 429 ve 5xx'te yeniden dener. |
+| `service/reader.ts` | 2,5 sn'lik izleme, sıradaki hesabın girişini bir kez başlatma (25 sn'de tamamlanmazsa kullanıcıya bırakır), reddedilen hesabı `data/content/bad-logins.json` içinde işaretleyip sıradakine geçme (art arda 3 rette durur), mail kodunu bekleyip yazma, alamazsa hesabı aynı dosyada `code` türüyle işaretleyip kod ekranından geri dönme ve sıradakine geçme, kart eşleştirme, sıra (yeniden başlatmada son 30 dk içinde ilerlemişse sürer), yeniden deneme. Tek hesapta oturum açık kalır; yalnızca sıradaki hesap için, panelden açtırılmış oturumdan çıkar |
+| `domain/parse.ts` · `domain/view.ts` | Yanıt doğrulama · katalogla birleştirip arayüz görünümü üretme |
+| `catalog/` | valorant-api.com kataloğu, 12 saatte bir tazelenir, diskte yedeği durur |
+| `store/content-store.ts` | `data/content/` altında kart başına bir JSON; yazma atomiktir |
+
+API: `GET /api/content` (özetler), `GET|DELETE /api/content/:id`, `GET|POST /api/content/reader` (durum, sıra komutları).
+Arayüz: `src/components/content/` (karttaki bölüm, okuma çubuğu, `/icerik` listesi, `/hesap/:id` galerisi), `src/hooks/use-content.ts`.
+
+Geliştirmede gerçek hesap gerekmez: `tests/support/fake-riot.ts` sahte istemci ve sunucudur. `next dev`,
+`CONTENT_PREVIEW_URL=http://127.0.0.1:<port>` ve `CONTENT_DATA_DIR` ile ona bağlanır (yayın derlemesinde yok sayılır).
 
 ## Agent bileşenleri
 
@@ -78,7 +99,7 @@ tarayıcıda açar ve agent kuyruk döngüsünü aynı terminalde çalıştırı
 
 ## Doğrulama
 
-- Panel kontrolleri: `npm run typecheck`, `npm run lint`, `npm test` (224 test), `npm run build`.
+- Panel kontrolleri: `npm run typecheck`, `npm run lint`, `npm test` (341 test), `npm run build`.
 - Agent sağlığı: `agent/data/.heartbeat` dosyasının yaşı 20 sn'den küçük olmalıdır; panel `ram-bridge`
   bu kalp atışına bakar.
 - API sağlığı: `GET /api/riot-accounts/health` → `agentMode: true`, `driver.name: "agent"`.

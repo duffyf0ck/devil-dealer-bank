@@ -1,13 +1,15 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { Bomb, Check, CheckCircle2, CircleDot, Copy, Diamond, Eye, EyeOff, Flame, Loader2, type LucideIcon } from 'lucide-react'
+import { Bomb, Check, CheckCircle2, CircleDot, Copy, Diamond, Eye, EyeOff, Flame, KeyRound, Loader2, Mail, type LucideIcon } from 'lucide-react'
 import type { Account, AccountStatus } from '@/types'
 import type { Tone } from '@/components/workspace/list-parts'
 import { useCopy } from '@/hooks/use-copy'
 import { useBombaTimer } from '@/hooks/use-bomba-timer'
 import { PASSWORD_REVEAL_TIMEOUT_MS } from '@/lib/constants'
 import { STATUS_LABELS } from '@/lib/account-view'
+import type { LoginFlag } from '@/modules/account-content/domain/types'
+import { formatReadAt, LOGIN_FLAG_LABELS } from '@/lib/content-view'
 import { formatAccountForCopy } from '@/lib/copy-format'
 import { ramLabel } from '@/lib/ram-labels'
 import { rankIcon } from '@/lib/ranks'
@@ -37,6 +39,12 @@ export function StatusIcon({ status }: { status: AccountStatus }) {
 export function BombaAge({ since }: { since: string }) {
   const { elapsed, isPulsing } = useBombaTimer(since)
   return <span className="ws-bomba-age" data-late={isPulsing ? '' : undefined}>{elapsed}</span>
+}
+
+/** Girişi yapılamayan hesap: Riot bilgileri kabul etmedi ya da alınamayan bir mail kodu istedi. */
+export function LoginFlagBadge({ flag: { kind, at } }: { flag: LoginFlag }) {
+  const Icon = kind === 'login' ? KeyRound : Mail
+  return <span className="ws-flag" data-kind={kind} title={`${kind === 'login' ? 'Riot kabul etmedi' : 'Riot kod istedi, kod alınamadı'}, ${formatReadAt(at)}`}><Icon size={12} aria-hidden="true" /> {LOGIN_FLAG_LABELS[kind]}</span>
 }
 
 export function RamBadge({ status }: { status: string }) {
@@ -85,7 +93,7 @@ function CredentialRow({ label, value, secret = false }: { label: string; value:
     setRevealed(!revealed)
   }
 
-  const hidden = secret && !revealed
+  const hidden = secret && Boolean(value) && !revealed
   return (
     <div className="ws-cred">
       <dt>{label}</dt>
@@ -105,11 +113,12 @@ function CredentialRow({ label, value, secret = false }: { label: string; value:
   )
 }
 
-export function Credentials({ account }: { account: Account }) {
+export function Credentials({ account, riotId }: { account: Account; riotId?: string | null }) {
   return (
     <dl className="ws-creds">
       <CredentialRow label="Kullanıcı" value={account.username} />
       <CredentialRow label="Şifre" value={account.password} secret />
+      {riotId ? <CredentialRow label="Riot ID" value={riotId} /> : null}
       <CredentialRow label="Mail" value={account.email} />
       <CredentialRow label="Mail şifresi" value={account.email_password} secret />
     </dl>

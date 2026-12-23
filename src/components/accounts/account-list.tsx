@@ -2,26 +2,34 @@
 
 import { memo, useRef, type KeyboardEvent } from 'react'
 import type { Account, AccountStatus } from '@/types'
+import type { ContentSummary, LoginFlag, LoginFlags } from '@/modules/account-content/domain/types'
 import {
-  facetLabel, formatProfit, formatShortDate, formatUsd, mailKeyOf, type Group, type GroupKey,
+  facetLabel, formatProfit, formatShortDate, formatUsd, mailKeyOf, type ContentSummaries, type Group, type GroupKey,
 } from '@/lib/account-view'
+import { formatVp } from '@/lib/content-view'
 import { formatAccountForCopy } from '@/lib/copy-format'
 import { isRamBusy } from '@/lib/ram-labels'
+import { ViewContentButton } from '@/components/content/content-parts'
 import { Checkbox, GroupHead } from '@/components/workspace/list-parts'
-import { BombaAge, CopyButton, RamBadge, RankIcon, STATUS_TONE, StatusBadge, StatusIcon } from './account-parts'
+import { BombaAge, CopyButton, LoginFlagBadge, RamBadge, RankIcon, STATUS_TONE, StatusBadge, StatusIcon } from './account-parts'
 
 interface RowProps {
   account: Account
   active: boolean
   selected: boolean
   ramStatus: string | undefined
+  content: ContentSummary | undefined
+  flag: LoginFlag | undefined
   onOpen: (id: string) => void
+  onViewContent: (id: string) => void
   onSelect: (ids: string[], selected: boolean) => void
 }
 
-const AccountRow = memo(function AccountRow({ account, active, selected, ramStatus, onOpen, onSelect }: RowProps) {
+const AccountRow = memo(function AccountRow({ account, active, selected, ramStatus, content, flag, onOpen, onViewContent, onSelect }: RowProps) {
   const tags = account.tags.map(t => t.tag_name)
-  const skins = account.skins.length
+  const skins = content?.skinCount ?? account.skins.length
+  const worth = content?.skinValueVp ? formatVp(content.skinValueVp, content.skinValueEstimated) : null
+  const names = content?.skinNames ?? account.skins.map(s => s.display_name)
   return (
     <li className="ws-row" data-active={active ? '' : undefined} data-selected={selected ? '' : undefined} data-status={account.status} onClick={() => onOpen(account.id)}>
       <Checkbox checked={selected} label={`${account.username} (${account.account_code}) seç`} onChange={on => onSelect([account.id], on)} />
@@ -35,7 +43,7 @@ const AccountRow = memo(function AccountRow({ account, active, selected, ramStat
       <span className="c-rank"><RankIcon rank={account.rank} /> {account.rank}</span>
       <span className="c-region">{account.region}</span>
       <span className="c-mail" title={account.email}>{facetLabel('mail', mailKeyOf(account.email), [])}</span>
-      <span className="c-tags" title={[...tags, ...account.skins.map(s => s.display_name)].join(', ') || undefined}>
+      <span className="c-tags" title={[...tags, worth, ...names.slice(0, 40)].filter(Boolean).join(', ') || undefined}>
         {tags.length > 0 ? <span className="ws-mini-tag">{tags[0]}</span> : null}
         {tags.length > 1 ? <span className="ws-sub">+{tags.length - 1}</span> : null}
         {skins > 0 ? <span className="ws-sub">{skins} skin</span> : null}
@@ -45,11 +53,12 @@ const AccountRow = memo(function AccountRow({ account, active, selected, ramStat
       </span>
       <span className="c-status">
         <StatusBadge status={account.status} />
+        {flag ? <LoginFlagBadge flag={flag} /> : null}
         {isRamBusy(ramStatus) ? <RamBadge status={ramStatus} />
           : account.status === 'bomba' && account.bomba_marked_at ? <BombaAge since={account.bomba_marked_at} /> : null}
       </span>
       <span className="c-date">{formatShortDate(account.created_at)}</span>
-      <span className="c-act"><CopyButton text={formatAccountForCopy(account)} label={`${account.username} bilgilerini kopyala`} /></span>
+      <span className="c-act"><ViewContentButton className="ghost-btn" name={account.username} onClick={() => onViewContent(account.id)} /><CopyButton text={formatAccountForCopy(account)} label={`${account.username} bilgilerini kopyala`} /></span>
     </li>
   )
 })
@@ -61,7 +70,10 @@ interface AccountListProps {
   selected: ReadonlySet<string>
   collapsed: ReadonlySet<string>
   ram: Record<string, string>
+  contents: ContentSummaries
+  flags: LoginFlags
   onOpen: (id: string) => void
+  onViewContent: (id: string) => void
   onSelect: (ids: string[], selected: boolean) => void
   onToggleGroup: (key: string) => void
 }
@@ -77,7 +89,7 @@ function groupNote(items: Account[]): string | undefined {
   ].filter(Boolean).join(' · ') || undefined
 }
 
-export function AccountList({ groups, groupKey, activeId, selected, collapsed, ram, onOpen, onSelect, onToggleGroup }: AccountListProps) {
+export function AccountList({ groups, groupKey, activeId, selected, collapsed, ram, contents, flags, onOpen, onViewContent, onSelect, onToggleGroup }: AccountListProps) {
   const root = useRef<HTMLDivElement>(null)
   const showHeads = groupKey !== 'none'
 
@@ -126,7 +138,7 @@ export function AccountList({ groups, groupKey, activeId, selected, collapsed, r
               <ul>
                 {group.items.map(account => (
                   <AccountRow key={account.id} account={account} active={account.id === activeId} selected={selected.has(account.id)}
-                    ramStatus={ram[account.id]} onOpen={onOpen} onSelect={onSelect} />
+                    ramStatus={ram[account.id]} content={contents.get(account.id)} flag={flags[account.id]} onOpen={onOpen} onViewContent={onViewContent} onSelect={onSelect} />
                 ))}
               </ul>
             )}

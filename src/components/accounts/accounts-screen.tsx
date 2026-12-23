@@ -1,15 +1,18 @@
 'use client'
 
 import { useCallback, useMemo, useRef, useState } from 'react'
-import { useSearchParams } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { AlertTriangle, LayoutGrid, Plus, Rows3 } from 'lucide-react'
 import { toast } from 'sonner'
 import type { Account, AccountStatus, Tag } from '@/types'
+import type { LoginFlags } from '@/modules/account-content/domain/types'
 import { useAccounts, type AccountPatch } from '@/hooks/use-accounts'
+import { useContent } from '@/hooks/use-content'
 import { useMediaQuery } from '@/hooks/use-media-query'
 import { useNow } from '@/hooks/use-now'
 import { useStoredChoice } from '@/hooks/use-stored-choice'
 import { useTags } from '@/hooks/use-tags'
+import { cardDiffs, planStockRead } from '@/lib/content-view'
 import { isRamBusy } from '@/lib/ram-labels'
 import {
   FACET_KEYS, FACET_TITLES, GROUPINGS, SORTS, STATUS_LABELS, STATUS_ORDER, activeFacetCount, buildIndex, countStatuses, emptyFilters,
@@ -21,6 +24,7 @@ import { CategorySidebar, type CategoryGroup } from '@/components/workspace/cate
 import { ListSkeleton, StateBlock } from '@/components/workspace/list-parts'
 import { SidePanel } from '@/components/workspace/side-panel'
 import { CategoriesButton, FilterChips, LabeledSelect, SearchField, StatusTabs } from '@/components/workspace/toolbar'
+import { ReaderBar } from '@/components/content/reader-bar'
 import { AccountCard } from './account-card'
 import { AccountDetail } from './account-detail'
 import { AccountForm } from './account-form'
@@ -34,21 +38,27 @@ type View = 'list' | 'card'
 
 const keysOf = <T extends string>(record: Record<T, unknown>) => Object.keys(record) as T[]
 
+const NO_FLAGS: LoginFlags = {}
 const EMPTY_NOUN: Partial<Record<FacetKey, string>> = { rank: "rank'ı", region: 'bölgeyi', tag: 'etiketi' }
 
 export function AccountsScreen() {
   const { tags, createTag, renameTag, deleteTag } = useTags()
   const { accounts, loading, error, ram, reload, update, remove, startRam } = useAccounts(tags)
+  const content = useContent()
+  const { summaries } = content
   const now = useNow()
 
-  const query = useSearchParams().toString()
+  const router = useRouter()
+  const params = useSearchParams()
+  const query = params.toString()
   const [search, setSearch] = useState('')
   const filters = useMemo<AccountFilters>(() => ({ ...filtersFromQuery(query), search }), [query, search])
   const [group, setGroup] = useStoredChoice<GroupKey>('dd:accounts:group', keysOf(GROUPINGS), 'status')
   const [sort, setSort] = useStoredChoice<SortKey>('dd:accounts:sort', keysOf(SORTS), 'newest')
   const [view, setView] = useStoredChoice<View>('dd:accounts:view', ['list', 'card'], 'list')
 
-  const [panel, setPanel] = useState<Panel>(null)
+  /** Tam sayfa içerikten geri gelince aynı hesap açık kalır (`?hesap=`). */
+  const [panel, setPanel] = useState<Panel>(() => { const id = params.get('hesap'); return id ? { kind: 'detail', id } : null })
   const [catsOpen, setCatsOpen] = useState(false)
   const [managingTags, setManagingTags] = useState(false)
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
@@ -59,9 +69,12 @@ export function AccountsScreen() {
   const roomy = useMediaQuery('(min-width: 900px)')
 
   /* ── Süzme, gruplama ── */
-  const index = useMemo(() => buildIndex(accounts, now), [accounts, now])
-  const visible = useMemo(() => sortAccounts(filterAccounts(accounts, index, filters), sort), [accounts, index, filters, sort])
+  const known = content.state ? summaries : null
+  const flags = content.state?.loginFlags ?? NO_FLAGS
+  const index = useMemo(() => buildIndex(accounts, now, known, (a, c) => cardDiffs(a, c).length > 0, flags), [accounts, now, known, flags])
+  const visible = useMemo(() => sortAccounts(filterAccounts(accounts, index, filters), sort, summaries), [accounts, index, filters, sort, summaries])
   const groups = useMemo(() => groupAccounts(visible, group, now), [visible, group, now])
+  const stock = useMemo(() => (known && !loading ? planStockRead(accounts, known, flags) : null), [accounts, known, loading, flags])
   const statusCounts = useMemo(() => countStatuses(accounts, index, filters), [accounts, index, filters])
   const categories = useMemo(
     () => FACET_KEYS.map(key => ({ key, options: facetOptions(key, accounts, index, filters, tags) })),
@@ -83,6 +96,13 @@ export function AccountsScreen() {
   }, [])
   const closePanel = useCallback(() => openPanel(null), [openPanel])
   const openDetail = useCallback((id: string) => openPanel({ kind: 'detail', id }), [openPanel])
+  /** İçerik sayfası; hesap hiç okunmadıysa giriş ekranı açılıp bilgileri doldurulur. */
+  const { act: actContent } = content
+  const viewContent = useCallback((id: string) => {
+    if (formDirty.current && !window.confirm('Formdaki kaydedilmemiş bilgiler silinsin mi?')) return
+    if (known && !known.has(id)) void actContent({ action: 'open-account', accountId: id })
+    router.push(`/hesap/${id}`)
+  }, [known, actContent, router])
   const markDirty = useCallback(() => { formDirty.current = true }, [])
 
   const panelAccount = panel && 'id' in panel ? accounts.find(a => a.id === panel.id) ?? null : null
@@ -172,30 +192,30 @@ export function AccountsScreen() {
     <button type="button" className="flame-btn" onClick={() => openPanel({ kind: 'create' })}><Plus size={16} aria-hidden="true" /> Yeni hesap</button>
   )
 
-  let content
-  if (loading) content = <ListSkeleton label="Hesaplar yükleniyor" />
+  let list
+  if (loading) list = <ListSkeleton label="Hesaplar yükleniyor" />
   else if (accounts.length === 0 && error) {
-    content = <StateBlock tone="error" title="Hesaplar yüklenemedi" actions={<button type="button" className="ghost-btn" onClick={() => void reload()}>Tekrar dene</button>}>{error}</StateBlock>
+    list = <StateBlock tone="error" title="Hesaplar yüklenemedi" actions={<button type="button" className="ghost-btn" onClick={() => void reload()}>Tekrar dene</button>}>{error}</StateBlock>
   } else if (accounts.length === 0) {
-    content = <StateBlock title="Henüz hesap yok" actions={addButton}>İlk hesabı ekleyince burada rank, bölge, mail ve etikete göre gruplanır.</StateBlock>
+    list = <StateBlock title="Henüz hesap yok" actions={addButton}>İlk hesabı ekleyince burada rank, bölge, mail ve etikete göre gruplanır.</StateBlock>
   } else if (visible.length === 0) {
-    content = <StateBlock title="Eşleşen hesap yok" actions={<button type="button" className="ghost-btn" onClick={clearFilters}>Filtreleri temizle</button>}>Seçtiğin kategoriler ve arama birlikte hiçbir hesaba uymuyor.</StateBlock>
+    list = <StateBlock title="Eşleşen hesap yok" actions={<button type="button" className="ghost-btn" onClick={clearFilters}>Filtreleri temizle</button>}>Seçtiğin kategoriler ve arama birlikte hiçbir hesaba uymuyor.</StateBlock>
   } else if (view === 'card') {
-    content = groups.map(g => (
+    list = groups.map(g => (
       <section key={g.key} className="ws-card-group" data-tone={group === 'status' ? STATUS_TONE[g.key as AccountStatus] : undefined} aria-label={`${g.label}, ${g.items.length} hesap`}>
         {group === 'none' ? null : <h3>{group === 'rank' ? <RankIcon rank={g.key} /> : group === 'status' ? <StatusIcon status={g.key as AccountStatus} /> : null}<span className="ws-group-label">{g.label}</span> <span className="ws-count">{g.items.length}</span></h3>}
         <div className="ws-cards">
           {g.items.map(a => (
-            <AccountCard key={a.id} account={a} active={panelAccount?.id === a.id} selected={selected.has(a.id)} ramStatus={ram[a.id]}
-              onOpen={openDetail} onSelect={select} onStatus={changeStatus} onStartRam={id => void startRam(id)} />
+            <AccountCard key={a.id} account={a} active={panelAccount?.id === a.id} selected={selected.has(a.id)} ramStatus={ram[a.id]} content={summaries.get(a.id)} flag={flags[a.id]}
+              onOpen={openDetail} onViewContent={viewContent} onSelect={select} onStatus={changeStatus} onStartRam={id => void startRam(id)} />
           ))}
         </div>
       </section>
     ))
   } else {
-    content = (
-      <AccountList groups={groups} groupKey={group} activeId={panelAccount?.id ?? null} selected={selected} collapsed={collapsed} ram={ram}
-        onOpen={openDetail} onSelect={select}
+    list = (
+      <AccountList groups={groups} groupKey={group} activeId={panelAccount?.id ?? null} selected={selected} collapsed={collapsed} ram={ram} contents={summaries} flags={flags}
+        onOpen={openDetail} onViewContent={viewContent} onSelect={select}
         onToggleGroup={key => setCollapsed(prev => { const next = new Set(prev); if (!next.delete(key)) next.add(key); return next })} />
     )
   }
@@ -229,11 +249,13 @@ export function AccountsScreen() {
             <FilterChips chips={chips} onClear={clearFilters} />
           </div>
 
+          <ReaderBar content={content} accounts={accounts} onOpen={openDetail} stock={stock} linkToList />
+
           {error && accounts.length > 0 ? (
             <p className="ws-banner" role="alert">Liste yenilenemedi, son yüklenen hesaplar görünüyor: {error} <button type="button" className="ws-link" onClick={() => void reload()}>Tekrar dene</button></p>
           ) : null}
 
-          {content}
+          {list}
 
           {!loading && visible.length > 0 ? (
             <p className="ws-summary" aria-live="polite">
@@ -242,7 +264,7 @@ export function AccountsScreen() {
           ) : null}
 
           {chosen.length > 0 ? (
-            <BulkBar accounts={chosen} tags={tags} onTag={tagChosen} onDelete={() => deleteAccounts(chosen)} onClear={() => setSelected(new Set())}
+            <BulkBar accounts={chosen} tags={tags} onTag={tagChosen} onRead={() => { void content.read(chosen.map(a => a.id)); setSelected(new Set()) }} onDelete={() => deleteAccounts(chosen)} onClear={() => setSelected(new Set())}
               onStatus={s => { const at = new Date().toISOString(); patchChosen(() => statusPatch(s, at), STATUS_LABELS[s].toLocaleLowerCase('tr')) }}
               onRank={rank => patchChosen(() => ({ rank }), `rank ${rank}`)}
               onRegion={region => patchChosen(() => ({ region }), `bölge ${region}`)} />
@@ -252,7 +274,8 @@ export function AccountsScreen() {
         <SidePanel side="right" inline={wide} open={panelOpen} onClose={closePanel}
           label={panel?.kind === 'create' ? 'Yeni hesap' : panel?.kind === 'edit' ? 'Hesabı düzenle' : 'Hesap ayrıntısı'}>
           {panel?.kind === 'detail' && panelAccount ? (
-            <AccountDetail key={panelAccount.id} account={panelAccount} tags={tags} ramStatus={ram[panelAccount.id]}
+            <AccountDetail key={panelAccount.id} account={panelAccount} tags={tags} ramStatus={ram[panelAccount.id]} content={content}
+              onViewContent={() => viewContent(panelAccount.id)}
               onClose={closePanel} onEdit={() => openPanel({ kind: 'edit', id: panelAccount.id })}
               onStatus={status => changeStatus(panelAccount, status)}
               onPatch={(patch, message) => void update([{ id: panelAccount.id, patch }], () => `${panelAccount.username}: ${message}`)}

@@ -1,6 +1,6 @@
 {
   "name": "devil-dealer-bank",
-  "version": "0.6.2",
+  "version": "0.7.0",
   "private": true,
   "scripts": {
     "predev": "node scripts/panel-guard.mjs",
@@ -9,7 +9,7 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
-    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test --import ./src/modules/riot-account-manager/tests/support/register-hooks.mjs \"src/modules/riot-account-manager/tests/**/*.test.ts\" \"src/lib/tests/**/*.test.ts\"",
+    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test --import ./src/modules/riot-account-manager/tests/support/register-hooks.mjs \"src/modules/riot-account-manager/tests/**/*.test.ts\" \"src/lib/tests/**/*.test.ts\" \"src/modules/account-content/tests/**/*.test.ts\"",
     "agent": "npm --prefix agent run listen"
   },
   "dependencies": {

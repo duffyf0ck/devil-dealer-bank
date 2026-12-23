@@ -1,4 +1,4 @@
-# Devil Dealer Bank — v0.6.2
+# Devil Dealer Bank — v0.7.0
 
 Yerel, tek operatörlü Riot Games hesap stok paneli ve Riot Account Manager (RAM) arayüzü.
 Riot oturum açma, e-posta doğrulama kodu (2FA) ve hesap bilgisi güncelleme adımları ayrı bir
@@ -19,7 +19,8 @@ Panel (Next.js :3000)        Supabase                 Agent (node)
                                                                   mail/şifre değişimi
 ```
 
-- **Panel** Riot'a bağlanmaz; stok kartlarını, RAM işlem akışını ve kuyruğu gösterir/yazar.
+- **Panel** stok kartlarını, RAM işlem akışını ve kuyruğu gösterir/yazar. Riot'a giriş yapmaz; yalnızca bu
+  bilgisayardaki Riot Client'ta operatörün açtığı hesabın içeriğini okur (aşağıda "Hesap içeriği").
 - **Agent** `raw_accounts` kuyruğunu dinler: giriş → hCaptcha → 2FA (IMAP) → mail/şifre değişimi.
   **Stok kartı açmaz**: RAM hesapları ile banka stok kartları ayrı kategorilerdir; stok kartı
   istenirse panelden `+ Yeni hesap` ile elle eklenir.
@@ -78,12 +79,54 @@ Panel: `GET /api/riot-accounts/health` → `agentMode: true`, `driver.name: "age
 - **Agent kuyruğu (`/kuyruk`)**: **Kuyruğa ekle** → agent işler (giriş + mail/şifre güncelleme) → satır `done`.
   Stok kartı açılmaz; aynı kullanıcı adından tek kart varsa satır ona bağlanır.
 
+## Hesap içeriği
+
+Bir hesabın skinleri, ajanları, rank'ı, seviyesi, VP'si, battlepass'i ve diğer öğeleri kartın içinde görünür.
+
+1. Hesabın üstündeki **İçeriği görüntüle**'ye bas. İçerik daha önce okunduysa hemen açılır. Okunmadıysa Riot Client
+   açılır, kullanıcı adı ve şifre giriş ekranına yazılır.
+2. **Girişi panel başlatır**: Riot Client'taki kırmızı oka her hesap için bir kez basar. Captcha çıkarsa
+   panel durur, operatör tamamlar. Riot bilgileri kabul etmezse hesap **ID/şifre yanlış** diye işaretlenir ve sıradakine
+   geçilir; işaret listede, **Kontrol gerekli** altında ve kartta görünür, karttaki ID ya da şifre değişince veya hesap
+   okununca kalkar. Art arda 3 ret sırayı durdurur. **Girişi panel yapsın** kapatılırsa panel yalnızca bilgileri yazar.
+   - **Mail kodu**: Riot "Verification required" ekranını açarsa panel kodu kartta yazan mail kutusundan (mail adresi ve
+     mail şifresi, IMAP) okuyup yazar. En fazla 2 dakika bekler; kutuya ulaşılamazsa, şifre yanlışsa ya da kod gelmezse
+     hesap **Mail kodu gerekiyor** diye işaretlenir ve sıradakine geçilir. Kutu salt okunur açılır; kod, mail ve şifre kaydedilmez.
+   - Mail sunucusu alan adından bulunur (`mail.alanadi`, `imap.alanadi`); farklıysa `.env.local` içine `MAIL_IMAP_HOST`
+     yazılır. Sertifikası geçersiz sunucuya şifre gönderilmez.
+   - Panel yeniden başlarsa, son yarım saatte ilerlemiş sıra kendiliğinden sürer.
+3. Panel girişi 2-3 saniyede fark eder, hesabı kullanıcı adından kartıyla eşleştirir, içeriğini okur ve kaydeder.
+   Sonra Riot Client penceresi küçülür ve içerik açık sayfada görünür. Oturum açık kalır; başka bir hesabın
+   içeriği istenince panel bu hesaptan kendisi çıkar (**Sıradakine geçerken Riot'tan çık** ile kapatılır).
+
+Bütün stok için: hesap listesinin üstündeki **… hesabın içeriğini çek**. "Stokta" olup içeriği okunmamış hesaplar sıraya
+girer; **Hepsini yeniden oku** okunmuşları da alır. Yalnızca bazıları için hesapları seç → **İçeriği oku**. Biri okununca
+panel ondan çıkar ve sıradakinin bilgilerini giriş ekranına yazar; sonra girişi başlatır. Okunamayan hesap
+üç denemeden sonra listede hatasıyla kalır, sıra devam eder. İşaretli hesaplar kart düzeltilene kadar toplu okumaya girmez.
+
+- **Doldurma**: yalnızca Riot'un kendi penceresindeki iki alana yazar ve giriş düğmesine basar; düğme kesin bulunamazsa basmaz, sorar. Riot Client'ta senin açtığın bir oturum varsa
+  kapatmaz, sorar. Küçültülmüş pencereyi geri açar, kapalı Riot Client'ı başlatır; giriş ekranı geç gelirse aramayı sürdürür
+  ve görünür görünmez doldurur. Doldurulamazsa kullanıcı adı ve şifre çubuktan kopyalanabilir. Yalnızca Windows'ta çalışır.
+
+- **Doğruluk**: skin listesi iki ayrı istekle okunup karşılaştırılır; kuşanılan skinlerin listede olduğu kontrol edilir.
+  Okunamayan bölüm "yok" değil "okunamadı" yazar ve önceki değer tarihiyle kalır. Envanter okunamazsa kayıt yazılmaz.
+  Geçici hatada hesap kapatılmadan önce üç kez denenir. Yeni yamayla gelen, katalogda olmayan öğeler sayı olarak gösterilir.
+- **Kart eşleştirme**: sıra giriş kullanıcı adı, Riot ID, önceki okuma. Kart bulunamazsa ya da kartta başka bir hesabın
+  içeriği varsa panel yazmaz, sorar.
+- **Skin değeri**: mağaza listesindeki VP fiyatı; listede yoksa nadirliğin standart fiyatı ve `≈` işareti. Pass ve etkinlik
+  ödülleri toplama girmez.
+- **Karta işle**: okunan rank, bölge, seviye, VP ve battlepass karttakinden farklıysa gösterilir, onaylanınca karta yazılır.
+- **İlan metnini kopyala**: İngilizce özet; kullanıcı adı, Riot ID, mail ve şifre içermez.
+- **Kayıt yeri**: `data/content/` (bu bilgisayar, git'e girmez). Token ve şifre diske yazılmaz.
+- Riot'un resmi olmayan istemci arayüzünü kullanır; Riot bunu değiştirirse okuma "beklenen biçimde değil" diye durur,
+  yanlış veri yazmaz.
+
 ## Komutlar
 
 | Komut | Ne yapar |
 |---|---|
 | `npm run dev` | Panel (port 3000) |
-| `npm run typecheck` / `npm run lint` / `npm test` / `npm run build` | Panel kontrolleri (224 test) |
+| `npm run typecheck` / `npm run lint` / `npm test` / `npm run build` | Panel kontrolleri (341 test) |
 | `cd agent && npm run listen` | Kuyruk döngüsü (`riot-login.js --loop`) |
 | `cd agent && npm start` | En eski bekleyen satırı işle, pencerede bekle (`--exit` ile kapan) |
 | `cd agent && npm run login -- --user U --pass P --mail M --mailpass MP` | Tek hesap girişi (kuyruğa dokunmaz) |
@@ -96,7 +139,13 @@ Panel: `GET /api/riot-accounts/health` → `agentMode: true`, `driver.name: "age
   ortada gruplanmış liste ya da kart görünümü, sağda hesap ayrıntısı. Aynı kategoride birden çok seçim "veya",
   farklı kategoriler "ve" ile birleşir; seçim adres çubuğunda durur. Satırlar işaretlenince durum, rank, bölge ve
   etiket toplu değişir ya da hesaplar silinir, bildirimdeki **Geri al** ile dönülür. Silinen hesap listeden çıkar ama
-  veritabanında `deleted_at` ile durur ve kodunu tutar; yeni hesap sıradaki boş kodu alır.
+  veritabanında `deleted_at` ile durur ve kodunu tutar; yeni hesap sıradaki boş kodu alır. İçeriği okunan hesaplar skin
+  adıyla ve Riot ID ile de aranır.
+- **Okunan hesaplar (`/icerik`)**: içeriği okunmuş hesaplar tek listede: rank, seviye, VP, battlepass, ajan sayısı, en değerli
+  skinler ve toplam skin değeri. Duruma göre süzülür, skin adıyla aranır, değere ya da ranka göre sıralanır. Kart
+  okunandan farklıysa satırda yazar, **Karta işle** ile eşitlenir.
+- **Hesap içeriği (`/hesap/:id`)**: skinler (silah ya da nadirliğe göre), ajanlar, süsler, kartlar, spreyler, unvanlar.
+  Sağdaki **Hesap bilgileri** kutusunda kullanıcı adı, şifre, Riot ID ve mail tek tek ya da toplu kopyalanır.
 - **Agent kuyruğu (`/kuyruk`)**: ham hesaplar durum, hata nedeni, mail ve güne göre süzülür ve gruplanır.
 - **Riot Account Manager (`/riot-accounts`)**: RAM hesapları ve işlem akışı.
 
@@ -122,7 +171,7 @@ Panel: `GET /api/riot-accounts/health` → `agentMode: true`, `driver.name: "age
   açık çok kullanıcılı bir kurulum için ek erişim kontrolü gerekir.
 - **Kimlik bilgileri**: Banka kartları (`accounts`) düz metin kimlik bilgileri tutar; Riot Account Manager
   hesapları (`riot_accounts`) ve işlem verilerinin hassas alanları `RIOT_AM_ENCRYPTION_KEY` ile AES-256-GCM şifrelenerek saklanır.
-  Riot giriş bilgileri yalnızca agent tarafından kullanılır ve panel Riot'a bağlanmaz.
+  Riot giriş bilgileri yalnızca agent tarafından kullanılır; panel Riot'a giriş yapmaz.
 - **Supabase erişimi**: Sunucu tarafı `SUPABASE_SERVICE_ROLE_KEY` kullanır; RAM tablolarında RLS açıktır ve
   yalnızca service role erişebilir. Service role anahtarı tarayıcıya verilmez (`NEXT_PUBLIC_*` değildir).
 - **Sırlar ve yerel veriler**: `.env.local`, `agent/.env`, `agent/data/` (kalıcı tarayıcı profili, anlık

@@ -1,24 +1,24 @@
 'use client'
 
-import { useState, useCallback, useRef } from 'react'
+import { useState, useCallback } from 'react'
 import { COPY_CLEAR_TIMEOUT_MS } from '@/lib/constants'
+
+// Pano tektir: sayaç düğme başına tutulursa önce kopyalanan kullanıcı adının süresi, sonra kopyalanan şifreyi siler.
+let clearTimer: ReturnType<typeof setTimeout> | null = null
 
 export function useCopy() {
   const [copiedKey, setCopiedKey] = useState<string | null>(null)
-  const clearTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const clipboardTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const copy = useCallback(async (text: string, key: string) => {
     await navigator.clipboard.writeText(text)
     setCopiedKey(key)
     setTimeout(() => setCopiedKey(null), 1500)
 
-    if (clearTimer.current) clearTimeout(clearTimer.current)
-    if (clipboardTimer.current) clearTimeout(clipboardTimer.current)
+    if (clearTimer) clearTimeout(clearTimer)
 
-    // Auto-clear clipboard after timeout
-    clearTimer.current = setTimeout(() => {
-      navigator.clipboard.writeText('')
+    // Auto-clear clipboard after timeout; the browser refuses this while another window has focus
+    clearTimer = setTimeout(() => {
+      navigator.clipboard.writeText('').catch(() => undefined)
     }, COPY_CLEAR_TIMEOUT_MS)
   }, [])
 

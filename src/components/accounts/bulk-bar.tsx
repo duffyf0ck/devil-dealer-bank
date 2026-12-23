@@ -1,6 +1,6 @@
 'use client'
 
-import { Check, Copy, Trash2, X } from 'lucide-react'
+import { Check, Copy, ScanSearch, Trash2, X } from 'lucide-react'
 import type { Account, AccountStatus, Region, Tag } from '@/types'
 import { useCopy } from '@/hooks/use-copy'
 import { RANKS, REGIONS } from '@/lib/constants'
@@ -14,6 +14,7 @@ interface BulkBarProps {
   onRank: (rank: string) => void
   onRegion: (region: Region) => void
   onTag: (tag: Tag, add: boolean) => void
+  onRead: () => void
   onDelete: () => void
   onClear: () => void
 }
@@ -28,7 +29,7 @@ function ActionSelect({ label, children, onPick }: { label: string; children: Re
 }
 
 /** Seçili hesapların kategorisini tek seferde değiştirir. */
-export function BulkBar({ accounts, tags, onStatus, onRank, onRegion, onTag, onDelete, onClear }: BulkBarProps) {
+export function BulkBar({ accounts, tags, onStatus, onRank, onRegion, onTag, onRead, onDelete, onClear }: BulkBarProps) {
   const { copy, isCopied } = useCopy()
   const copied = isCopied('bulk')
   const wearsTag = (tag: Tag) => accounts.some(a => a.tags.some(t => t.id === tag.id))
@@ -58,6 +59,7 @@ export function BulkBar({ accounts, tags, onStatus, onRank, onRegion, onTag, onD
       <button type="button" className="ghost-btn" onClick={() => void copy(accounts.map(formatAccountForCopy).join('\n\n'), 'bulk')}>
         {copied ? <Check size={14} strokeWidth={3} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />} {copied ? 'Kopyalandı' : 'Bilgileri kopyala'}
       </button>
+      <button type="button" className="ghost-btn" onClick={onRead}><ScanSearch size={14} aria-hidden="true" /> İçeriği oku</button>
       <div className="ws-bulk-end">
         <button type="button" className="ghost-btn ghost-btn-pink" onClick={onDelete}><Trash2 size={14} aria-hidden="true" /> Sil</button>
         <button type="button" className="icon-btn" onClick={onClear} aria-label="Seçimi bırak" title="Seçimi bırak"><X size={15} aria-hidden="true" /></button>

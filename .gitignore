@@ -54,3 +54,6 @@ dev.log
 
 # panel gunlugu (koku logs/)
 logs/
+
+# hesap içerikleri: bu bilgisayarda kalır, commit edilmez
+/data/
