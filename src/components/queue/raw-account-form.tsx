@@ -5,7 +5,8 @@ import { X } from 'lucide-react'
 import { Field, REQUIRED_MESSAGE, focusField } from '@/components/workspace/form-field'
 
 const MAIL_DOMAIN = process.env.NEXT_PUBLIC_MAIL_DOMAIN || 'vinegarr.com'
-const DEFAULT_PASSWORD = 'SIFRE_KALDIRILDI'
+/** Genel şifre yalnızca yerel `.env.local` dosyasında durur; kaynak koda yazılmaz. */
+const DEFAULT_PASSWORD = process.env.NEXT_PUBLIC_DEFAULT_PASSWORD ?? ''
 const EMPTY = { username: '', password: '', current_email: '', current_email_password: '', target_password: DEFAULT_PASSWORD, notes: '' }
 type Values = typeof EMPTY
 

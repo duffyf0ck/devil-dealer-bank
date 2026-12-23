@@ -1,4 +1,4 @@
-# Sistem Haritası — v0.6.0
+# Sistem Haritası — v0.6.1
 
 Bu sistem iki ayrı süreçten oluşur ve ortak veri katmanı Supabase'dir:
 
@@ -78,7 +78,7 @@ tarayıcıda açar ve agent kuyruk döngüsünü aynı terminalde çalıştırı
 
 ## Doğrulama
 
-- Panel kontrolleri: `npm run typecheck`, `npm run lint`, `npm test` (221 test), `npm run build`.
+- Panel kontrolleri: `npm run typecheck`, `npm run lint`, `npm test` (224 test), `npm run build`.
 - Agent sağlığı: `agent/data/.heartbeat` dosyasının yaşı 20 sn'den küçük olmalıdır; panel `ram-bridge`
   bu kalp atışına bakar.
 - API sağlığı: `GET /api/riot-accounts/health` → `agentMode: true`, `driver.name: "agent"`.

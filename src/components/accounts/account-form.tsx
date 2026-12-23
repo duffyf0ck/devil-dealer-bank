@@ -9,7 +9,8 @@ import { Field, REQUIRED_MESSAGE, focusField } from '@/components/workspace/form
 import { SkinPicker } from './skin-picker'
 import { TagPicker } from './tag-editor'
 
-const DEFAULT_PASSWORD = 'SIFRE_KALDIRILDI'
+/** Genel şifre yalnızca yerel `.env.local` dosyasında durur; kaynak koda yazılmaz. */
+const DEFAULT_PASSWORD = process.env.NEXT_PUBLIC_DEFAULT_PASSWORD ?? ''
 
 interface FormValues {
   account_code: string
@@ -142,7 +143,7 @@ export function AccountForm({ account, suggestedCode, tags, onCreateTag, onDirty
           <div className="ws-fields">
             {requiredField('Kullanıcı adı', 'username')}
             {requiredField('Şifre', 'password', undefined, (
-              <button type="button" className="ws-link" onClick={() => set('password', DEFAULT_PASSWORD)}>Genel şifreyi yaz</button>
+              DEFAULT_PASSWORD ? <button type="button" className="ws-link" onClick={() => set('password', DEFAULT_PASSWORD)}>Genel şifreyi yaz</button> : null
             ))}
             {requiredField('Mail', 'email', { inputMode: 'email' })}
             {requiredField('Mail şifresi', 'email_password')}

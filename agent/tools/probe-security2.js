@@ -7,7 +7,7 @@ const { chromium } = require('patchright')
 const profileId = (u) => crypto.createHash('sha1').update(String(u).toLowerCase()).digest('hex').slice(0, 16)
 
 ;(async () => {
-  const user = process.argv[2] || 'ornekhesap'
+  const user = process.argv[2] || process.env.PROBE_USER
   const dir = path.join(__dirname, '..', 'data', 'profile', profileId(user))
   const ctx = await chromium.launchPersistentContext(dir, {
     channel: 'chrome', headless: false, viewport: null,

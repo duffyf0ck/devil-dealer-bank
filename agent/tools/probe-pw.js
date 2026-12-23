@@ -8,7 +8,7 @@ const { updateAccount } = require('../lib/account-update')
 const profileId = (u) => crypto.createHash('sha1').update(String(u).toLowerCase()).digest('hex').slice(0, 16)
 
 ;(async () => {
-  const user = process.argv[2] || 'ornekhesap'
+  const user = process.argv[2] || process.env.PROBE_USER
   const dir = path.join(__dirname, '..', 'data', 'profile', profileId(user))
   const ctx = await chromium.launchPersistentContext(dir, {
     channel: 'chrome', headless: false, viewport: null,
@@ -21,7 +21,7 @@ const profileId = (u) => crypto.createHash('sha1').update(String(u).toLowerCase(
   await page.waitForTimeout(2500)
 
   // Yanlis mevcut sifreyle calistir: akis kaydet'e kadar gitsin ama sifre degismesin.
-  const it = { username: user, password: 'YanlisMevcutSifre.1', mail: null, new_email: null, new_email_password: null, target_password: 'SIFRE_KALDIRILDI' }
+  const it = { username: user, password: 'YanlisMevcutSifre.1', mail: null, new_email: null, new_email_password: null, target_password: process.env.QUEUE_TARGET_PASSWORD }
   try {
     const changed = await updateAccount(ctx, page, it, 'probe-pw')
     console.log('changed=', changed)

@@ -4,6 +4,7 @@ import { createRiotAmHandlers, type RiotAmHandlers, type RouteParams } from '../
 import { SESSION_COOKIE_NAME } from '../../config/constants'
 import { createCredentialCipher, type CredentialCipher } from '../../crypto/cipher'
 import type { AuthContext } from '../../domain/types'
+import type { RawQueueRepository } from '../../repositories/raw-queue.repository'
 import { createLogger, type Logger } from '../../infra/logger'
 import type { EmailProvider } from '../../providers/email/EmailProvider'
 import { MockEmailProvider } from '../../providers/email/mock.provider'
@@ -27,6 +28,8 @@ export interface HarnessOptions {
   localOperator?: LocalOperator | null
   /** Replaces the post-login reference hook (services/after-login.ts). */
   afterLogin?: AfterLoginHook
+  /** Agent queue; when set the module runs in agent mode. */
+  queue?: RawQueueRepository
 }
 
 export interface Harness {
@@ -72,6 +75,8 @@ export function createHarness(options: HarnessOptions = {}): Harness {
     driver,
     localOperator: options.localOperator ?? null,
     afterLogin: options.afterLogin,
+    queue: options.queue ?? null,
+    agentMode: options.queue !== undefined,
   })
 
   let recovered: Promise<void> | null = null

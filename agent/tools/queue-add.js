@@ -11,6 +11,8 @@ const a = process.argv.slice(2)
 const arg = (k) => (a.includes(k) ? a[a.indexOf(k) + 1] : null)
 const u = arg('--user'), p = arg('--pass'), m = arg('--mail'), mp = arg('--mailpass')
 if (!u || !p || !m || !mp) { console.error('--user --pass --mail --mailpass gerekli'); process.exit(1) }
+const targetPassword = process.env.DEFAULT_TARGET_PASSWORD || process.env.QUEUE_TARGET_PASSWORD
+if (!targetPassword) { console.error('agent/.env icinde QUEUE_TARGET_PASSWORD tanimli degil'); process.exit(1) }
 const noLogin = a.includes('--no-login')
 const keepOpen = a.includes('--exit') ? false : true // --keep-open zaten varsayilan
 
@@ -20,7 +22,7 @@ async function main() {
   if (!dup.error && dup.data && dup.data.length) { console.log('zaten kuyrukta:', u, '|', dup.data[0].status, '| id:', dup.data[0].id); process.exit(0) }
   const { data, error } = await db.sb.from('raw_accounts').insert({
     username: u, password: p, current_email: m, current_email_password: mp,
-    target_password: process.env.DEFAULT_TARGET_PASSWORD || 'SIFRE_KALDIRILDI',
+    target_password: targetPassword,
     totp_secret: arg('--totp') || null, notes: arg('--notes') || null, status: 'pending'
   }).select('id,username,status').single()
   if (error) { console.error('EKLEME HATASI:', error.message); process.exit(1) }

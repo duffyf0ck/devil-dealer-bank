@@ -7,6 +7,8 @@
 require('dotenv').config({ path: require('path').join(__dirname, '..', '.env') })
 const db = require('../lib/db')
 const dry = process.argv.includes('--dry')
+const targetPassword = process.env.DEFAULT_TARGET_PASSWORD || process.env.QUEUE_TARGET_PASSWORD
+if (!targetPassword) { console.error('agent/.env icinde QUEUE_TARGET_PASSWORD tanimli degil'); process.exit(1) }
 
 async function main() {
   const text = require('fs').readFileSync(0, 'utf8')
@@ -33,7 +35,7 @@ async function main() {
     seen.add(k)
     if (dry) { added++; continue }
     const { error: e } = await db.sb.from('raw_accounts').insert({
-      ...r, target_password: process.env.DEFAULT_TARGET_PASSWORD || 'SIFRE_KALDIRILDI', status: 'pending'
+      ...r, target_password: targetPassword, status: 'pending'
     })
     if (e) { console.error('EKLEME HATASI', r.username + ':', e.message); continue }
     added++

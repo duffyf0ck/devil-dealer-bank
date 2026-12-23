@@ -8,9 +8,9 @@ const { updateAccount } = require('../lib/account-update')
 const profileId = (u) => crypto.createHash('sha1').update(String(u).toLowerCase()).digest('hex').slice(0, 16)
 
 ;(async () => {
-  const user = process.argv[2] || 'ornekhesap'
-  const cur = process.argv[3] || 'ESKI_SIFRE_KALDIRILDI'
-  const tgt = process.argv[4] || 'SIFRE_KALDIRILDI'
+  const user = process.argv[2] || process.env.PROBE_USER
+  const cur = process.argv[3] || process.env.PROBE_CURRENT_PASSWORD
+  const tgt = process.argv[4] || process.env.QUEUE_TARGET_PASSWORD
   const dir = path.join(__dirname, '..', 'data', 'profile', profileId(user))
   const ctx = await chromium.launchPersistentContext(dir, {
     channel: 'chrome', headless: false, viewport: null,

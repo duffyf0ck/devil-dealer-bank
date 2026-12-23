@@ -600,6 +600,10 @@ export class OperationOrchestrator {
 
     // Aynı hesap için bekleyen/işlenen satır varsa onu yeniden kullan (işlem yeniden başlatıldıysa).
     const active = await queue.findActiveByUsername(account.riotUsername)
+    const targetPassword = process.env.RIOT_AM_TARGET_PASSWORD || process.env.NEXT_PUBLIC_DEFAULT_PASSWORD
+    if (active === null && !targetPassword) {
+      throw new RiotAmError('VALIDATION_ERROR', 'Yeni şifre tanımlı değil: .env.local dosyasına NEXT_PUBLIC_DEFAULT_PASSWORD ekleyip paneli yeniden derleyin.')
+    }
     const rawId = active !== null
       ? active.id
       : await queue.enqueue({
@@ -607,7 +611,7 @@ export class OperationOrchestrator {
           password,
           mail: email,
           mailpass: mailPassword,
-          targetPassword: process.env.RIOT_AM_TARGET_PASSWORD || 'SIFRE_KALDIRILDI',
+          targetPassword: targetPassword ?? '',
           notes: `ram:${op.id}`,
         })
     const marker: OperationInflight = `agent:${rawId}`

@@ -1,4 +1,4 @@
-# Devil Dealer Bank — v0.6.0
+# Devil Dealer Bank — v0.6.1
 
 Yerel, tek operatörlü Riot Games hesap stok paneli ve Riot Account Manager (RAM) arayüzü.
 Riot oturum açma, e-posta doğrulama kodu (2FA) ve hesap bilgisi güncelleme adımları ayrı bir
@@ -42,6 +42,9 @@ cp .env.example .env.local          # Supabase URL/anahtarları, RIOT_AM_ENCRYPT
 cp agent/.env.example agent/.env    # SUPABASE_URL/KEY (service key), captcha anahtarları (opsiyonel), GMAIL_APP_PASSWORD
 ```
 
+Varsayılan yeni şifre kaynak kodda tutulmaz: panel için `.env.local` içinde `NEXT_PUBLIC_DEFAULT_PASSWORD`, kuyruk araçları için
+`agent/.env` içinde `QUEUE_TARGET_PASSWORD`. Panel değeri derleme sırasında okur; değiştirince `npm run build` gerekir.
+
 Supabase'de bir kez çalıştırılacak SQL'ler:
 
 - `supabase/schema.sql`
@@ -80,7 +83,7 @@ Panel: `GET /api/riot-accounts/health` → `agentMode: true`, `driver.name: "age
 | Komut | Ne yapar |
 |---|---|
 | `npm run dev` | Panel (port 3000) |
-| `npm run typecheck` / `npm run lint` / `npm test` / `npm run build` | Panel kontrolleri (221 test) |
+| `npm run typecheck` / `npm run lint` / `npm test` / `npm run build` | Panel kontrolleri (224 test) |
 | `cd agent && npm run listen` | Kuyruk döngüsü (`riot-login.js --loop`) |
 | `cd agent && npm start` | En eski bekleyen satırı işle, pencerede bekle (`--exit` ile kapan) |
 | `cd agent && npm run login -- --user U --pass P --mail M --mailpass MP` | Tek hesap girişi (kuyruğa dokunmaz) |
