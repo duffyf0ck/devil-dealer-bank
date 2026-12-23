@@ -10,6 +10,7 @@ import { useMediaQuery } from '@/hooks/use-media-query'
 import { useNow } from '@/hooks/use-now'
 import { useStoredChoice } from '@/hooks/use-stored-choice'
 import { useTags } from '@/hooks/use-tags'
+import { isRamBusy } from '@/lib/ram-labels'
 import {
   FACET_KEYS, FACET_TITLES, GROUPINGS, SORTS, STATUS_LABELS, STATUS_ORDER, activeFacetCount, buildIndex, countStatuses, emptyFilters,
   facetLabel, facetOptions, filterAccounts, filtersFromQuery, filtersToQuery, formatProfit, formatUsd, groupAccounts, nextAccountCode,
@@ -37,7 +38,7 @@ const EMPTY_NOUN: Partial<Record<FacetKey, string>> = { rank: "rank'ı", region:
 
 export function AccountsScreen() {
   const { tags, createTag, renameTag, deleteTag } = useTags()
-  const { accounts, loading, error, ram, reload, update, startRam } = useAccounts(tags)
+  const { accounts, loading, error, ram, reload, update, remove, startRam } = useAccounts(tags)
   const now = useNow()
 
   const query = useSearchParams().toString()
@@ -108,6 +109,27 @@ export function AccountsScreen() {
       const ids = a.tags.map(t => t.id)
       return { id: a.id, patch: { tag_ids: add ? [...ids, tag.id] : ids.filter(id => id !== tag.id) } }
     }), n => `${n} hesap: ${tag.tag_name} ${add ? 'eklendi' : 'çıkarıldı'}`)
+  }
+
+  /** Agent'ın o an giriş yaptığı hesap silinmez; işlem bitince silinebilir. */
+  const deleteAccounts = (targets: Account[]) => {
+    const free = targets.filter(a => !isRamBusy(ram[a.id]))
+    const busy = targets.length - free.length
+    if (free.length === 0) {
+      toast.error('Silinmedi', { description: 'RAM işlemi sürüyor. İşlem bitince ya da iptal edilince silebilirsin.' })
+      return
+    }
+    const shown = free.slice(0, 8).map(a => `${a.account_code}  ${a.username} (${STATUS_LABELS[a.status].toLocaleLowerCase('tr')})`)
+    const question = [
+      free.length === 1 ? 'Bu hesap silinsin mi?' : `${free.length} hesap silinsin mi?`, '', ...shown,
+      ...(free.length > shown.length ? [`ve ${free.length - shown.length} hesap daha`] : []),
+      ...(busy > 0 ? ['', `RAM işlemi süren ${busy} hesap silinmeyecek.`] : []),
+    ].join('\n')
+    if (!window.confirm(question)) return
+    const ids = free.map(a => a.id)
+    if (panelAccount && ids.includes(panelAccount.id)) { formDirty.current = false; setPanel(null) }
+    select(ids, false)
+    void remove(ids)
   }
 
   const removeTag = async (tag: Tag) => {
@@ -220,7 +242,7 @@ export function AccountsScreen() {
           ) : null}
 
           {chosen.length > 0 ? (
-            <BulkBar accounts={chosen} tags={tags} onTag={tagChosen} onClear={() => setSelected(new Set())}
+            <BulkBar accounts={chosen} tags={tags} onTag={tagChosen} onDelete={() => deleteAccounts(chosen)} onClear={() => setSelected(new Set())}
               onStatus={s => { const at = new Date().toISOString(); patchChosen(() => statusPatch(s, at), STATUS_LABELS[s].toLocaleLowerCase('tr')) }}
               onRank={rank => patchChosen(() => ({ rank }), `rank ${rank}`)}
               onRegion={region => patchChosen(() => ({ region }), `bölge ${region}`)} />
@@ -234,7 +256,7 @@ export function AccountsScreen() {
               onClose={closePanel} onEdit={() => openPanel({ kind: 'edit', id: panelAccount.id })}
               onStatus={status => changeStatus(panelAccount, status)}
               onPatch={(patch, message) => void update([{ id: panelAccount.id, patch }], () => `${panelAccount.username}: ${message}`)}
-              onCreateTag={createTag} onStartRam={() => void startRam(panelAccount.id)} />
+              onCreateTag={createTag} onStartRam={() => void startRam(panelAccount.id)} onDelete={() => deleteAccounts([panelAccount])} />
           ) : null}
           {panel?.kind === 'create' || (panel?.kind === 'edit' && panelAccount) ? (
             <AccountForm key={panelAccount?.id ?? 'new'} account={panelAccount} suggestedCode={nextAccountCode(accounts)} tags={tags}

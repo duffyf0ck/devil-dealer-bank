@@ -56,3 +56,5 @@ export const RANK_TIER_COLORS: Record<string, string> = {
 export const COPY_CLEAR_TIMEOUT_MS = 60_000
 export const PASSWORD_REVEAL_TIMEOUT_MS = 10_000
 export const UNDO_TIMEOUT_MS = 5_000
+/** Silmeyi geri almak için daha uzun süre. */
+export const DELETE_UNDO_TIMEOUT_MS = 12_000

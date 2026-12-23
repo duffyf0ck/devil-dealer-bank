@@ -1,6 +1,6 @@
 'use client'
 
-import { Pencil, X } from 'lucide-react'
+import { Pencil, Trash2, X } from 'lucide-react'
 import type { Account, AccountStatus, Tag } from '@/types'
 import type { AccountPatch } from '@/hooks/use-accounts'
 import { RANKS, REGIONS } from '@/lib/constants'
@@ -21,6 +21,7 @@ interface AccountDetailProps {
   onPatch: (patch: AccountPatch, message: string) => void
   onCreateTag: (name: string) => Promise<Tag | null>
   onStartRam: () => void
+  onDelete: () => void
 }
 
 const addedOn = (iso: string) => new Date(iso).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' })
@@ -28,7 +29,7 @@ const addedOn = (iso: string) => new Date(iso).toLocaleDateString('tr-TR', { day
 /** Listede olmayan eski değer ("Immortal 2") seçenek olarak korunur. */
 const withCurrent = (values: readonly string[], current: string) => (values.includes(current) ? values : [current, ...values])
 
-export function AccountDetail({ account, tags, ramStatus, onClose, onEdit, onStatus, onPatch, onCreateTag, onStartRam }: AccountDetailProps) {
+export function AccountDetail({ account, tags, ramStatus, onClose, onEdit, onStatus, onPatch, onCreateTag, onStartRam, onDelete }: AccountDetailProps) {
   const extras = [
     `Seviye ${account.level}`,
     account.vp_balance > 0 ? `${account.vp_balance.toLocaleString('tr-TR')} VP` : null,
@@ -103,6 +104,10 @@ export function AccountDetail({ account, tags, ramStatus, onClose, onEdit, onSta
         {account.notes ? <section><h3>Not</h3><p className="ws-note">{account.notes}</p></section> : null}
 
         <DeliverySection accountId={account.id} username={account.username} />
+
+        <section>
+          <button type="button" className="ghost-btn ghost-btn-pink ws-delete" onClick={onDelete}><Trash2 size={14} aria-hidden="true" /> Hesabı sil</button>
+        </section>
       </div>
 
       <footer className="ws-panel-foot"><StatusActions status={account.status} onChange={onStatus} /></footer>

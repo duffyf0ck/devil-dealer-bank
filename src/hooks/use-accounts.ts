@@ -1,9 +1,9 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import type { Account, Tag } from '@/types'
-import { UNDO_TIMEOUT_MS } from '@/lib/constants'
+import { DELETE_UNDO_TIMEOUT_MS, UNDO_TIMEOUT_MS } from '@/lib/constants'
 
 /** Kısmi güncelleme. Etiketler `tag_ids` ile gider; sunucu bağları baştan yazar. */
 export type AccountPatch = Partial<Omit<Account, 'id' | 'tags' | 'skins' | 'profit_usd'>> & { tag_ids?: string[] }
@@ -37,14 +37,16 @@ export interface AccountChange {
 }
 
 export function useAccounts(tags: Tag[]) {
-  const [accounts, setAccounts] = useState<Account[]>([])
+  /** Bu oturumda silinenler `deleted_at` ile burada kalır ki "Geri al" çalışsın; ekrana verilmez. */
+  const [rows, setAccounts] = useState<Account[]>([])
+  const accounts = useMemo(() => rows.filter(a => !a.deleted_at), [rows])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [ram, setRam] = useState<Record<string, string>>({})
   const latest = useRef<Account[]>([])
   const openOps = useRef<string[]>([])
 
-  useEffect(() => { latest.current = accounts }, [accounts])
+  useEffect(() => { latest.current = rows }, [rows])
 
   const reload = useCallback(async () => {
     try {
@@ -52,7 +54,9 @@ export function useAccounts(tags: Tag[]) {
       if (!res.ok) throw new Error(await readError(res, `Sunucu ${res.status} döndürdü`))
       const data: unknown = await res.json()
       if (!Array.isArray(data)) throw new Error('Beklenmeyen yanıt')
-      setAccounts((data as Account[]).filter(a => !a.deleted_at))
+      const live = data as Account[]
+      const ids = new Set(live.map(a => a.id))
+      setAccounts(prev => [...live, ...prev.filter(a => a.deleted_at && !ids.has(a.id))])
       setError(null)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Bağlantı kurulamadı')
@@ -118,14 +122,20 @@ export function useAccounts(tags: Tag[]) {
     return undo
   }, [tags])
 
-  const update = useCallback(async (changes: AccountChange[], message: (count: number) => string) => {
+  const update = useCallback(async (changes: AccountChange[], message: (count: number) => string, undoMs = UNDO_TIMEOUT_MS) => {
     const undo = await send(changes)
     if (undo.length === 0) return
     toast.success(message(undo.length), {
-      duration: UNDO_TIMEOUT_MS,
+      duration: undoMs,
       action: { label: 'Geri al', onClick: () => { void send(undo) } },
     })
   }, [send])
+
+  /** Satır veritabanında kalır, yalnızca `deleted_at` ile listeden çıkar. */
+  const remove = useCallback((ids: string[]) => {
+    const deleted_at = new Date().toISOString()
+    return update(ids.map(id => ({ id, patch: { deleted_at } })), n => `${n} hesap silindi`, DELETE_UNDO_TIMEOUT_MS)
+  }, [update])
 
   const startRam = useCallback(async (id: string) => {
     setRam(prev => ({ ...prev, [id]: 'PENDING' }))
@@ -138,5 +148,5 @@ export function useAccounts(tags: Tag[]) {
     setTimeout(() => { void loadRam() }, 1200)
   }, [loadRam])
 
-  return { accounts, loading, error, ram, reload, update, startRam }
+  return { accounts, loading, error, ram, reload, update, remove, startRam }
 }

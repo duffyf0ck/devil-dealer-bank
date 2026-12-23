@@ -1,4 +1,4 @@
-# Devil Dealer Bank — v0.6.1
+# Devil Dealer Bank — v0.6.2
 
 Yerel, tek operatörlü Riot Games hesap stok paneli ve Riot Account Manager (RAM) arayüzü.
 Riot oturum açma, e-posta doğrulama kodu (2FA) ve hesap bilgisi güncelleme adımları ayrı bir
@@ -95,7 +95,8 @@ Panel: `GET /api/riot-accounts/health` → `agentMode: true`, `driver.name: "age
 - **Hesaplar (`/`)**: solda kategoriler (kontrol gerekli, rank, bölge, mail, etiket, özellik), üstte durum sekmeleri,
   ortada gruplanmış liste ya da kart görünümü, sağda hesap ayrıntısı. Aynı kategoride birden çok seçim "veya",
   farklı kategoriler "ve" ile birleşir; seçim adres çubuğunda durur. Satırlar işaretlenince durum, rank, bölge ve
-  etiket toplu değişir, bildirimdeki **Geri al** ile dönülür.
+  etiket toplu değişir ya da hesaplar silinir, bildirimdeki **Geri al** ile dönülür. Silinen hesap listeden çıkar ama
+  veritabanında `deleted_at` ile durur ve kodunu tutar; yeni hesap sıradaki boş kodu alır.
 - **Agent kuyruğu (`/kuyruk`)**: ham hesaplar durum, hata nedeni, mail ve güne göre süzülür ve gruplanır.
 - **Riot Account Manager (`/riot-accounts`)**: RAM hesapları ve işlem akışı.
 

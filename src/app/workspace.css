@@ -404,7 +404,10 @@ li.ws-row[data-status="sold"]:not(:hover, [data-active], [data-selected]) :is(.w
 .ws-bulk strong { margin-right: 8px; font-weight: 600; white-space: nowrap; }
 .ws-bulk-select { height: 34px; padding-left: 12px; border: 1px solid var(--dim-fg); border-radius: var(--radius); background-color: transparent; color: var(--text); font: inherit; }
 .ws-bulk .ghost-btn { height: 34px; color: var(--text); border-color: var(--dim-fg); }
-.ws-bulk .icon-btn { margin-left: auto; border-color: transparent; }
+.ws-bulk .icon-btn { border-color: transparent; }
+.ws-bulk .ghost-btn-pink, .ws-delete { color: #FB7185; border-color: rgba(244, 63, 94, 0.45); }
+.ws-bulk .ghost-btn-pink:hover, .ws-delete:hover { color: #FB7185; border-color: var(--pink); background: rgba(244, 63, 94, 0.12); }
+.ws-bulk-end { margin-left: auto; display: flex; align-items: center; gap: 8px; }
 
 /* ── Durumlar: yükleniyor, boş, hata ── */
 .ws-skel-row { display: flex; align-items: center; gap: 24px; min-height: 52px; padding: 0 16px; border-top: 1px solid var(--border); }

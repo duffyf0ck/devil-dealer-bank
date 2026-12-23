@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { getSupabase } from '@/lib/supabase-server'
 import { MOCK_ACCOUNTS } from '@/lib/mock-data'
 import { RANKS } from '@/lib/constants'
+import { nextAccountCode } from '@/lib/account-view'
 
 export const dynamic = 'force-dynamic'
 
@@ -39,10 +40,10 @@ export async function POST(request: Request) {
   const rankEntry = RANKS.find(r => r.value === body.rank)
 
   // Insert account row
-  const { data: account, error: accErr } = await sb
+  const insert = (account_code: string) => sb
     .from('accounts')
     .insert({
-      account_code:  body.account_code,
+      account_code,
       username:      body.username,
       password:      body.password,
       email:         body.email,
@@ -60,6 +61,16 @@ export async function POST(request: Request) {
     })
     .select()
     .single()
+
+  let { data: account, error: accErr } = await insert(body.account_code)
+
+  // Kod tekildir ve silinen hesap kodunu tutar. Çakışan satır silinmişse sıradaki boş kodla ekle.
+  if (accErr?.code === '23505') {
+    const { data: codes } = await sb.from('accounts').select('account_code, deleted_at')
+    const holder = codes?.find(a => a.account_code === body.account_code)
+    if (codes && holder?.deleted_at) ({ data: account, error: accErr } = await insert(nextAccountCode(codes)))
+    else if (holder) return NextResponse.json({ error: `${body.account_code} kodu başka bir hesapta kullanılıyor` }, { status: 409 })
+  }
 
   if (accErr) {
     console.error('[POST /api/accounts] account insert', accErr)

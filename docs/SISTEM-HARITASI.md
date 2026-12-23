@@ -1,4 +1,4 @@
-# Sistem Haritası — v0.6.1
+# Sistem Haritası — v0.6.2
 
 Bu sistem iki ayrı süreçten oluşur ve ortak veri katmanı Supabase'dir:
 
