@@ -47,7 +47,7 @@ export function SubmitCodeDialog({ operation, manualEmail, onClose, onSubmitted 
       onOpenChange={next => {
         if (!next && !busy) onClose()
       }}
-      title="RIOT DOĞRULAMA KODU"
+      title="Riot doğrulama kodu"
       description={
         manualEmail
           ? 'Riot’un gönderdiği kodu kendi gelen kutunuzdan (mevcut veya yeni adres) alıp girin; sistem kodu açık Riot penceresine yazar.'
@@ -76,10 +76,10 @@ export function SubmitCodeDialog({ operation, manualEmail, onClose, onSubmitted 
 
         <div className="flex gap-2">
           <button type="button" className="ghost-btn flex-1" onClick={onClose} disabled={busy}>
-            VAZGEÇ
+            Vazgeç
           </button>
           <button type="submit" className="flame-btn-small flex-1" disabled={busy} style={{ padding: '10px 14px' }}>
-            {busy ? 'GİRİLİYOR…' : 'KODU GİR'}
+            {busy ? 'Giriliyor…' : 'Kodu gir'}
           </button>
         </div>
       </form>

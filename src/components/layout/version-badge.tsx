@@ -25,14 +25,10 @@ export function VersionBadge() {
     .join(' · ')
 
   return (
-    <span
-      title={title}
-      aria-label={title}
-      style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontFamily: 'var(--font-mono)', fontSize: '10px', letterSpacing: '0.06em', textTransform: 'none' }}
-    >
-      <span style={{ color: 'var(--gold)', fontWeight: 600 }}>v{VERSION}</span>
-      {source ? <span style={{ color: 'var(--mid-fg)' }}>{source}</span> : null}
-      {DIRTY ? <span style={{ color: 'var(--pink)' }}>+değişiklik</span> : null}
+    <span title={title} aria-label={title} className="ws-version">
+      <b>v{VERSION}</b>
+      {source ? <span>{source}</span> : null}
+      {DIRTY ? <span data-dirty>+değişiklik</span> : null}
     </span>
   )
 }

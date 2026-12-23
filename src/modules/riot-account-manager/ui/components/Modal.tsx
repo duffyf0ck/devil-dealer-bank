@@ -26,15 +26,15 @@ export function Modal({ open, onOpenChange, title, description, accent = 'var(--
           background: 'var(--card)',
           border: '1px solid var(--border)',
           borderRadius: 8,
-          boxShadow: `0 0 40px rgba(139,92,246,0.12), inset 2px 0 0 ${accent}`,
+          boxShadow: '0 16px 48px rgba(0, 0, 0, 0.6)',
           maxHeight: '90vh',
           overflowY: 'auto',
           color: 'var(--text)',
         }}
       >
         <DialogTitle
-          className="font-pixel"
-          style={{ fontSize: 9, letterSpacing: '0.12em', color: accent, lineHeight: 1.6, paddingRight: 32 }}
+          className="font-mono"
+          style={{ fontSize: 15, fontWeight: 600, color: accent === 'var(--purple)' ? 'var(--text)' : accent, lineHeight: 1.4, paddingRight: 32 }}
         >
           {title}
         </DialogTitle>
@@ -57,7 +57,7 @@ export function FieldLabel({ htmlFor, children }: { htmlFor?: string; children: 
     <label
       htmlFor={htmlFor}
       className="font-mono"
-      style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.1em', color: 'var(--mid-fg)', textTransform: 'uppercase' }}
+      style={{ fontSize: 11, fontWeight: 600, color: 'var(--mid-fg)' }}
     >
       {children}
     </label>
@@ -71,7 +71,7 @@ export function InlineError({ message, id }: { message: string | null | undefine
       id={id}
       role="alert"
       className="font-mono"
-      style={{ fontSize: 11, fontWeight: 600, color: 'var(--pink)', letterSpacing: '0.04em', lineHeight: 1.5 }}
+      style={{ fontSize: 11, fontWeight: 600, color: 'var(--pink)', lineHeight: 1.5 }}
     >
       {message}
     </p>
@@ -92,7 +92,6 @@ export function Notice({
       role="note"
       style={{
         border: `1px solid ${tone}`,
-        borderLeftWidth: 3,
         borderRadius: 'var(--radius)',
         background: 'var(--card)',
         padding: '10px 12px',
@@ -103,7 +102,7 @@ export function Notice({
       }}
     >
       {title ? (
-        <div style={{ color: tone, fontWeight: 700, letterSpacing: '0.06em', marginBottom: 4 }}>{title}</div>
+        <div style={{ color: tone, fontWeight: 700, marginBottom: 4 }}>{title}</div>
       ) : null}
       {children}
     </div>

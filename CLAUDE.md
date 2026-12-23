@@ -26,7 +26,7 @@ varsa otomatik, yoksa pencere öne gelir, operatör çözer) → IMAP 2FA → ma
 Modül 2,5 sn'de bir `raw_accounts` durumunu okuyup işlemi ilerletir (captcha anında `VERIFICATION_REQUIRED`),
 sonunda `COMPLETED` yapar. **Agent hiçbir kuyruk satırında `accounts` tablosuna otomatik stok kartı açmaz**;
 RAM hesapları ile banka stok kartları ayrı kategorilerdir. Aynı kullanıcı adından tek kart varsa satırın
-`result_account_id` alanı o karta bağlanır; yeni kart panelden `+ YENİ HESAP` ile elle eklenir.
+`result_account_id` alanı o karta bağlanır; yeni kart panelden `+ Yeni hesap` ile elle eklenir.
 
 Kurallar:
 - Panel `agent/` dosyalarına import ile bağlanmaz; süreçler arası tek veri bağı Supabase'dir (`raw_accounts` kuyruğu ve RAM tabloları). İki taraf ayrı süreçtir.

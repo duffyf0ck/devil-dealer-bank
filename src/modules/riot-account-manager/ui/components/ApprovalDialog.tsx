@@ -25,7 +25,7 @@ function ChangeRow({ label, from, to }: { label: string; from: string; to: strin
       className="grid gap-2 items-center font-mono"
       style={{ gridTemplateColumns: '72px minmax(0,1fr) 16px minmax(0,1fr)', fontSize: 12 }}
     >
-      <span style={{ color: 'var(--mid-fg)', fontSize: 11, letterSpacing: '0.08em', textTransform: 'uppercase' }}>{label}</span>
+      <span style={{ color: 'var(--mid-fg)', fontSize: 11 }}>{label}</span>
       <span style={{ color: 'var(--text-dim)', overflowWrap: 'anywhere' }}>{from}</span>
       <ArrowRight size={12} aria-label="değişecek" style={{ color: 'var(--purple)' }} />
       <span style={{ color: 'var(--text)', overflowWrap: 'anywhere' }}>{to}</span>
@@ -61,7 +61,7 @@ export function ApprovalDialog({ account, operation, providerIsMock, manualEmail
       onOpenChange={next => {
         if (!next && !busy) onClose()
       }}
-      title="PLANLANAN DEĞİŞİKLİKLER"
+      title="Planlanan değişiklikler"
       description="Onay vermeden Riot hesabında hiçbir şey değişmez. Değişiklikleri Riot’un resmi sayfasında siz uygularsınız; sistem her adımı doğrulamadan başarılı saymaz."
     >
       <form onSubmit={submit} className="flex flex-col gap-3">
@@ -117,7 +117,7 @@ export function ApprovalDialog({ account, operation, providerIsMock, manualEmail
         </ol>
 
         {providerIsMock && !manualEmail ? (
-          <Notice tone="var(--gold)" title="MOCK SAĞLAYICI">
+          <Notice tone="var(--gold)" title="Mock sağlayıcı">
             Bu adres posta alamaz; sunucu onayı reddedecek. Gerçek bir e-posta sağlayıcısı yapılandırılmalı.
           </Notice>
         ) : null}
@@ -143,10 +143,10 @@ export function ApprovalDialog({ account, operation, providerIsMock, manualEmail
 
         <div className="flex gap-2">
           <button type="button" className="ghost-btn flex-1" onClick={onClose} disabled={busy}>
-            VAZGEÇ
+            Vazgeç
           </button>
           <button type="submit" className="flame-btn-small flex-1" disabled={!matches || busy} style={{ padding: '10px 14px' }}>
-            {busy ? 'ONAYLANIYOR…' : 'DEĞİŞİKLİKLERİ ONAYLA'}
+            {busy ? 'Onaylanıyor…' : 'Değişiklikleri onayla'}
           </button>
         </div>
       </form>

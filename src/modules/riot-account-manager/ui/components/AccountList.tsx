@@ -46,11 +46,11 @@ export function AccountList({
           <RefreshCw size={12} className={refreshing ? 'animate-spin' : undefined} aria-hidden="true" />
         </button>
         <button type="button" className="flame-btn-small" onClick={onAdd}>
-          <Plus size={12} strokeWidth={2.5} aria-hidden="true" /> HESAP EKLE
+          <Plus size={12} strokeWidth={2.5} aria-hidden="true" /> Hesap ekle
         </button>
       </div>
 
-      {error ? <Notice tone="var(--pink)" title="LİSTE ALINAMADI">{describeError(error)}</Notice> : null}
+      {error ? <Notice tone="var(--pink)" title="Liste alınamadı">{describeError(error)}</Notice> : null}
 
       {loading ? (
         <div className="flex flex-col gap-2" aria-busy="true" aria-label="Hesaplar yükleniyor">
@@ -67,7 +67,7 @@ export function AccountList({
           <div className="s">Yönetmek istediğiniz kendi Riot hesabınızı ekleyin.</div>
           <div className="actions">
             <button type="button" className="ghost-btn" onClick={onAdd}>
-              <Plus size={12} aria-hidden="true" /> İLK HESABI EKLE
+              <Plus size={12} aria-hidden="true" /> İlk hesabı ekle
             </button>
           </div>
         </div>
@@ -85,7 +85,6 @@ export function AccountList({
                   style={{
                     background: selected ? 'var(--card-hover)' : 'var(--card)',
                     border: `1px solid ${selected ? 'var(--purple)' : 'var(--border)'}`,
-                    boxShadow: selected ? 'inset 2px 0 0 var(--purple)' : undefined,
                     padding: '12px 14px',
                     display: 'flex',
                     flexDirection: 'column',
@@ -99,7 +98,7 @@ export function AccountList({
                     >
                       {account.riotUsername}
                     </span>
-                    <span className="font-mono" style={{ fontSize: 10, color: 'var(--mid-fg)', letterSpacing: '0.1em' }}>
+                    <span className="font-mono" style={{ fontSize: 12, color: 'var(--mid-fg)' }}>
                       {account.region}
                     </span>
                     <span style={{ flex: 1 }} />
@@ -118,7 +117,7 @@ export function AccountList({
                       <span className="font-mono" style={{ fontSize: 11, color: 'var(--text-dim)' }}>
                         {account.currentEmailHint}
                         {' '}
-                        <span style={{ color: mailServiceInfo(mailServiceOf(account.currentEmailHint)).color, fontSize: 10, fontWeight: 600, letterSpacing: '0.08em' }}>
+                        <span style={{ color: mailServiceInfo(mailServiceOf(account.currentEmailHint)).color, fontSize: 12, fontWeight: 600 }}>
                           {mailServiceInfo(mailServiceOf(account.currentEmailHint)).label}
                         </span>
                       </span>

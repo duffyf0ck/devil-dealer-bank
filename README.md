@@ -1,4 +1,4 @@
-# Devil Dealer Bank — v0.5.0
+# Devil Dealer Bank — v0.6.0
 
 Yerel, tek operatörlü Riot Games hesap stok paneli ve Riot Account Manager (RAM) arayüzü.
 Riot oturum açma, e-posta doğrulama kodu (2FA) ve hesap bilgisi güncelleme adımları ayrı bir
@@ -22,7 +22,7 @@ Panel (Next.js :3000)        Supabase                 Agent (node)
 - **Panel** Riot'a bağlanmaz; stok kartlarını, RAM işlem akışını ve kuyruğu gösterir/yazar.
 - **Agent** `raw_accounts` kuyruğunu dinler: giriş → hCaptcha → 2FA (IMAP) → mail/şifre değişimi.
   **Stok kartı açmaz**: RAM hesapları ile banka stok kartları ayrı kategorilerdir; stok kartı
-  istenirse panelden `+ YENİ HESAP` ile elle eklenir.
+  istenirse panelden `+ Yeni hesap` ile elle eklenir.
 - Ayrıntılı harita: [`docs/SISTEM-HARITASI.md`](docs/SISTEM-HARITASI.md) · Agent kuralları: [`agent/CLAUDE.md`](agent/CLAUDE.md)
 
 ## Kurulum
@@ -70,9 +70,9 @@ Panel: `GET /api/riot-accounts/health` → `agentMode: true`, `driver.name: "age
 
 - **Banka kartı → RAM butonu**: `POST /api/accounts/:id/ram` → kart bilgileriyle RAM hesabı bulunur/oluşturulur →
   işlem açılır → agent kuyruğuna `ram:<opId>` notuyla yazılır → agent girişi yapar → işlem `COMPLETED`.
-- **RAM arayüzü (`/riot-accounts`)**: hesap ekle → **İŞLEM BAŞLAT** → **Otomatik ilerle** (varsayılan açık) →
+- **RAM arayüzü (`/riot-accounts`)**: hesap ekle → **İşlem başlat** → **Otomatik ilerle** (varsayılan açık) →
   aynı agent akışı. Hatalar işlem olaylarında Türkçe mesajla görünür.
-- **HAM HESAP kuyruğu**: panelde satır ekle → agent işler (giriş + mail/şifre güncelleme) → satır `done`.
+- **Agent kuyruğu (`/kuyruk`)**: **Kuyruğa ekle** → agent işler (giriş + mail/şifre güncelleme) → satır `done`.
   Stok kartı açılmaz; aynı kullanıcı adından tek kart varsa satır ona bağlanır.
 
 ## Komutlar
@@ -80,18 +80,26 @@ Panel: `GET /api/riot-accounts/health` → `agentMode: true`, `driver.name: "age
 | Komut | Ne yapar |
 |---|---|
 | `npm run dev` | Panel (port 3000) |
-| `npm run typecheck` / `npm run lint` / `npm test` / `npm run build` | Panel kontrolleri (201 test) |
+| `npm run typecheck` / `npm run lint` / `npm test` / `npm run build` | Panel kontrolleri (221 test) |
 | `cd agent && npm run listen` | Kuyruk döngüsü (`riot-login.js --loop`) |
 | `cd agent && npm start` | En eski bekleyen satırı işle, pencerede bekle (`--exit` ile kapan) |
 | `cd agent && npm run login -- --user U --pass P --mail M --mailpass MP` | Tek hesap girişi (kuyruğa dokunmaz) |
 | `cd agent && npm run enqueue -- --user U --pass P --mail M --mailpass MP` | Kuyruğa ekle + hemen işle |
 | `cd agent && npm run status` | Kuyruk durumu |
 
+## Panel ekranları
+
+- **Hesaplar (`/`)**: solda kategoriler (kontrol gerekli, rank, bölge, mail, etiket, özellik), üstte durum sekmeleri,
+  ortada gruplanmış liste ya da kart görünümü, sağda hesap ayrıntısı. Aynı kategoride birden çok seçim "veya",
+  farklı kategoriler "ve" ile birleşir; seçim adres çubuğunda durur. Satırlar işaretlenince durum, rank, bölge ve
+  etiket toplu değişir, bildirimdeki **Geri al** ile dönülür.
+- **Agent kuyruğu (`/kuyruk`)**: ham hesaplar durum, hata nedeni, mail ve güne göre süzülür ve gruplanır.
+- **Riot Account Manager (`/riot-accounts`)**: RAM hesapları ve işlem akışı.
+
 ## Mail servisleri
 
-- Panelde kartların üstünde `MAIL` kategorisi bulunur (Gmail / Hotmail / Yahoo / iCloud / Yandex /
-  Mail.ru / GMX / Zoho / AOL / Diğer). Kategori, her serviste kaç hesap olduğunu gösterir ve tıklanınca
-  listeyi o servise göre süzer. Kartın MAIL satırında da servis etiketi görünür.
+- **Mail** kategorisi bilinen servisleri adıyla (Gmail, Hotmail / Outlook, Yahoo, iCloud, Yandex, Mail.ru, GMX, Zoho,
+  AOL), diğerlerini alan adıyla (ör. `vinegarr.com`) ve hesap sayısıyla listeler.
 - Agent, 2FA kodunu hesabın **mail adresi + mail şifresiyle** ilgili servisin IMAP sunucusundan okur
   (Gmail `imap.gmail.com`, Hotmail/Outlook `outlook.office365.com`, Yahoo `imap.mail.yahoo.com`, ...).
   Bilinmeyen domainde MX kaydı denenir.

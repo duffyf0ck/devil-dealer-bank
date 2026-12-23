@@ -1,0 +1,111 @@
+'use client'
+
+import { Pencil, X } from 'lucide-react'
+import type { Account, AccountStatus, Tag } from '@/types'
+import type { AccountPatch } from '@/hooks/use-accounts'
+import { RANKS, REGIONS } from '@/lib/constants'
+import { formatProfit, formatUsd } from '@/lib/account-view'
+import { isRamBusy } from '@/lib/ram-labels'
+import { BombaAge, CopyAccountButton, Credentials, RamBadge, StatusActions, StatusBadge } from './account-parts'
+import { DeliverySection } from './delivery-section'
+import { RamHistory } from './ram-history'
+import { TagPicker } from './tag-editor'
+
+interface AccountDetailProps {
+  account: Account
+  tags: Tag[]
+  ramStatus: string | undefined
+  onClose: () => void
+  onEdit: () => void
+  onStatus: (status: AccountStatus) => void
+  onPatch: (patch: AccountPatch, message: string) => void
+  onCreateTag: (name: string) => Promise<Tag | null>
+  onStartRam: () => void
+}
+
+const addedOn = (iso: string) => new Date(iso).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' })
+
+/** Listede olmayan eski değer ("Immortal 2") seçenek olarak korunur. */
+const withCurrent = (values: readonly string[], current: string) => (values.includes(current) ? values : [current, ...values])
+
+export function AccountDetail({ account, tags, ramStatus, onClose, onEdit, onStatus, onPatch, onCreateTag, onStartRam }: AccountDetailProps) {
+  const extras = [
+    `Seviye ${account.level}`,
+    account.vp_balance > 0 ? `${account.vp_balance.toLocaleString('tr-TR')} VP` : null,
+    account.has_battlepass ? 'Battlepass var' : null,
+  ].filter(Boolean).join(' · ')
+
+  return (
+    <div className="ws-panel">
+      <header className="ws-panel-head">
+        <div>
+          <h2>{account.username}</h2>
+          <p className="ws-sub">{account.account_code} · {addedOn(account.created_at)}</p>
+        </div>
+        <button type="button" className="ghost-btn" onClick={onEdit}><Pencil size={14} aria-hidden="true" /> Düzenle</button>
+        <button type="button" className="icon-btn" onClick={onClose} aria-label="Ayrıntıyı kapat" title="Kapat"><X size={15} aria-hidden="true" /></button>
+      </header>
+
+      <div className="ws-panel-body">
+        <div className="ws-panel-status">
+          <StatusBadge status={account.status} />
+          {account.status === 'bomba' && account.bomba_marked_at ? <BombaAge since={account.bomba_marked_at} /> : null}
+          {isRamBusy(ramStatus) ? <RamBadge status={ramStatus} /> : null}
+          <span className="ws-sub">{extras}</span>
+        </div>
+
+        <section>
+          <div className="ws-section-head"><h3>Giriş bilgileri</h3><CopyAccountButton account={account} /></div>
+          <Credentials account={account} />
+        </section>
+
+        <section>
+          <h3>Kategoriler</h3>
+          <div className="ws-fields">
+            <label className="ws-field">
+              <span>Rank</span>
+              <select className="pixel-input" value={account.rank} onChange={e => onPatch({ rank: e.target.value }, `Rank ${e.target.value} oldu`)}>
+                {withCurrent(RANKS.map(r => r.value), account.rank).map(r => <option key={r} value={r}>{r}</option>)}
+              </select>
+            </label>
+            <label className="ws-field">
+              <span>Bölge</span>
+              <select className="pixel-input" value={account.region} onChange={e => onPatch({ region: e.target.value as Account['region'] }, `Bölge ${e.target.value} oldu`)}>
+                {withCurrent(REGIONS, account.region).map(r => <option key={r} value={r}>{r}</option>)}
+              </select>
+            </label>
+          </div>
+          <div className="ws-field" role="group" aria-label="Etiketler">
+            <span>Etiketler</span>
+            <TagPicker tags={tags} selected={account.tags.map(t => t.id)} onCreate={onCreateTag}
+              onChange={ids => onPatch({ tag_ids: ids }, ids.length > account.tags.length ? 'Etiket eklendi' : 'Etiket çıkarıldı')} />
+          </div>
+        </section>
+
+        <RamHistory accountId={account.id} busy={isRamBusy(ramStatus)} onStart={onStartRam} />
+
+        <section>
+          <h3>Fiyat</h3>
+          <dl className="ws-prices">
+            <div><dt>Alış</dt><dd>{formatUsd(account.buy_price_usd)}</dd></div>
+            <div><dt>Satış</dt><dd>{account.sell_price_usd > 0 ? formatUsd(account.sell_price_usd) : 'girilmemiş'}</dd></div>
+            <div><dt>Kâr</dt><dd data-sign={account.sell_price_usd > 0 ? Math.sign(account.profit_usd) : undefined}>{account.sell_price_usd > 0 ? formatProfit(account.profit_usd) : '—'}</dd></div>
+          </dl>
+        </section>
+
+        {account.skins.length > 0 ? (
+          <section>
+            <h3>Skinler <span className="ws-count">{account.skins.length}</span></h3>
+            <ul className="ws-skins">{account.skins.map(s => <li key={s.id}>{s.display_name}</li>)}</ul>
+          </section>
+        ) : null}
+
+        {account.notes ? <section><h3>Not</h3><p className="ws-note">{account.notes}</p></section> : null}
+
+        <DeliverySection accountId={account.id} username={account.username} />
+      </div>
+
+      <footer className="ws-panel-foot"><StatusActions status={account.status} onChange={onStatus} /></footer>
+    </div>
+  )
+}

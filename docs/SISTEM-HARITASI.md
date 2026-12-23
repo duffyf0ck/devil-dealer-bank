@@ -1,10 +1,10 @@
-# Sistem Haritası — v0.5.0
+# Sistem Haritası — v0.6.0
 
 Bu sistem iki ayrı süreçten oluşur ve ortak veri katmanı Supabase'dir:
 
 | Süreç | Sorumluluk | Konum |
 |---|---|---|
-| Panel (Next.js, port 3000) | Banka stok defteri (kartlar, satış) ve RAM arayüzü (hesap ekleme, işlem akışı, adım takibi, reveal). Riot'a bağlanmaz. | `src/` |
+| Panel (Next.js, port 3000) | Banka stok defteri (`/`: kategoriler, hesap listesi, satış), agent kuyruğu (`/kuyruk`) ve RAM arayüzü (`/riot-accounts`) (hesap ekleme, işlem akışı, adım takibi, reveal). Riot'a bağlanmaz. | `src/` |
 | Agent (Node.js) | Kuyruk yönetimi, Riot oturum açma, captcha işleme, 2FA kodu okuma, mail/şifre güncelleme | `agent/` |
 
 Ortak tablo: `raw_accounts` (kuyruk) ve RAM tabloları (`riot_accounts`, `riot_operations`, `riot_operation_events`).
@@ -33,7 +33,7 @@ Panel ile agent arasında doğrudan HTTP bağlantısı yoktur; panel `agent/` do
    `raw_accounts` yoklaması).
 6. **RAM ile banka stok kartları ayrı kategorilerdir**: agent hiçbir kuyruk satırında `accounts` tablosuna
    otomatik stok kartı eklemez. Aynı kullanıcı adından tek kart varsa satırın `result_account_id` alanı o
-   karta bağlanır; yeni kart panelden `+ YENİ HESAP` ile elle eklenir.
+   karta bağlanır; yeni kart panelden `+ Yeni hesap` ile elle eklenir.
 
 `RIOT_AM_AGENT_MODE=true` (varsayılan) bu akışı etkinleştirir. `false` değeri modülün kendi Playwright
 sürücüsüne döner.
@@ -78,7 +78,7 @@ tarayıcıda açar ve agent kuyruk döngüsünü aynı terminalde çalıştırı
 
 ## Doğrulama
 
-- Panel kontrolleri: `npm run typecheck`, `npm run lint`, `npm test` (201 test), `npm run build`.
+- Panel kontrolleri: `npm run typecheck`, `npm run lint`, `npm test` (221 test), `npm run build`.
 - Agent sağlığı: `agent/data/.heartbeat` dosyasının yaşı 20 sn'den küçük olmalıdır; panel `ram-bridge`
   bu kalp atışına bakar.
 - API sağlığı: `GET /api/riot-accounts/health` → `agentMode: true`, `driver.name: "agent"`.

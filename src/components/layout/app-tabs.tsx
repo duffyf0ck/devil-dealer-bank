@@ -7,21 +7,12 @@ import { APP_TABS, isAppTabActive } from '@/lib/app-tabs'
 export function AppTabs() {
   const pathname = usePathname()
   return (
-    <nav className="tabs" aria-label="Bölümler">
-      {APP_TABS.map(tab => {
-        const active = isAppTabActive(tab, pathname)
-        return (
-          <Link
-            key={tab.id}
-            href={tab.href}
-            className={active ? 'tab-btn active' : 'tab-btn'}
-            aria-current={active ? 'page' : undefined}
-            style={{ textDecoration: 'none' }}
-          >
-            {tab.label}
-          </Link>
-        )
-      })}
+    <nav className="ws-nav" aria-label="Bölümler">
+      {APP_TABS.map(tab => (
+        <Link key={tab.id} href={tab.href} className="ws-nav-link" aria-current={isAppTabActive(tab, pathname) ? 'page' : undefined}>
+          {tab.label}
+        </Link>
+      ))}
     </nav>
   )
 }

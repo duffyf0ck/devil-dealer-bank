@@ -32,10 +32,10 @@ function Indicator({ ok, label, detail, icon }: { ok: boolean | null; label: str
         {icon}
       </span>
       <div className="flex flex-col" style={{ minWidth: 0 }}>
-        <span className="font-mono" style={{ fontSize: 10, letterSpacing: '0.1em', color: 'var(--mid-fg)', textTransform: 'uppercase' }}>
+        <span className="font-mono" style={{ fontSize: 12, color: 'var(--mid-fg)' }}>
           {label}
         </span>
-        <span className="font-mono" style={{ fontSize: 12, color: tone, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+        <span className="font-mono" style={{ fontSize: 12, color: tone, lineHeight: 1.5 }}>
           {detail}
         </span>
       </div>
@@ -118,16 +118,16 @@ export function ProviderHealth({ health, loading, refreshing, error, streamStatu
         </div>
       </div>
 
-      {error ? <Notice tone="var(--pink)" title="DURUM ALINAMADI">{describeError(error)}</Notice> : null}
+      {error ? <Notice tone="var(--pink)" title="Durum alınamadı">{describeError(error)}</Notice> : null}
 
       {health && !health.ready ? (
-        <Notice tone="var(--pink)" title="MODÜL HAZIR DEĞİL">
+        <Notice tone="var(--pink)" title="Modül hazır değil">
           Eksik veya geçersiz yapılandırma: {health.errors.length ? health.errors.map(configErrorLabel).join(', ') : 'bilinmiyor'}
         </Notice>
       ) : null}
 
       {provider?.isMock && !agentMode ? (
-        <Notice tone="var(--gold)" title="MOCK E-POSTA SAĞLAYICISI">
+        <Notice tone="var(--gold)" title="Mock e-posta sağlayıcısı">
           “E-posta üret” ile üretilen adresler (<code>@riot-am-mock.invalid</code>) gerçek değildir ve e-posta alamaz; onları
           onaylayamazsınız. Gerçek sağlayıcı yapılandırılana kadar işlemde “Kendi e-postamı gir” ile erişiminiz olan bir adres
           kullanın.

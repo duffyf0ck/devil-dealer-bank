@@ -47,7 +47,7 @@ export function SetEmailDialog({ operation, onClose, onSaved }: SetEmailDialogPr
       onOpenChange={next => {
         if (!next && !busy) onClose()
       }}
-      title="KENDİ E-POSTAMI GİR"
+      title="Kendi e-postamı gir"
       description="Hesap, sistemin ürettiği kutu yerine burada gireceğiniz adrese aktarılır."
     >
       <form onSubmit={submit} className="flex flex-col gap-3" noValidate>
@@ -69,7 +69,7 @@ export function SetEmailDialog({ operation, onClose, onSaved }: SetEmailDialogPr
           />
         </div>
 
-        <Notice tone="var(--gold)" title="BU ADRESE ERİŞİMİNİZ OLMALI">
+        <Notice tone="var(--gold)" title="Bu adrese erişiminiz olmalı">
           Riot doğrulama kodunu bu adrese gönderir. Sistem bu gelen kutusunu okuyamaz; kodu kendiniz alıp Riot penceresinde
           girersiniz ve değişikliği siz onaylarsınız.
         </Notice>
@@ -78,10 +78,10 @@ export function SetEmailDialog({ operation, onClose, onSaved }: SetEmailDialogPr
 
         <div className="flex gap-2">
           <button type="button" className="ghost-btn flex-1" onClick={onClose} disabled={busy}>
-            VAZGEÇ
+            Vazgeç
           </button>
           <button type="submit" className="flame-btn-small flex-1" disabled={busy} style={{ padding: '10px 14px' }}>
-            {busy ? 'KAYDEDİLİYOR…' : 'ADRESİ KAYDET'}
+            {busy ? 'Kaydediliyor…' : 'Adresi kaydet'}
           </button>
         </div>
       </form>

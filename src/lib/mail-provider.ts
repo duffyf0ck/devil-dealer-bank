@@ -24,7 +24,7 @@ export const MAIL_SERVICES: MailServiceInfo[] = [
   { id: 'gmx',     label: 'GMX',     color: '#4f7cff' },
   { id: 'zoho',    label: 'ZOHO',    color: '#e0453b' },
   { id: 'aol',     label: 'AOL',     color: '#ff5a4f' },
-  { id: 'other',   label: 'DİĞER',   color: '#64748b' },
+  { id: 'other',   label: 'DİĞER',   color: '#8391A7' },
 ]
 
 const BY_ID: Record<string, MailServiceInfo> = Object.fromEntries(MAIL_SERVICES.map(s => [s.id, s]))

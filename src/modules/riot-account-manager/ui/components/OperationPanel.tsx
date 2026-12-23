@@ -236,7 +236,7 @@ export function OperationPanel({
 
       <StatusStepper operation={operation} />
 
-      <Notice tone={operation.status === 'FAILED' ? 'var(--pink)' : 'var(--purple)'} title={guidance.title.toLocaleUpperCase('tr-TR')}>
+      <Notice tone={operation.status === 'FAILED' ? 'var(--pink)' : 'var(--purple)'} title={guidance.title}>
         {guidance.body}
       </Notice>
 
@@ -271,13 +271,13 @@ export function OperationPanel({
       ) : null}
 
       {sessionCheck?.state === 'VERIFICATION_REQUIRED' ? (
-        <Notice tone="var(--gold)" title="RIOT DOĞRULAMA BEKLİYOR">
+        <Notice tone="var(--gold)" title="Riot doğrulama bekliyor">
           {SESSION_VERIFICATION_NOTICE}
         </Notice>
       ) : null}
 
       {sessionCheck?.state === 'UNKNOWN' ? (
-        <Notice tone="var(--gold)" title="RIOT SAYFASI TANINAMADI">
+        <Notice tone="var(--gold)" title="Riot sayfası tanınamadı">
           {SESSION_UNKNOWN_NOTICE}
         </Notice>
       ) : null}
@@ -376,8 +376,8 @@ export function OperationPanel({
       ) : null}
       {dialog === 'confirm-email-change' ? (
         <ConfirmDialog
-          title="E-POSTA DEĞİŞİKLİĞİNİ ONAYLA"
-          confirmLabel="E-POSTAYI DEĞİŞTİRDİM"
+          title="E-posta değişikliğini onayla"
+          confirmLabel="E-postayı değiştirdim"
           description={`Riot penceresinde hesabın e-postasını ${operation.newEmailHint ?? 'girdiğiniz adres'} olarak değiştirip Riot’un o adrese gönderdiği doğrulamayı tamamladıysanız onaylayın. Bu adresin gelen kutusu sistem tarafından kontrol edilemez.`}
           onClose={() => setDialog(null)}
           onConfirm={async () => {
@@ -392,9 +392,9 @@ export function OperationPanel({
       ) : null}
       {dialog === 'cancel' ? (
         <ConfirmDialog
-          title="İŞLEMİ İPTAL ET"
+          title="İşlemi iptal et"
           danger
-          confirmLabel="İŞLEMİ İPTAL ET"
+          confirmLabel="İşlemi iptal et"
           description="Devam eden adımlar durdurulur ve bu işlem için geçici gizli veriler silinir. Riot hesabında zaten yaptığınız değişiklikler geri alınmaz."
           onClose={() => setDialog(null)}
           onConfirm={async () => {
@@ -405,8 +405,8 @@ export function OperationPanel({
       ) : null}
       {dialog === 'confirm-password-change' ? (
         <ConfirmDialog
-          title="ŞİFRE DEĞİŞİKLİĞİNİ ONAYLA"
-          confirmLabel="ŞİFREYİ DEĞİŞTİRDİM"
+          title="Şifre değişikliğini onayla"
+          confirmLabel="Şifreyi değiştirdim"
           description="Riot penceresinde şifreyi üretilen yeni şifreyle gerçekten değiştirdiyseniz onaylayın. Önceki şifre, son doğrulama tamamlanana kadar şifreli olarak saklanır."
           onClose={() => setDialog(null)}
           onConfirm={async () => {

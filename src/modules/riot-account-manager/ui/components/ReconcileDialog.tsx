@@ -30,7 +30,7 @@ function StateChoice({
     <fieldset className="flex flex-col gap-1" style={{ border: 'none', padding: 0, margin: 0 }}>
       <legend
         className="font-mono"
-        style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.1em', color: 'var(--mid-fg)', textTransform: 'uppercase', marginBottom: 4 }}
+        style={{ fontSize: 11, fontWeight: 600, color: 'var(--mid-fg)', marginBottom: 4 }}
       >
         {legend}
       </legend>
@@ -89,7 +89,7 @@ export function ReconcileDialog({ operation, onClose, onReconciled }: ReconcileD
       onOpenChange={next => {
         if (!next && !busy) onClose()
       }}
-      title="DURUMU UZLAŞTIR"
+      title="Durumu uzlaştır"
       accent="var(--gold)"
       description="İşlemin sonucu kesin değil. Riot’un resmi hesap sayfasında e-posta ve şifrenin gerçekten değişip değişmediğini kontrol edip aşağıda bildirin. Kayıtlar bu bildirime göre güncellenir; işlem otomatik olarak tekrarlanmaz."
     >
@@ -115,10 +115,10 @@ export function ReconcileDialog({ operation, onClose, onReconciled }: ReconcileD
         <InlineError message={error} />
         <div className="flex gap-2">
           <button type="button" className="ghost-btn flex-1" onClick={onClose} disabled={busy}>
-            VAZGEÇ
+            Vazgeç
           </button>
           <button type="submit" className="flame-btn-small flex-1" disabled={!ready || busy} style={{ padding: '10px 14px' }}>
-            {busy ? 'KAYDEDİLİYOR…' : 'DURUMU KAYDET'}
+            {busy ? 'Kaydediliyor…' : 'Durumu kaydet'}
           </button>
         </div>
       </form>

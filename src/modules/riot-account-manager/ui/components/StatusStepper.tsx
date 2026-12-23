@@ -35,7 +35,7 @@ export function StatusStepper({ operation }: { operation: Pick<OperationView, 's
       <ol
         aria-label="İşlem adımları"
         className="grid gap-1"
-        style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(118px, 1fr))' }}
+        style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(max(140px, 22%), 1fr))' }}
       >
         {steps.map((step, index) => {
           const tone = STEP_TONES[step.state]
@@ -61,11 +61,11 @@ export function StatusStepper({ operation }: { operation: Pick<OperationView, 's
                   flexShrink: 0,
                   borderRadius: 99,
                   border: `1px solid ${tone}`,
-                  color: tone,
+                  color: step.state === 'upcoming' ? 'var(--mid-fg)' : tone,
                   display: 'inline-flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  fontSize: 10,
+                  fontSize: 12,
                 }}
               >
                 {step.state === 'done' ? (
@@ -81,11 +81,8 @@ export function StatusStepper({ operation }: { operation: Pick<OperationView, 's
               <span
                 className="font-mono"
                 style={{
-                  fontSize: 11,
+                  fontSize: 12,
                   color: step.state === 'upcoming' ? 'var(--mid-fg)' : 'var(--text)',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  whiteSpace: 'nowrap',
                 }}
                 title={step.label}
               >

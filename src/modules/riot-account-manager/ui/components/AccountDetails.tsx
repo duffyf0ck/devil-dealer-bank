@@ -35,7 +35,7 @@ interface AccountDetailsProps {
 function MetaItem({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex flex-col" style={{ minWidth: 0 }}>
-      <span className="font-mono" style={{ fontSize: 10, letterSpacing: '0.1em', color: 'var(--mid-fg)', textTransform: 'uppercase' }}>
+      <span className="font-mono" style={{ fontSize: 12, color: 'var(--mid-fg)' }}>
         {label}
       </span>
       <span className="font-mono" style={{ fontSize: 12, color: 'var(--text-dim)' }}>
@@ -127,7 +127,7 @@ export function AccountDetails({ account, providerIsMock, agentMode, signal, onE
             style={{ fontSize: 16, fontWeight: 700, color: 'var(--text)', overflowWrap: 'anywhere' }}
           >
             {account.riotUsername}{' '}
-            <span style={{ fontSize: 11, color: 'var(--mid-fg)', letterSpacing: '0.1em', fontWeight: 500 }}>{account.region}</span>
+            <span style={{ fontSize: 11, color: 'var(--mid-fg)', fontWeight: 500 }}>{account.region}</span>
           </h2>
           <div>
             <Pill tone={ACCOUNT_STATUS_TONES[account.lastKnownStatus]}>{ACCOUNT_STATUS_LABELS[account.lastKnownStatus]}</Pill>
@@ -141,7 +141,7 @@ export function AccountDetails({ account, providerIsMock, agentMode, signal, onE
             disabled={busy}
             title={busy ? 'Açık işlem varken düzenlenemez' : 'Düzenle'}
           >
-            <Pencil size={12} aria-hidden="true" /> DÜZENLE
+            <Pencil size={12} aria-hidden="true" /> Düzenle
           </button>
           <button
             type="button"
@@ -149,7 +149,7 @@ export function AccountDetails({ account, providerIsMock, agentMode, signal, onE
             onClick={() => setConfirmDelete(true)}
             title={busy ? 'Açık işlem hesapla birlikte iptal edilir (onaya ulaşmadıysa)' : 'Sil'}
           >
-            <Trash2 size={12} aria-hidden="true" /> SİL
+            <Trash2 size={12} aria-hidden="true" /> Sil
           </button>
         </div>
       </header>
@@ -201,10 +201,10 @@ export function AccountDetails({ account, providerIsMock, agentMode, signal, onE
             onChanged={refreshAll}
           />
         ) : (
-          <Notice tone="var(--pink)" title="İŞLEM ALINAMADI">
+          <Notice tone="var(--pink)" title="İşlem alınamadı">
             {operationState.error ? describeError(operationState.error) : 'İşlem bilgisi yüklenemedi.'}{' '}
             <button type="button" className="ghost-btn" onClick={operationState.refresh} style={{ marginLeft: 6 }}>
-              TEKRAR DENE
+              Tekrar dene
             </button>
           </Notice>
         )
@@ -219,7 +219,7 @@ export function AccountDetails({ account, providerIsMock, agentMode, signal, onE
           <div>
             <button type="button" className="flame-btn-small" onClick={startOperation} disabled={starting}>
               {starting ? <Loader2 size={12} className="animate-spin" aria-hidden="true" /> : <Play size={12} aria-hidden="true" />}
-              İŞLEM BAŞLAT
+              İşlem başlat
             </button>
           </div>
           <InlineError message={startError} />
@@ -232,10 +232,10 @@ export function AccountDetails({ account, providerIsMock, agentMode, signal, onE
 
       {confirmDelete ? (
         <ConfirmDialog
-          title="HESABI SİL"
+          title="Hesabı sil"
           danger
           requireText={account.riotUsername}
-          confirmLabel="KALICI OLARAK SİL"
+          confirmLabel="Kalıcı olarak sil"
           description={
             busy
               ? `${DELETE_DESCRIPTION} Açık işlem henüz onay aşamasına gelmediyse hesapla birlikte iptal edilir; Riot’ta bir değişiklik başlamışsa sunucu silmeyi reddeder.`

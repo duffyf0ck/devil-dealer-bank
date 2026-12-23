@@ -45,7 +45,7 @@ export function ReauthDialog({ open, onCancel, onSuccess }: ReauthDialogProps) {
       onOpenChange={next => {
         if (!next) close()
       }}
-      title="KİMLİK DOĞRULAMA"
+      title="Kimlik doğrulama"
       accent="var(--gold)"
       description="Gizli bilgileri görüntülemek veya kopyalamak için operatör şifrenizi yeniden girin. Doğrulama kısa bir süre geçerlidir."
     >
@@ -68,10 +68,10 @@ export function ReauthDialog({ open, onCancel, onSuccess }: ReauthDialogProps) {
         <InlineError id="riot-am-reauth-error" message={error} />
         <div className="flex gap-2">
           <button type="button" className="ghost-btn flex-1" onClick={close}>
-            VAZGEÇ
+            Vazgeç
           </button>
           <button type="submit" className="flame-btn-small flex-1" disabled={busy || !password}>
-            {busy ? 'DOĞRULANIYOR…' : 'DOĞRULA'}
+            {busy ? 'Doğrulanıyor…' : 'Doğrula'}
           </button>
         </div>
       </form>

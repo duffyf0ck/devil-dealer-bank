@@ -89,7 +89,7 @@ export function AddAccountForm({ account, onClose, onSaved }: AddAccountFormProp
       onOpenChange={next => {
         if (!next) onClose()
       }}
-      title={isEdit ? 'RIOT HESABINI DÜZENLE' : 'RIOT HESABI EKLE'}
+      title={isEdit ? 'Riot hesabını düzenle' : 'Riot hesabı ekle'}
       description={
         isEdit
           ? 'Boş bıraktığınız alanlar değişmez. Kayıtlı bilgiler sunucuda şifreli tutulur.'
@@ -210,7 +210,7 @@ export function AddAccountForm({ account, onClose, onSaved }: AddAccountFormProp
             placeholder={isEdit ? 'değiştirmek için girin' : 'isteğe bağlı · Gmail uygulama şifresi'}
             style={{ textTransform: 'none' }}
           />
-          <p className="font-mono" style={{ fontSize: 10, color: 'var(--text-dim)', lineHeight: 1.4 }}>
+          <p className="font-mono" style={{ fontSize: 12, color: 'var(--text-dim)', lineHeight: 1.4 }}>
             Sistem giriş yaparken Riot&apos;un e-posta koduna buradan erişir. Gmail için normal şifre değil
             <strong> uygulama şifresi</strong> gerekir. Şifreli saklanır, hiçbir yere gösterilmez.
           </p>
@@ -224,10 +224,10 @@ export function AddAccountForm({ account, onClose, onSaved }: AddAccountFormProp
 
         <div className="flex gap-2" style={{ paddingTop: 4, borderTop: '1px dashed var(--border-dim)' }}>
           <button type="button" className="ghost-btn flex-1" onClick={onClose}>
-            İPTAL
+            İptal
           </button>
           <button type="submit" className="flame-btn-small flex-1" disabled={busy} style={{ padding: '10px 14px' }}>
-            {busy ? 'KAYDEDİLİYOR…' : isEdit ? 'GÜNCELLE' : 'KAYDET'}
+            {busy ? 'Kaydediliyor…' : isEdit ? 'Güncelle' : 'Kaydet'}
           </button>
         </div>
       </form>

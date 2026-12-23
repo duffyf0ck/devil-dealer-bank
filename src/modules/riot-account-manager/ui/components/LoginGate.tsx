@@ -50,14 +50,13 @@ export function LoginGate({ session, onLogin }: LoginGateProps) {
         background: 'var(--card)',
         border: '1px solid var(--border)',
         borderRadius: 8,
-        boxShadow: 'inset 2px 0 0 var(--purple)',
         padding: 20,
       }}
     >
       <div className="flex items-center gap-2" style={{ marginBottom: 12 }}>
         <LockKeyhole size={14} aria-hidden="true" style={{ color: 'var(--purple)' }} />
-        <h2 id="riot-am-login-title" className="font-pixel" style={{ fontSize: 9, letterSpacing: '0.12em', color: 'var(--purple)' }}>
-          OPERATÖR GİRİŞİ
+        <h2 id="riot-am-login-title" className="font-mono" style={{ fontSize: 15, fontWeight: 600, color: 'var(--text)' }}>
+          Operatör girişi
         </h2>
       </div>
       <p className="font-mono" style={{ fontSize: 12, color: 'var(--text-dim)', lineHeight: 1.6, marginBottom: 16 }}>
@@ -66,7 +65,7 @@ export function LoginGate({ session, onLogin }: LoginGateProps) {
 
       {moduleErrors.length > 0 ? (
         <div style={{ marginBottom: 16 }}>
-          <Notice tone="var(--pink)" title="MODÜL HAZIR DEĞİL">
+          <Notice tone="var(--pink)" title="Modül hazır değil">
             Eksik veya geçersiz yapılandırma:
             <ul style={{ marginTop: 4, paddingLeft: 16, listStyle: 'disc' }}>
               {moduleErrors.map(name => (
@@ -111,7 +110,7 @@ export function LoginGate({ session, onLogin }: LoginGateProps) {
         </div>
         <InlineError id="riot-am-login-error" message={error} />
         <button type="submit" className="flame-btn" style={{ padding: '10px 14px' }} disabled={busy}>
-          {busy ? 'GİRİŞ YAPILIYOR…' : 'GİRİŞ YAP'}
+          {busy ? 'Giriş yapılıyor…' : 'Giriş yap'}
         </button>
       </form>
     </section>

@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Geist_Mono, Press_Start_2P } from "next/font/google";
+import { Toaster } from "sonner";
 import "./globals.css";
+import "./workspace.css";
 
 const geistMono = Geist_Mono({
   variable: "--font-mono",
@@ -25,7 +27,6 @@ export const metadata: Metadata = {
 export const viewport = {
   width: 'device-width',
   initialScale: 1,
-  maximumScale: 1,
   themeColor: "#0B0E17",
 };
 
@@ -40,7 +41,18 @@ export default function RootLayout({
       className={`${geistMono.variable} ${pressStart.variable} antialiased`}
       style={{ width: '100%' }}
     >
-      <body style={{ overflowX: 'hidden', minHeight: '100vh', width: '100%', margin: 0, padding: 0 }}>{children}</body>
+      {/* clip: hidden, yapışkan üst çubuğu bozan ayrı bir kaydırma alanı açar */}
+      <body style={{ overflowX: 'clip', minHeight: '100dvh', width: '100%', margin: 0, padding: 0 }}>
+        {children}
+        <Toaster
+          theme="dark"
+          position="bottom-left"
+          toastOptions={{
+            style: { background: '#1A1E2D', border: '1px solid var(--dim-fg)', color: 'var(--text)', borderRadius: 6 },
+            actionButtonStyle: { background: 'var(--purple-dim)', color: 'var(--purple-text)', fontWeight: 600 },
+          }}
+        />
+      </body>
     </html>
   );
 }

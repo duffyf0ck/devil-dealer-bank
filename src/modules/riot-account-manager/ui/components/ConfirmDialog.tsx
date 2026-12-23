@@ -69,7 +69,7 @@ export function ConfirmDialog({ title, description, confirmLabel, danger, requir
         <InlineError message={error} />
         <div className="flex gap-2">
           <button type="button" className="ghost-btn flex-1" onClick={onClose} disabled={busy}>
-            VAZGEÇ
+            Vazgeç
           </button>
           <button
             type="submit"
@@ -77,7 +77,7 @@ export function ConfirmDialog({ title, description, confirmLabel, danger, requir
             disabled={!ready || busy}
             style={{ padding: '10px 14px' }}
           >
-            {busy ? 'İŞLENİYOR…' : confirmLabel}
+            {busy ? 'İşleniyor…' : confirmLabel}
           </button>
         </div>
       </form>

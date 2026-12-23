@@ -41,10 +41,10 @@ export function RiotAccountManagerTab() {
 
   if (!session) {
     return (
-      <Notice tone="var(--pink)" title="OTURUM DURUMU ALINAMADI">
+      <Notice tone="var(--pink)" title="Oturum durumu alınamadı">
         {sessionState.error ? describeError(sessionState.error) : 'Bilinmeyen hata.'}{' '}
         <button type="button" className="ghost-btn" onClick={sessionState.refresh} style={{ marginLeft: 6 }}>
-          TEKRAR DENE
+          Tekrar dene
         </button>
       </Notice>
     )
@@ -121,7 +121,7 @@ function Dashboard({ localMode, emailHint, expiresAt, reauthValidUntil, moduleEr
             ) : null}
             <span style={{ flex: 1 }} />
             <button type="button" className="ghost-btn" onClick={logout} disabled={loggingOut}>
-              <LogOut size={12} aria-hidden="true" /> {loggingOut ? 'ÇIKILIYOR…' : 'ÇIKIŞ'}
+              <LogOut size={12} aria-hidden="true" /> {loggingOut ? 'Çıkılıyor…' : 'Çıkış'}
             </button>
           </div>
           {logoutError ? <Notice tone="var(--pink)">{logoutError}</Notice> : null}
@@ -129,7 +129,7 @@ function Dashboard({ localMode, emailHint, expiresAt, reauthValidUntil, moduleEr
       )}
 
       {moduleErrors.length > 0 ? (
-        <Notice tone="var(--pink)" title="MODÜL HAZIR DEĞİL">
+        <Notice tone="var(--pink)" title="Modül hazır değil">
           Eksik veya geçersiz yapılandırma: {moduleErrors.join(', ')}
         </Notice>
       ) : null}
