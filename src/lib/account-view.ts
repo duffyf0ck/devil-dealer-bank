@@ -2,6 +2,7 @@ import type { Account, AccountStatus, Tag } from '@/types'
 import type { ContentSummary, LoginFlags } from '@/modules/account-content/domain/types'
 import { REGIONS } from '@/lib/constants'
 import { mailServiceOf, type MailServiceId } from '@/lib/mail-provider'
+import { nextStep, STEP_LABELS, STEP_ORDER, type Step } from '@/lib/next-step'
 import { RANK_TIERS, rankTierOf } from '@/lib/ranks'
 
 /* ── Durumlar ─────────────────────────────────────────────── */
@@ -27,8 +28,8 @@ export function statusPatch(status: AccountStatus, now: string): Partial<Account
 
 /* ── Kategoriler (facet) ──────────────────────────────────── */
 
-export type FacetKey = 'rank' | 'region' | 'mail' | 'tag' | 'check' | 'feature'
-export const FACET_KEYS: readonly FacetKey[] = ['check', 'rank', 'region', 'mail', 'tag', 'feature']
+export type FacetKey = 'rank' | 'region' | 'worth' | 'mail' | 'tag' | 'check' | 'feature'
+export const FACET_KEYS: readonly FacetKey[] = ['check', 'rank', 'region', 'worth', 'mail', 'tag', 'feature']
 
 export type Facets = Record<FacetKey, string[]>
 
@@ -38,13 +39,14 @@ export interface AccountFilters {
   facets: Facets
 }
 
-export const emptyFacets = (): Facets => ({ check: [], rank: [], region: [], mail: [], tag: [], feature: [] })
+export const emptyFacets = (): Facets => ({ check: [], rank: [], region: [], worth: [], mail: [], tag: [], feature: [] })
 export const emptyFilters = (): AccountFilters => ({ status: 'all', search: '', facets: emptyFacets() })
 
 export const FACET_TITLES: Record<FacetKey, string> = {
   check: 'Kontrol gerekli',
   rank: 'Rank',
   region: 'Bölge',
+  worth: 'Skin değeri',
   mail: 'Mail',
   tag: 'Etiket',
   feature: 'Özellik',
@@ -56,12 +58,15 @@ const CHECK_LABELS: Record<string, string> = {
   duplicate: 'Aynı kullanıcı adı',
   unpriced: 'Satış fiyatı yok',
   old_bomba: '7+ gündür bomba',
+  old_stock: '30+ gündür stokta',
   restricted: 'Ban veya ceza kaydı',
   content_differs: 'Kart bilgisi eski',
   content_partial: 'Eksik okunan içerik',
+  stale: '14+ gün önce okundu',
 }
 
 const FEATURE_LABELS: Record<string, string> = {
+  ready: 'Satışa hazır',
   skins: 'Skinli',
   vp: 'VP var',
   battlepass: 'Battlepass',
@@ -70,6 +75,16 @@ const FEATURE_LABELS: Record<string, string> = {
   no_content: 'İçeriği okunmadı',
 }
 
+/** Okunmuş hesapların skin değeri aralıkları (VP), alt sınırlarıyla */
+const WORTH_BANDS: readonly { key: string; label: string; from: number }[] = [
+  { key: '40000', label: '40.000 VP ve üstü', from: 40_000 },
+  { key: '15000', label: '15.000 - 40.000 VP', from: 15_000 },
+  { key: '5000', label: '5.000 - 15.000 VP', from: 5000 },
+  { key: '1', label: '5.000 VP altı', from: 1 },
+  { key: '0', label: 'Skin yok', from: 0 },
+]
+const worthBand = (vp: number) => WORTH_BANDS.find(b => vp >= b.from)!.key
+
 const MAIL_LABELS: Record<Exclude<MailServiceId, 'other'>, string> = {
   gmail: 'Gmail', outlook: 'Hotmail / Outlook', yahoo: 'Yahoo', icloud: 'iCloud', yandex: 'Yandex',
   mailru: 'Mail.ru', gmx: 'GMX', zoho: 'Zoho', aol: 'AOL',
@@ -77,6 +92,10 @@ const MAIL_LABELS: Record<Exclude<MailServiceId, 'other'>, string> = {
 
 const NO_MAIL = 'yok'
 const DAY_MS = 86_400_000
+
+export const STALE_DAYS = 14
+/** Eski okuma: hesaba arada girilmiş, rank'ı ya da şifresi değişmiş olabilir. */
+export const isStale = ({ readAt }: Pick<ContentSummary, 'readAt'>, now: number): boolean => now - Date.parse(readAt) >= STALE_DAYS * DAY_MS
 
 /** Bilinen servis → servis kimliği; tanınmayan servis → domain'in kendisi ("vinegarr.com"). */
 export function mailKeyOf(email: string | null | undefined): string {
@@ -90,13 +109,24 @@ export function mailLabel(key: string): string {
   return MAIL_LABELS[key as keyof typeof MAIL_LABELS] ?? key
 }
 
-/** Türkçe I/İ/ı farkını yok sayan küçük harf. */
+/** Büyük/küçük harf ve Türkçe harf farkını yok sayar: "Işık", "isik" ile bulunur. */
 export function foldText(text: string): string {
-  return text.replace(/[İIı]/g, 'i').toLocaleLowerCase('en-US')
+  return text.replace(/[İIı]/g, 'i').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 }
+
+/** Aramada bakılan bütün alanlar, küçük harfle */
+export function searchText(a: Account, content?: ContentSummary): string {
+  return foldText([
+    a.account_code, a.username, a.email, a.rank, a.region, a.notes ?? '', a.buyer ?? '',
+    ...a.skins.map(s => s.display_name), ...a.tags.map(t => t.tag_name), content?.riotId ?? '', ...(content?.skinNames ?? []),
+  ].join(' '))
+}
+
+export const searchTerms = (search: string) => foldText(search).split(/\s+/).filter(Boolean)
 
 interface Entry {
   facets: Record<FacetKey, string[]>
+  step: Step
   text: string
 }
 
@@ -120,15 +150,18 @@ export function buildIndex(accounts: Account[], now: number, summaries: ContentS
     if (a.status !== 'sold' && flag) check.push(flag.kind === 'login' ? 'bad_login' : 'mail_code')
     if (a.status !== 'sold' && !(a.sell_price_usd > 0)) check.push('unpriced')
     if (a.status === 'bomba' && a.bomba_marked_at && now - Date.parse(a.bomba_marked_at) >= 7 * DAY_MS) check.push('old_bomba')
+    if (a.status === 'in_stock' && now - Date.parse(a.created_at) >= 30 * DAY_MS) check.push('old_stock')
 
     const content = (summaries ?? NO_SUMMARIES).get(a.id)
     if (content && a.status !== 'sold') {
       if (content.restricted) check.push('restricted')
       if (differs(a, content)) check.push('content_differs')
       if (content.problemCount > 0) check.push('content_partial')
+      if (isStale(content, now)) check.push('stale')
     }
+    const step = nextStep(a.status, check, summaries && content !== undefined)
 
-    const feature: string[] = []
+    const feature: string[] = step === 'ready' ? ['ready'] : []
     if (a.skins.length > 0 || (content?.skinCount ?? 0) > 0) feature.push('skins')
     if (a.vp_balance > 0) feature.push('vp')
     if (a.has_battlepass) feature.push('battlepass')
@@ -136,18 +169,17 @@ export function buildIndex(accounts: Account[], now: number, summaries: ContentS
     if (summaries) feature.push(content ? 'content' : 'no_content')
 
     index.set(a.id, {
+      step,
       facets: {
         check,
         feature,
         rank: [rankTierOf(a.rank)],
         region: [a.region],
+        worth: content?.skinValueVp == null ? [] : [worthBand(content.skinValueVp)],
         mail: [mailKeyOf(a.email)],
         tag: a.tags.map(t => t.id),
       },
-      text: foldText([
-        a.account_code, a.username, a.email, a.rank, a.region, a.notes ?? '', a.buyer ?? '',
-        ...a.skins.map(s => s.display_name), ...a.tags.map(t => t.tag_name), content?.riotId ?? '', ...(content?.skinNames ?? []),
-      ].join(' ')),
+      text: searchText(a, content),
     })
   }
   return index
@@ -165,8 +197,6 @@ function matches(account: Account, entry: Entry, filters: AccountFilters, terms:
   }
   return terms.every(term => entry.text.includes(term))
 }
-
-const searchTerms = (search: string) => foldText(search).split(/\s+/).filter(Boolean)
 
 export function filterAccounts(accounts: Account[], index: AccountIndex, filters: AccountFilters): Account[] {
   const terms = searchTerms(filters.search)
@@ -220,6 +250,7 @@ export function facetOptions(
       return [...known, ...extra].map(v => option(v, v))
     }
     case 'region':  return REGIONS.map(r => option(r, r))
+    case 'worth':   return WORTH_BANDS.map(b => option(b.key, b.label)).filter(o => o.total > 0)
     case 'mail':    return [...totals.keys()].map(v => option(v, mailLabel(v))).sort(byTotal)
     case 'tag':     return tags.map(t => option(t.id, t.tag_name)).sort(byTotal)
   }
@@ -229,6 +260,7 @@ export function facetLabel(key: FacetKey, value: string, tags: Tag[]): string {
   switch (key) {
     case 'check':   return CHECK_LABELS[value] ?? value
     case 'feature': return FEATURE_LABELS[value] ?? value
+    case 'worth':   return WORTH_BANDS.find(b => b.key === value)?.label ?? value
     case 'mail':    return mailLabel(value)
     case 'tag':     return tags.find(t => t.id === value)?.tag_name ?? 'Silinmiş etiket'
     default:        return value
@@ -304,6 +336,7 @@ export function sortAccounts(accounts: Account[], sort: SortKey, summaries: Cont
 
 export const GROUPINGS = {
   status: 'Durum',
+  step:   'Sıradaki iş',
   rank:   'Rank',
   region: 'Bölge',
   mail:   'Mail',
@@ -352,12 +385,14 @@ export function groupBy<T>(items: T[], keysOf: (item: T) => string[], labelOf: (
 }
 
 /** `accounts` önceden sıralı gelir; grup içi sıra korunur. */
-export function groupAccounts(accounts: Account[], by: GroupKey, now: number): Group<Account>[] {
+export function groupAccounts(accounts: Account[], by: GroupKey, now: number, index: AccountIndex): Group<Account>[] {
   switch (by) {
     case 'none':
       return accounts.length > 0 ? [{ key: 'all', label: 'Hesaplar', items: accounts }] : []
     case 'status':
       return groupBy(accounts, a => [a.status], k => STATUS_LABELS[k as AccountStatus], STATUS_ORDER)
+    case 'step':
+      return groupBy(accounts, a => [index.get(a.id)!.step], k => STEP_LABELS[k as Step], STEP_ORDER)
     case 'rank':
       return groupBy(accounts, a => [rankTierOf(a.rank)], k => k, RANK_TIERS.map(t => t.key).reverse())
     case 'region':

@@ -5,7 +5,7 @@ import type { Account } from '@/types'
 import type { ContentSummary, ReaderState } from '@/modules/account-content/domain/types'
 import { useContentView } from '@/hooks/use-content'
 import { cardDiffs, mergeDiffs, sortSkins, type CardPatch } from '@/lib/content-view'
-import { ContentFacts, ContentHealth, CopyListingButton, ItemImage, skinPrice, tierStyle, ViewContentButton } from './content-parts'
+import { ChangeList, ContentFacts, ContentHealth, CopyListingButton, ItemImage, skinPrice, tierStyle, ViewContentButton } from './content-parts'
 
 interface ContentSectionProps {
   account: Account
@@ -55,6 +55,7 @@ export function ContentSection({ account, summary, reader, onView, onRead, onSki
   const content = useContentView(account.id, summary?.readAt ?? null)
   const view = content.status === 'ready' && summary ? content.view : null
   const diffs = summary ? cardDiffs(account, summary) : []
+  const lastChange = view?.history[0]?.at === view?.readAt ? view?.history[0] : undefined
   const skins = view?.skins ? sortSkins(view.skins, 'value') : []
 
   return (
@@ -96,6 +97,7 @@ export function ContentSection({ account, summary, reader, onView, onRead, onSki
               {diffs.length > 1 ? <button type="button" className="ghost-btn" onClick={() => onApply(mergeDiffs(diffs), 'kart içerikle eşitlendi')}>Hepsini karta işle</button> : null}
             </div>
           ) : null}
+          {lastChange ? <div className="ct-latest"><p>Önceki okumadan beri değişen:</p><ChangeList changes={lastChange.changes} /></div> : null}
           <ContentHealth view={view} />
         </>
       ) : null}

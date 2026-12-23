@@ -9,12 +9,14 @@ let clearTimer: ReturnType<typeof setTimeout> | null = null
 export function useCopy() {
   const [copiedKey, setCopiedKey] = useState<string | null>(null)
 
-  const copy = useCallback(async (text: string, key: string) => {
+  /** `keep`: ilan metni gibi gizli olmayan metin panodan silinmez. */
+  const copy = useCallback(async (text: string, key: string, keep = false) => {
     await navigator.clipboard.writeText(text)
     setCopiedKey(key)
     setTimeout(() => setCopiedKey(null), 1500)
 
     if (clearTimer) clearTimeout(clearTimer)
+    if (keep) return
 
     // Auto-clear clipboard after timeout; the browser refuses this while another window has focus
     clearTimer = setTimeout(() => {

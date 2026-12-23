@@ -1,7 +1,7 @@
 import { ITEM_KINDS, type Catalog, type CatalogSeason, type ItemKind } from '../catalog/catalog'
 import { CONTRACT_TYPE, CURRENCIES, ITEM_TYPES, ITEM_TYPE_LABELS, TIER_PRICES } from './riot-constants'
 import type {
-  CheckView, ContentSummary, ContentView, ItemView, RankView, RawContent, RawItems, RawRank, SectionKey, SkinView,
+  CheckView, ContentChange, ContentSummary, ContentView, ItemView, RankView, RawContent, RawItems, RawRank, SectionKey, SkinView,
 } from './types'
 
 /** Ham içerik + katalog → arayüzde gösterilen içerik. Saf fonksiyonlar; ağ ve disk yok. */
@@ -215,7 +215,7 @@ function previewSkins(skins: SkinView[]): ContentSummary['topSkins'] {
     .map(({ id, name, icon, tierColor, vp, vpEstimated }) => ({ id, name, icon, tierColor, vp, vpEstimated }))
 }
 
-export function summarize(view: ContentView): ContentSummary {
+export function summarize(view: ContentView, changed: ContentChange[] = []): ContentSummary {
   return {
     accountId: view.accountId,
     readAt: view.readAt,
@@ -240,5 +240,6 @@ export function summarize(view: ContentView): ContentSummary {
     agentTotal: view.agents?.length ?? null,
     problemCount: view.problems.length + view.checks.filter(c => !c.ok).length,
     restricted: isRestricted(view),
+    changed,
   }
 }

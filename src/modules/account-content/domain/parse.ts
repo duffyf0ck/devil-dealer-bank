@@ -109,19 +109,30 @@ export function parsePenalties(body: unknown): { count: number } {
   return { count: Penalties?.length ?? 0 }
 }
 
-/** Skin başlangıç seviyesi (UUID) → VP fiyatı. */
-export function parsePrices(body: unknown, vpId: string, skinTypeId: string): Record<string, number> {
-  const { Offers } = parse(z.object({
-    Offers: z.array(z.object({
-      Cost: z.record(z.string(), z.number()),
-      Rewards: z.array(z.object({ ItemTypeID: id, ItemID: id })).nullable(),
-    })),
-  }), body, 'fiyat listesi')
+const offer = z.object({ Cost: z.record(z.string(), z.number()), Rewards: z.array(z.object({ ItemTypeID: id, ItemID: id })).nullable() })
+const storefront = z.object({
+  SkinsPanelLayout: z.object({ SingleItemStoreOffers: z.array(offer).nullish() }).nullish(),
+  FeaturedBundle: z.object({
+    Bundles: z.array(z.object({ Items: z.array(z.object({ Item: z.object({ ItemTypeID: id, ItemID: id }), BasePrice: z.number(), CurrencyID: id })).nullish() })).nullish(),
+  }).nullish(),
+  /** Gece pazarı; indirimsiz fiyat `Offer` içindedir */
+  BonusStore: z.object({ BonusStoreOffers: z.array(z.object({ Offer: offer })).nullish() }).nullish(),
+})
+
+/**
+ * Hesabın mağazasında o an görünen skinlerin indirimsiz fiyatı: skin başlangıç seviyesi (UUID) → VP.
+ * Riot bütün fiyatları veren listeyi kapattı; liste her okumada görülenlerden birikir.
+ */
+export function parseStorePrices(body: unknown, vpId: string, skinTypeId: string): Record<string, number> {
+  const { SkinsPanelLayout, FeaturedBundle, BonusStore } = parse(storefront, body, 'mağaza')
   const prices: Record<string, number> = {}
-  for (const offer of Offers) {
-    const vp = Object.entries(offer.Cost).find(([currency]) => currency.toLowerCase() === vpId)?.[1]
-    const reward = offer.Rewards?.length === 1 ? offer.Rewards[0] : null
+  for (const { Cost, Rewards } of [...SkinsPanelLayout?.SingleItemStoreOffers ?? [], ...(BonusStore?.BonusStoreOffers ?? []).map(b => b.Offer)]) {
+    const vp = Object.entries(Cost).find(([currency]) => currency.toLowerCase() === vpId)?.[1]
+    const reward = Rewards?.length === 1 ? Rewards[0] : null
     if (vp && vp > 0 && reward?.ItemTypeID === skinTypeId) prices[reward.ItemID] = vp
+  }
+  for (const { Item, BasePrice, CurrencyID } of (FeaturedBundle?.Bundles ?? []).flatMap(b => b.Items ?? [])) {
+    if (BasePrice > 0 && CurrencyID === vpId && Item.ItemTypeID === skinTypeId) prices[Item.ItemID] = BasePrice
   }
   return prices
 }

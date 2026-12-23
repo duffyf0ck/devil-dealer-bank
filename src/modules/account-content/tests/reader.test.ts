@@ -7,7 +7,8 @@ import { Catalog } from '../catalog/catalog'
 import { ITEM_TYPES } from '../domain/riot-constants'
 import { RiotLocalClient } from '../riot/local-client'
 import { PlayerData } from '../riot/player-data'
-import type { CodeResult, MailLogin } from '../mail/mailbox'
+import type { CodeResult } from '../mail/mailbox'
+import type { MailLogin } from '../mail/source'
 import type { Credentials, FillResult } from '../riot/client-window'
 import type { CardRef } from '../service/match'
 import { ContentReader, type ReaderDeps } from '../service/reader'
@@ -40,6 +41,7 @@ let mails: Record<string, MailLogin> = {}
 let searches: { email: string; since: number; signal: AbortSignal; answer: (result: CodeResult) => void }[] = []
 let codes: string[] = []
 let codeResult: FillResult = 'submitted'
+let cardUpdates: string[] = []
 
 function build(patch: Partial<ReaderDeps> = {}): ContentReader {
   return new ContentReader({
@@ -61,6 +63,7 @@ function build(patch: Partial<ReaderDeps> = {}): ContentReader {
       show: async () => { shown += 1 },
       minimize: async () => { minimized += 1 },
     },
+    updateCard: async (id, content) => { cardUpdates.push(`${id}:${content.rankLabel}:${content.level}`) },
     isInstalled: () => true,
     openClient: () => { opened += 1; return true },
     now: () => clock,
@@ -91,6 +94,7 @@ beforeEach(async () => {
   searches = []
   codes = []
   codeResult = 'submitted'
+  cardUpdates = []
   reader = build()
 })
 afterEach(async () => {
@@ -288,6 +292,65 @@ describe('içerik okuyucu', () => {
     const view = await reader.view('a')
     assert.deepEqual([view?.level, view?.wallet?.vp, view?.problems.map(p => p.section)], [90, 1250, ['wallet']])
     assert.ok(view?.problems[0].keptFrom)
+  })
+
+  it('yeniden okuyunca neyin değiştiğini saklar; değişmediyse kayıt açmaz', async () => {
+    riot.signIn()
+    await reader.tick()
+    reader.refresh(); await reader.tick()
+    assert.deepEqual([(await reader.view('a'))?.history, (await reader.summaries())[0].changed], [[], []])
+    Object.assign(riot.player, { level: 90, tier: 21, owned: { ...riot.player.owned, [ITEM_TYPES.skins]: ['rv-1'] } })
+    // Cüzdan ilk denemede okunamaz: yeniden deneme ayrı kayıt açmaz.
+    riot.fail('/wallet/', { status: 500, body: {} })
+    reader.refresh(); await reader.tick()
+    riot.overrides.clear()
+    clock += 7_000; await reader.tick()
+    const view = await reader.view('a')
+    const [{ at, changes }] = view!.history
+    assert.deepEqual([view!.history.length, at, changes.map(c => c.field)], [1, view!.readAt, ['rank', 'level', 'skins']])
+    assert.deepEqual(changes.slice(0, 2).map(c => [c.from, c.to]), [['Gold 2', 'Ascendant 1'], [87, 90]])
+    assert.ok(changes[2].removed!.length > 0 && changes[2].added!.length === 0)
+    assert.deepEqual((await reader.summaries())[0].changed, changes)
+    await reader.stop()
+    reader = build()
+    assert.equal((await reader.view('a'))?.history.length, 1, 'panel yeniden başlayınca durur')
+  })
+
+  it('skin dizini hangi skinin hangi hesapta olduğunu söyler, yeni okumayla değişir', async () => {
+    assert.deepEqual(await reader.skins(), [])
+    riot.signIn(); await reader.tick()
+    const before = await reader.skins()
+    assert.equal(before.length, 3)
+    assert.ok(before.every(s => s.owners.length === 1 && s.owners[0].accountId === 'a'))
+    assert.deepEqual(before.map(s => s.name).sort(), [...(await reader.summaries())[0].skinNames].sort())
+    riot.player.owned = { ...riot.player.owned, [ITEM_TYPES.skins]: ['rv-1'] }
+    reader.refresh(); await reader.tick()
+    assert.equal((await reader.skins()).length, 1, 'saklanan görünüm eski okumadan kalmaz')
+  })
+
+  it('karta başka Riot hesabı yazılınca eski hesabın geçmişi kalmaz', async () => {
+    riot.signIn(); await reader.tick()
+    riot.player.level = 88
+    reader.refresh(); await reader.tick()
+    assert.equal((await reader.view('a'))?.history.length, 1)
+    riot.signIn({ puuid: OTHER, level: 5 }); await reader.tick()
+    reader.assign(OTHER, 'a'); await reader.tick()
+    assert.deepEqual([(await reader.view('a'))?.level, (await reader.view('a'))?.history], [5, []])
+  })
+
+  it('istenirse okunan bilgi karta da yazılır; varsayılan olarak yazılmaz', async () => {
+    riot.signIn(); await reader.tick()
+    assert.deepEqual(cardUpdates, [])
+    await reader.configure({ updateCard: true })
+    reader.refresh(); await reader.tick()
+    assert.deepEqual([cardUpdates, (await reader.state()).updateCard, await phase()], [['a:Gold 2:87'], true, 'saved'])
+  })
+
+  it('mağazada görülen fiyatlar birikir', async () => {
+    riot.signIn(); await reader.tick()
+    riot.fail('/storefront/', { status: 200, body: { SkinsPanelLayout: { SingleItemStoreOffers: [{ Cost: { '85ad13f7-3d1b-5128-9eb2-7cd8ee0b5741': 1275 }, Rewards: [{ ItemTypeID: ITEM_TYPES.skins, ItemID: 'baska-1' }] }] } } })
+    reader.refresh(); await reader.tick()
+    assert.deepEqual((await new ContentStore(dir).prices())?.vp, { 'rv-1': 1775, 'baska-1': 1275 })
   })
 
   it('eksik bölüm tamamlanmadan hesaptan çıkmaz', async () => {
@@ -676,7 +739,7 @@ describe('mail kodu', () => {
     clock += 60_000
     await reader.tick(); await reader.tick()
     assert.deepEqual([(await fill())?.status, codes, searches.length], ['code', [], 1], 'kod gelene dek bekler')
-    await answer({ code: '482913' })
+    await answer({ code: '482913', at: clock })
     await reader.tick(); await reader.tick()
     assert.deepEqual([codes, (await fill())?.status], [['482913'], 'submitted'])
     codeScreen = null
@@ -705,7 +768,7 @@ describe('mail kodu', () => {
 
   it('Riot kodu kabul etmezse ikinci kez yazmaz, sıradakine geçer', async () => {
     await start(['a', 'b'])
-    await answer({ code: '482913' })
+    await answer({ code: '482913', at: clock })
     await reader.tick()
     clock += 5000
     await reader.tick()

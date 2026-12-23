@@ -6,34 +6,22 @@ import { useRouter } from 'next/navigation'
 import { ArrowLeft, Check, RefreshCw, Trash2 } from 'lucide-react'
 import type { Account } from '@/types'
 import type { ContentView, ItemView, SkinView } from '@/modules/account-content/domain/types'
+import { useAccountCards } from '@/hooks/use-account-cards'
 import { useContent, useContentView } from '@/hooks/use-content'
 import { useStoredChoice } from '@/hooks/use-stored-choice'
 import { SKIN_GROUPS, SKIN_SORTS, formatVp, groupSkins, searchByName, sortSkins, type SkinGroup, type SkinSort } from '@/lib/content-view'
+import { rememberAccount } from '@/lib/open-account'
 import { AppHeader } from '@/components/workspace/app-header'
 import { StateBlock } from '@/components/workspace/list-parts'
 import { LabeledSelect, SearchField, StatusTabs } from '@/components/workspace/toolbar'
 import { CopyAccountButton, Credentials, StatusBadge } from '@/components/accounts/account-parts'
+import { MailCode } from '@/components/mail/mail-code'
 import { ReaderBar } from './reader-bar'
-import { ContentFacts, ContentHealth, CopyListingButton, ItemImage, skinPrice, tierStyle } from './content-parts'
+import { ContentFacts, ContentHealth, ContentHistory, CopyListingButton, ItemImage, ListingImageButton, skinPrice, tierStyle } from './content-parts'
 
 type Tab = 'skins' | 'agents' | 'buddies' | 'cards' | 'sprays' | 'titles' | 'flex'
 const TAB_LABELS: Record<Tab, string> = { skins: 'Skinler', agents: 'Ajanlar', buddies: 'Süsler', cards: 'Kartlar', sprays: 'Spreyler', titles: 'Unvanlar', flex: 'Flex' }
 const TABS = Object.keys(TAB_LABELS) as Tab[]
-
-type CardsState = { status: 'loading' } | { status: 'error'; error: string } | { status: 'ready'; accounts: Account[] }
-
-function useAccountCards(): CardsState {
-  const [state, setState] = useState<CardsState>({ status: 'loading' })
-  useEffect(() => {
-    let stale = false
-    fetch('/api/accounts', { cache: 'no-store' })
-      .then(async res => { if (!res.ok) throw new Error(`Sunucu ${res.status} döndürdü`); return await res.json() as Account[] })
-      .then(accounts => { if (!stale) setState({ status: 'ready', accounts }) })
-      .catch((err: unknown) => { if (!stale) setState({ status: 'error', error: err instanceof Error ? err.message : 'Hesap yüklenemedi' }) })
-    return () => { stale = true }
-  }, [])
-  return state
-}
 
 function SkinCard({ skin }: { skin: SkinView }) {
   const upgrades = [
@@ -119,7 +107,7 @@ function LoginCard({ account, riotId }: { account: Account | null; riotId: strin
         <h2 id="ct-login-title">Hesap bilgileri</h2>
         {account ? <CopyAccountButton account={account} /> : null}
       </header>
-      {account ? <Credentials account={account} riotId={riotId} /> : <div className="ct-login-loading">{Array.from({ length: 4 }, (_, i) => <span key={i} className="skel-line" />)}</div>}
+      {account ? <><Credentials account={account} riotId={riotId} />{account.status !== 'sold' && account.email ? <MailCode accountId={account.id} username={account.username} /> : null}</> : <div className="ct-login-loading">{Array.from({ length: 4 }, (_, i) => <span key={i} className="skel-line" />)}</div>}
     </aside>
   )
 }
@@ -132,11 +120,13 @@ export function ContentScreen({ accountId, fromReadList = false }: { accountId: 
   const { state, summaries, act, forget } = reader
   const content = useContentView(accountId, summaries.get(accountId)?.readAt ?? null)
   const view = content.status === 'ready' ? content.view : null
-  const account = cards.status === 'ready' ? cards.accounts.find(a => a.id === accountId) ?? null : null
+  const account = cards.accounts?.find(a => a.id === accountId) ?? null
+  const cardsFailed = cards.accounts === null && cards.error !== null
   const queued = state?.queue.find(q => q.accountId === accountId)
   const reading = queued?.state === 'waiting' || queued?.state === 'reading'
   const back = fromReadList ? '/icerik' : `/?hesap=${encodeURIComponent(accountId)}`
 
+  useEffect(() => rememberAccount(accountId), [accountId])
   const readNow = () => void act({ action: 'open-account', accountId })
   const remove = () => {
     if (!window.confirm('Bu hesabın kayıtlı içeriği silinsin mi? Hesap kartı ve Riot hesabı değişmez; içerik yeniden okunabilir.')) return
@@ -144,9 +134,9 @@ export function ContentScreen({ accountId, fromReadList = false }: { accountId: 
   }
 
   let body
-  if (cards.status === 'error' || content.status === 'error') {
-    body = <StateBlock tone="error" title="İçerik yüklenemedi" actions={<button type="button" className="ghost-btn" onClick={() => window.location.reload()}>Tekrar dene</button>}>{cards.status === 'error' ? cards.error : content.status === 'error' ? content.error : ''}</StateBlock>
-  } else if (cards.status === 'loading' || !state && !reader.error || content.status === 'loading') {
+  if (cardsFailed || content.status === 'error') {
+    body = <StateBlock tone="error" title="İçerik yüklenemedi" actions={<button type="button" className="ghost-btn" onClick={() => window.location.reload()}>Tekrar dene</button>}>{cardsFailed ? cards.error : content.status === 'error' ? content.error : ''}</StateBlock>
+  } else if (!cards.accounts || !state && !reader.error || content.status === 'loading') {
     body = <div className="ct-skins" aria-busy="true" aria-label="İçerik yükleniyor">{Array.from({ length: 10 }, (_, i) => <div key={i} className="ct-skin ct-skin-loading"><span className="skel-line" /></div>)}</div>
   } else if (!account) {
     body = <StateBlock title="Hesap bulunamadı" actions={<Link className="ghost-btn" href="/">Hesaplara dön</Link>}>Bu hesap silinmiş olabilir.</StateBlock>
@@ -161,7 +151,7 @@ export function ContentScreen({ accountId, fromReadList = false }: { accountId: 
         ? <StateBlock tone="error" title="İçerik okunamadı" actions={<button type="button" className="flame-btn" onClick={readNow}>Tekrar dene</button>}>{queued.error ?? 'Okuma tamamlanmadı.'}</StateBlock>
         : <StateBlock title="İçerik henüz okunmadı" actions={<button type="button" className="flame-btn" onClick={readNow}>İçeriği görüntüle</button>}>{state?.submit === false ? 'Riot Client açılır ve bilgiler yazılır. Kırmızı oka basınca' : 'Riot Client açılır ve hesaba giriş yapılır. Ardından'} skinler, ajanlar, rank ve VP buraya gelir.</StateBlock>
   } else {
-    body = <><ContentFacts view={view} full /><ContentHealth view={view} /><Gallery view={view} /></>
+    body = <><ContentFacts view={view} full /><ContentHealth view={view} /><ContentHistory key={accountId} history={view.history} /><Gallery view={view} /></>
   }
 
   return (
@@ -177,13 +167,14 @@ export function ContentScreen({ accountId, fromReadList = false }: { accountId: 
           {account && view ? (
             <div className="ct-head-actions">
               <CopyListingButton view={view} />
+              <ListingImageButton view={view} code={account.account_code} />
               <button type="button" className="ghost-btn" disabled={reading} onClick={readNow}><RefreshCw size={14} aria-hidden="true" /> Yeniden oku</button>
               <button type="button" className="ghost-btn ghost-btn-pink ws-delete" onClick={remove}><Trash2 size={14} aria-hidden="true" /> İçeriği sil</button>
             </div>
           ) : null}
         </header>
-        {account && cards.status === 'ready' && (reading || queued?.state === 'failed') ? <ReaderBar content={reader} accounts={cards.accounts} onOpen={id => router.push(`/hesap/${id}`)} /> : null}
-        {account || cards.status === 'loading' ? (
+        {account && cards.accounts && (reading || queued?.state === 'failed') ? <ReaderBar content={reader} accounts={cards.accounts} onOpen={id => router.push(`/hesap/${id}`)} /> : null}
+        {account || !cards.accounts && !cardsFailed ? (
           <div className="ct-layout">
             <LoginCard account={account} riotId={view?.riotId ?? null} />
             <div className="ct-body">{body}</div>

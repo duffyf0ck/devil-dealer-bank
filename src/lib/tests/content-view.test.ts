@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { Account } from '@/types'
 import type { ContentSummary, ContentView, SkinView } from '@/modules/account-content/domain/types'
-import { cardDiffs, formatListing, groupSkins, mergeDiffs, planStockRead, readAccounts, restrictionNotes, searchByName, searchRead, sortRead, sortSkins } from '../content-view'
+import { cardDiffs, changeLines, formatListing, groupSkins, mergeDiffs, planStockRead, readAccounts, restrictionNotes, searchByName, searchRead, sortRead, sortSkins } from '../content-view'
 
 const skin = (name: string, weapon: string, vp: number | null, patch: Partial<SkinView> = {}): SkinView => ({
   id: name, name, weapon, tier: 'Premium', tierColor: null, icon: null, levelsOwned: 1, levelsTotal: 4, colorsOwned: 1, colorsTotal: 4, vp, vpEstimated: false, source: 'store', equipped: false, ...patch,
@@ -32,15 +32,40 @@ describe('kart ve içerik karşılaştırması', () => {
 
 describe('stoğu toplu okuma planı', () => {
   const acc = (id: string, status: 'in_stock' | 'bomba' | 'reserved' | 'sold' = 'in_stock', password = 'x') => ({ id, status, username: id, password })
+  const now = Date.parse('2026-12-23T10:00:00Z')
+  const at = '2026-12-23T10:00:00Z'
+  const readOn = (...ids: string[]) => new Map(ids.map(id => [id, { readAt: at }]))
   it('yalnızca stoktakileri alır, okunmamışları öne koyar, girişi eksik olanı ayırır', () => {
     const accounts = [acc('okundu'), acc('yeni'), acc('sifresiz', 'in_stock', ''), acc('bomba', 'bomba'), acc('rezerve', 'reserved'), acc('satildi', 'sold')]
-    assert.deepEqual(planStockRead(accounts, new Set(['okundu'])), { total: 3, missing: ['yeni'], all: ['yeni', 'okundu'], noLogin: 1, badLogin: 0, needsCode: 0 })
-    assert.deepEqual(planStockRead(accounts, new Set(['okundu']), { yeni: { kind: 'login', at: '2026-12-23T10:00:00Z' } }), { total: 3, missing: [], all: ['okundu'], noLogin: 1, badLogin: 1, needsCode: 0 })
-    assert.deepEqual(planStockRead(accounts, new Set(['okundu']), { yeni: { kind: 'code', at: '2026-12-23T10:00:00Z' } }), { total: 3, missing: [], all: ['okundu', 'yeni'], noLogin: 1, badLogin: 0, needsCode: 1 })
+    const plan = { total: 3, missing: ['yeni'], stale: [], all: ['yeni', 'okundu'], noLogin: 1, badLogin: 0, needsCode: 0 }
+    assert.deepEqual(planStockRead(accounts, readOn('okundu'), {}, now), plan)
+    assert.deepEqual(planStockRead(accounts, readOn('okundu'), { yeni: { kind: 'login', at } }, now), { ...plan, missing: [], all: ['okundu'], badLogin: 1 })
+    assert.deepEqual(planStockRead(accounts, readOn('okundu'), { yeni: { kind: 'code', at } }, now), { ...plan, missing: [], all: ['okundu', 'yeni'], needsCode: 1 })
+  })
+  it('14 günden eski okumayı ayırır; girişi işaretli hesabı yenilemeye koymaz', () => {
+    const read = new Map([['eski', { readAt: '2026-12-09T10:00:00Z' }], ['taze', { readAt: '2026-12-09T10:01:00Z' }], ['isaretli', { readAt: '2026-11-01T10:00:00Z' }]])
+    assert.deepEqual(planStockRead([acc('eski'), acc('taze'), acc('isaretli')], read, { isaretli: { kind: 'login', at } }, now).stale, ['eski'])
   })
   it('stok boşsa ve hepsi okunduysa', () => {
-    assert.deepEqual(planStockRead([acc('satildi', 'sold')], new Set()), { total: 0, missing: [], all: [], noLogin: 0, badLogin: 0, needsCode: 0 })
-    assert.deepEqual(planStockRead([acc('a')], new Set(['a'])).missing, [])
+    assert.deepEqual(planStockRead([acc('satildi', 'sold')], new Map(), {}, now), { total: 0, missing: [], stale: [], all: [], noLogin: 0, badLogin: 0, needsCode: 0 })
+    assert.deepEqual(planStockRead([acc('a')], readOn('a'), {}, now).missing, [])
+  })
+})
+
+describe('okumalar arası değişiklik metni', () => {
+  it('sayı, tarih ve listeleri okunur yazar; satışı etkileyenleri ayırır', () => {
+    const lines = changeLines([
+      { field: 'password', from: '2026-01-05T00:00:00Z', to: '2026-12-20T12:00:00Z' },
+      { field: 'vp', from: 0, to: 1250 },
+      { field: 'restriction', from: 0, to: 1 },
+      { field: 'skins', from: 9, to: 9, added: ['Prime Vandal'], removed: ['Ion Sheriff'] },
+      { field: 'agents', from: 1, to: 11, added: Array.from({ length: 10 }, (_, i) => `A${i}`), removed: [] },
+    ])
+    assert.deepEqual(lines.map(l => `${l.label}: ${l.text}`), [
+      'Şifre: 20 Aralık 2026 tarihinde değiştirilmiş', 'VP: 0 yerine 1.250', 'Ban ve ceza kaydı: 0 yerine 1',
+      'Skin: 1 yeni: Prime Vandal. 1 eksik: Ion Sheriff', 'Ajan: 10 yeni: A0, A1, A2, A3, A4, A5, A6, A7 ve 2 tane daha',
+    ])
+    assert.deepEqual(lines.map(l => l.alarming), [true, false, true, true, false])
   })
 })
 

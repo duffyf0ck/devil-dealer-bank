@@ -4,6 +4,7 @@ import { Toaster } from "sonner";
 import "./globals.css";
 import "./workspace.css";
 import "./content.css";
+import "./mail.css";
 
 const geistMono = Geist_Mono({
   variable: "--font-mono",

@@ -1,4 +1,4 @@
-# Devil Dealer Bank — v0.7.0
+# Devil Dealer Bank — v0.8.0
 
 Yerel, tek operatörlü Riot Games hesap stok paneli ve Riot Account Manager (RAM) arayüzü.
 Riot oturum açma, e-posta doğrulama kodu (2FA) ve hesap bilgisi güncelleme adımları ayrı bir
@@ -92,15 +92,14 @@ Bir hesabın skinleri, ajanları, rank'ı, seviyesi, VP'si, battlepass'i ve diğ
    - **Mail kodu**: Riot "Verification required" ekranını açarsa panel kodu kartta yazan mail kutusundan (mail adresi ve
      mail şifresi, IMAP) okuyup yazar. En fazla 2 dakika bekler; kutuya ulaşılamazsa, şifre yanlışsa ya da kod gelmezse
      hesap **Mail kodu gerekiyor** diye işaretlenir ve sıradakine geçilir. Kutu salt okunur açılır; kod, mail ve şifre kaydedilmez.
-   - Mail sunucusu alan adından bulunur (`mail.alanadi`, `imap.alanadi`); farklıysa `.env.local` içine `MAIL_IMAP_HOST`
-     yazılır. Sertifikası geçersiz sunucuya şifre gönderilmez.
+     Hangi kutunun kullanılacağı ve yeni bir hizmetin bağlanması: aşağıda "Giriş kodu için mail hizmeti".
    - Panel yeniden başlarsa, son yarım saatte ilerlemiş sıra kendiliğinden sürer.
 3. Panel girişi 2-3 saniyede fark eder, hesabı kullanıcı adından kartıyla eşleştirir, içeriğini okur ve kaydeder.
    Sonra Riot Client penceresi küçülür ve içerik açık sayfada görünür. Oturum açık kalır; başka bir hesabın
    içeriği istenince panel bu hesaptan kendisi çıkar (**Sıradakine geçerken Riot'tan çık** ile kapatılır).
 
 Bütün stok için: hesap listesinin üstündeki **… hesabın içeriğini çek**. "Stokta" olup içeriği okunmamış hesaplar sıraya
-girer; **Hepsini yeniden oku** okunmuşları da alır. Yalnızca bazıları için hesapları seç → **İçeriği oku**. Biri okununca
+girer; **Eskiyen … içeriği yenile** 14 günden eski okumaları, **Hepsini yeniden oku** okunmuşların tamamını alır. Yalnızca bazıları için hesapları seç → **İçerik** → **İçeriği oku**. Biri okununca
 panel ondan çıkar ve sıradakinin bilgilerini giriş ekranına yazar; sonra girişi başlatır. Okunamayan hesap
 üç denemeden sonra listede hatasıyla kalır, sıra devam eder. İşaretli hesaplar kart düzeltilene kadar toplu okumaya girmez.
 
@@ -113,10 +112,14 @@ panel ondan çıkar ve sıradakinin bilgilerini giriş ekranına yazar; sonra gi
   Geçici hatada hesap kapatılmadan önce üç kez denenir. Yeni yamayla gelen, katalogda olmayan öğeler sayı olarak gösterilir.
 - **Kart eşleştirme**: sıra giriş kullanıcı adı, Riot ID, önceki okuma. Kart bulunamazsa ya da kartta başka bir hesabın
   içeriği varsa panel yazmaz, sorar.
-- **Skin değeri**: mağaza listesindeki VP fiyatı; listede yoksa nadirliğin standart fiyatı ve `≈` işareti. Pass ve etkinlik
-  ödülleri toplama girmez.
+- **Skin değeri**: okunan hesapların günlük mağazasında görülen VP fiyatı; henüz görülmediyse nadirliğin standart fiyatı ve
+  `≈` işareti. Fiyatlar okudukça birikir. Pass ve etkinlik ödülleri toplama girmez.
+- **Değişiklikler**: yeniden okununca neyin değiştiği (rank, seviye, VP, eklenen ve eksilen skin, şifre tarihi, ceza kaydı)
+  tarihiyle saklanır. Şifre değişikliği, yeni ceza ve eksilen skin sarı yazılır. Hesap başına son 50 kayıt durur.
 - **Karta işle**: okunan rank, bölge, seviye, VP ve battlepass karttakinden farklıysa gösterilir, onaylanınca karta yazılır.
-- **İlan metnini kopyala**: İngilizce özet; kullanıcı adı, Riot ID, mail ve şifre içermez.
+  **Okuyunca kartı güncelle** açılırsa her okumadan sonra kendiliğinden yazılır (varsayılan kapalı).
+- **İlan metnini kopyala** ve **İlan görselini indir**: İngilizce özet ve bütün skinler tek resimde; ikisi de kullanıcı adı,
+  Riot ID, mail ve şifre içermez. Görsel tarayıcıda çizilir, bir yere gönderilmez.
 - **Kayıt yeri**: `data/content/` (bu bilgisayar, git'e girmez). Token ve şifre diske yazılmaz.
 - Riot'un resmi olmayan istemci arayüzünü kullanır; Riot bunu değiştirirse okuma "beklenen biçimde değil" diye durur,
   yanlış veri yazmaz.
@@ -126,7 +129,7 @@ panel ondan çıkar ve sıradakinin bilgilerini giriş ekranına yazar; sonra gi
 | Komut | Ne yapar |
 |---|---|
 | `npm run dev` | Panel (port 3000) |
-| `npm run typecheck` / `npm run lint` / `npm test` / `npm run build` | Panel kontrolleri (341 test) |
+| `npm run typecheck` / `npm run lint` / `npm test` / `npm run build` | Panel kontrolleri (388 test) |
 | `cd agent && npm run listen` | Kuyruk döngüsü (`riot-login.js --loop`) |
 | `cd agent && npm start` | En eski bekleyen satırı işle, pencerede bekle (`--exit` ile kapan) |
 | `cd agent && npm run login -- --user U --pass P --mail M --mailpass MP` | Tek hesap girişi (kuyruğa dokunmaz) |
@@ -135,19 +138,51 @@ panel ondan çıkar ve sıradakinin bilgilerini giriş ekranına yazar; sonra gi
 
 ## Panel ekranları
 
-- **Hesaplar (`/`)**: solda kategoriler (kontrol gerekli, rank, bölge, mail, etiket, özellik), üstte durum sekmeleri,
-  ortada gruplanmış liste ya da kart görünümü, sağda hesap ayrıntısı. Aynı kategoride birden çok seçim "veya",
+- **Hızlı ara (Ctrl+K, her sayfada)**: kullanıcı adı, hesap numarası, mail, Riot ID, alıcı ya da skin adıyla hesaba tek
+  adımda ulaşır. Enter kartı, Ctrl+Enter içeriği açar. Boşken son açılan hesapları gösterir.
+- **Hesaplar (`/`)**: solda görünümler ve kategoriler (kontrol gerekli, rank, bölge, skin değeri, mail, etiket, özellik), üstte
+  durum sekmeleri, ortada gruplanmış liste ya da kart görünümü, sağda hesap ayrıntısı. Aynı kategoride birden çok seçim "veya",
   farklı kategoriler "ve" ile birleşir; seçim adres çubuğunda durur. Satırlar işaretlenince durum, rank, bölge ve
   etiket toplu değişir ya da hesaplar silinir, bildirimdeki **Geri al** ile dönülür. Silinen hesap listeden çıkar ama
   veritabanında `deleted_at` ile durur ve kodunu tutar; yeni hesap sıradaki boş kodu alır. İçeriği okunan hesaplar skin
   adıyla ve Riot ID ile de aranır.
+  - **Sıradaki iş** gruplaması her stok hesabını tek gruba koyar: girişi düzeltilecek, içeriği okunacak, gözden geçirilecek,
+    kartı güncellenecek, fiyatı girilecek, satışa hazır. İş bitince hesap kendiliğinden sonraki gruba geçer.
+  - **Görünümler**: filtre, gruplama ve sıralama birlikte adıyla kaydedilir, tek tıkla açılır (bu tarayıcıda durur; arama metni saklanmaz).
+  - Seçili hesaplarda **İçerik**: toplu okuma, okunan bilgiyi karta yazma ve ilan metinlerini kopyalama.
 - **Okunan hesaplar (`/icerik`)**: içeriği okunmuş hesaplar tek listede: rank, seviye, VP, battlepass, ajan sayısı, en değerli
   skinler ve toplam skin değeri. Duruma göre süzülür, skin adıyla aranır, değere ya da ranka göre sıralanır. Kart
   okunandan farklıysa satırda yazar, **Karta işle** ile eşitlenir.
+  **Skinler** görünümü okunan hesapların bütün skinlerini tek galeride toplar ve her birinin hangi hesapta olduğunu yazar;
+  birkaç skin seçilince hepsine birden sahip hesaplar, yoksa en yakınları ve eksikleri görünür.
 - **Hesap içeriği (`/hesap/:id`)**: skinler (silah ya da nadirliğe göre), ajanlar, süsler, kartlar, spreyler, unvanlar.
   Sağdaki **Hesap bilgileri** kutusunda kullanıcı adı, şifre, Riot ID ve mail tek tek ya da toplu kopyalanır.
+- **Mail (`/mail`)**: hangi kartın mail kutusuna girilebildiği. **Kutuları dene** hepsine bir kez girip nedenini yazar
+  (şifre yanlış, sunucuya ulaşılamıyor, alan adının süresi dolmuş …); **Mail kodunu getir** Riot'un son 15 dakikada yolladığı kodu gösterir.
 - **Agent kuyruğu (`/kuyruk`)**: ham hesaplar durum, hata nedeni, mail ve güne göre süzülür ve gruplanır.
 - **Riot Account Manager (`/riot-accounts`)**: RAM hesapları ve işlem akışı.
+
+## Giriş kodu için mail hizmeti
+
+Riot'un giriş kodunu panel kendisi okur (`src/modules/account-content/mail/`). Hizmet `.env.local` içindeki `MAIL_SOURCE`
+ile seçilir; değişince panel yeniden başlatılır.
+
+| `MAIL_SOURCE` | Ne zaman | Gereken ayar |
+|---|---|---|
+| `imap` (varsayılan) | Her kartın kendi mail kutusu ve şifresi var | Yok. Sunucu `mail.alanadi` / `imap.alanadi` değilse `MAIL_IMAP_HOST` |
+| `shared` | Alan adına gelen bütün mailler tek kutuya düşüyor (catch-all) | `MAIL_SHARED_USER`, `MAIL_SHARED_PASSWORD`, gerekirse `MAIL_IMAP_HOST` |
+
+Ortak kutuda her karta yalnızca kendi adresine gelen mail verilir; kartta mail şifresi gerekmez. Sertifikası geçersiz sunucuya
+şifre gönderilmez.
+
+IMAP'i olmayan bir hizmet (ör. HTTP API'si) bağlamak:
+
+1. `mail/` altında `MailSource` uygulayan bir dosya yaz (`mail/source.ts` içinde üç küçük iş: hangi kutu, kutuya gir,
+   Riot'un şu andan sonraki maillerini ver).
+2. `mail/registry.ts` içindeki `PROVIDERS` listesine adını, anahtarlarını `.env.example` dosyasına ekle.
+3. `tests/support/mail-source-contract.ts` sözleşmesini yeni hizmetle çalıştır.
+
+Kod arama, bekleme, işaretleme, `/mail` ekranı ve sıra değişmez; hepsi bu sözleşmeyi kullanır.
 
 ## Mail servisleri
 

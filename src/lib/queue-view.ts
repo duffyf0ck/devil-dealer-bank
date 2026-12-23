@@ -1,4 +1,4 @@
-import { dayKey, dayLabel, foldText, groupBy, mailKeyOf, mailLabel, type FacetOption, type Group } from '@/lib/account-view'
+import { dayKey, dayLabel, foldText, groupBy, mailKeyOf, mailLabel, searchTerms, type FacetOption, type Group } from '@/lib/account-view'
 
 export type RawStatus = 'pending' | 'processing' | 'done' | 'failed'
 
@@ -122,7 +122,6 @@ function matches(row: RawAccount, filters: QueueFilters, terms: string[], skip?:
   return terms.every(term => text.includes(term))
 }
 
-const searchTerms = (search: string) => foldText(search).split(/\s+/).filter(Boolean)
 
 export function filterQueue(rows: RawAccount[], filters: QueueFilters): RawAccount[] {
   const terms = searchTerms(filters.search)

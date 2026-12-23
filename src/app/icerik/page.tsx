@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { Suspense } from 'react'
 import { ReadAccountsScreen } from '@/components/content/read-accounts-screen'
 
 export const metadata: Metadata = {
@@ -6,5 +7,5 @@ export const metadata: Metadata = {
 }
 
 export default function ReadAccountsPage() {
-  return <ReadAccountsScreen />
+  return <Suspense><ReadAccountsScreen /></Suspense>
 }

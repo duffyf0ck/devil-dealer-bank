@@ -107,6 +107,18 @@ export interface SkinView {
   equipped: boolean
 }
 
+/** Bir skinin bulunduğu hesap */
+export interface SkinOwner {
+  accountId: string
+  levelsOwned: number
+  colorsOwned: number
+}
+
+/** Bütün okunan hesaplar arasında bir skin */
+export interface OwnedSkin extends Pick<SkinView, 'id' | 'name' | 'weapon' | 'tier' | 'tierColor' | 'icon' | 'levelsTotal' | 'colorsTotal' | 'vp' | 'vpEstimated'> {
+  owners: SkinOwner[]
+}
+
 export interface ItemView {
   id: string
   name: string
@@ -160,6 +172,32 @@ export interface ContentView {
   unknown: { type: string; count: number }[]
 }
 
+/* ── Okumalar arası değişiklik ─────────────────────────────── */
+
+export type ChangeField = 'password' | 'email' | 'phone' | 'restriction' | 'riotId' | 'rank' | 'level' | 'vp' | 'radianite' | 'pass' | 'skins' | 'agents'
+
+export interface ContentChange {
+  field: ChangeField
+  /** Sayılar sayı, tarihler ISO metni; listelerde öğe sayısı */
+  from: string | number
+  to: string | number
+  added?: string[]
+  removed?: string[]
+}
+
+/** Bir okumanın öncekine göre farkı; fark yoksa kayıt tutulmaz. */
+export interface ContentChangeSet {
+  at: string
+  /** Karşılaştırılan önceki okumanın anı */
+  since: string
+  changes: ContentChange[]
+}
+
+export interface AccountContent extends ContentView {
+  /** En yenisi başta */
+  history: ContentChangeSet[]
+}
+
 export type SkinPreview = Pick<SkinView, 'id' | 'name' | 'icon' | 'tierColor' | 'vp' | 'vpEstimated'>
 
 /** Liste, arama ve "Okunan hesaplar" sayfası için hafif özet. */
@@ -190,6 +228,8 @@ export interface ContentSummary {
   problemCount: number
   /** Ban, askıya alma ya da oyun içi ceza kaydı var */
   restricted: boolean
+  /** Son okumada, öncekine göre değişenler */
+  changed: ContentChange[]
 }
 
 /* ── Okuyucu durumu ───────────────────────────────────────── */
@@ -251,10 +291,30 @@ export interface ReaderState {
   submit: boolean
   /** Sıradaki hesaba geçerken okunan hesaptan otomatik çıkış yap */
   signOut: boolean
+  /** Okunan rank, bölge, seviye, VP ve battlepass bilgisini karta da yaz */
+  updateCard: boolean
   /** Çıkış istendi, istemcinin giriş ekranına dönmesi bekleniyor */
   signingOut: boolean
   /** Çıkış denendi ama istemci hâlâ giriş yapılmış görünüyor */
   signOutStuck: boolean
   /** Her kayıtta artar; arayüz içerikleri bununla tazeler */
   revision: number
+}
+
+/* ── Mail kutuları ────────────────────────────────────────── */
+
+export interface MailBoxCheck {
+  /** null: kutuya girildi. domain: alan adı mail almıyor · missing: kartta mail bilgisi yok · setup: panelin mail ayarı eksik */
+  problem: 'password' | 'certificate' | 'unreachable' | 'setup' | 'domain' | 'missing' | null
+  detail: string | null
+  at: string
+}
+
+export interface MailOverview {
+  /** Panelin mailleri okuduğu hizmet */
+  source: { id: string; label: string; problem: string | null }
+  domains: { domain: string; accounts: number; problem: string | null }[]
+  /** Denenen kutular; bilgisi sonradan değişen kart burada yer almaz */
+  boxes: Readonly<Record<string, MailBoxCheck>>
+  checking: { done: number; total: number } | null
 }

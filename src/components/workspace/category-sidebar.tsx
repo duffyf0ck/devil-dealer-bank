@@ -25,6 +25,8 @@ interface CategorySidebarProps {
   onToggle: (group: string, value: string) => void
   /** Veri gelene kadar kategoriler boş görünmesin */
   ready?: boolean
+  /** Kategorilerin üstündeki bölüm */
+  top?: ReactNode
 }
 
 function Option({ option, active, icon, onToggle }: { option: FacetOption; active: boolean; icon?: ReactNode; onToggle: () => void }) {
@@ -79,11 +81,12 @@ function Group({ group, onToggle }: { group: CategoryGroup; onToggle: (value: st
   )
 }
 
-export function CategorySidebar({ groups, onToggle, ready = true }: CategorySidebarProps) {
+export function CategorySidebar({ groups, onToggle, ready = true, top }: CategorySidebarProps) {
   if (!ready) return null
   const shown = groups.filter(g => g.options.length > 0 || g.body || g.hint)
   return (
     <div className="ws-cats">
+      {top}
       {shown.map(group => <Group key={group.key} group={group} onToggle={value => onToggle(group.key, value)} />)}
     </div>
   )

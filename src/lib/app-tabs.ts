@@ -10,6 +10,7 @@ export interface AppTab {
 export const APP_TABS: readonly AppTab[] = [
   { id: 'accounts', label: 'Hesaplar', href: '/' },
   { id: 'contents', label: 'Okunan hesaplar', href: '/icerik' },
+  { id: 'mail', label: 'Mail', href: '/mail' },
   { id: 'queue', label: 'Agent kuyruğu', href: '/kuyruk' },
   { id: TAB_ID, label: TAB_LABEL, href: `/${TAB_ID}` },
 ]

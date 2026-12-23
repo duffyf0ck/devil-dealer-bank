@@ -1,19 +1,21 @@
 'use client'
 
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { AlertTriangle, LayoutGrid, Plus, Rows3 } from 'lucide-react'
 import { toast } from 'sonner'
 import type { Account, AccountStatus, Tag } from '@/types'
 import type { LoginFlags } from '@/modules/account-content/domain/types'
 import { useAccounts, type AccountPatch } from '@/hooks/use-accounts'
-import { useContent } from '@/hooks/use-content'
+import { useContent, useReloadOnRead } from '@/hooks/use-content'
 import { useMediaQuery } from '@/hooks/use-media-query'
 import { useNow } from '@/hooks/use-now'
 import { useStoredChoice } from '@/hooks/use-stored-choice'
 import { useTags } from '@/hooks/use-tags'
-import { cardDiffs, planStockRead } from '@/lib/content-view'
+import { cardDiffs, mergeDiffs, planStockRead } from '@/lib/content-view'
+import { onLeave, onOpenAccount, rememberAccount } from '@/lib/open-account'
 import { isRamBusy } from '@/lib/ram-labels'
+import { filtersOf, type ListView } from '@/lib/saved-views'
 import {
   FACET_KEYS, FACET_TITLES, GROUPINGS, SORTS, STATUS_LABELS, STATUS_ORDER, activeFacetCount, buildIndex, countStatuses, emptyFilters,
   facetLabel, facetOptions, filterAccounts, filtersFromQuery, filtersToQuery, formatProfit, formatUsd, groupAccounts, nextAccountCode,
@@ -29,8 +31,9 @@ import { AccountCard } from './account-card'
 import { AccountDetail } from './account-detail'
 import { AccountForm } from './account-form'
 import { AccountList } from './account-list'
-import { RankIcon, STATUS_TONE, StatusIcon } from './account-parts'
+import { GroupIcon, groupTone, RankIcon } from './account-parts'
 import { BulkBar } from './bulk-bar'
+import { SavedViews } from './saved-views'
 import { TagManager } from './tag-editor'
 
 type Panel = { kind: 'detail' | 'edit'; id: string } | { kind: 'create' } | null
@@ -47,6 +50,7 @@ export function AccountsScreen() {
   const content = useContent()
   const { summaries } = content
   const now = useNow()
+  useReloadOnRead(content.state, reload)
 
   const router = useRouter()
   const params = useSearchParams()
@@ -73,8 +77,8 @@ export function AccountsScreen() {
   const flags = content.state?.loginFlags ?? NO_FLAGS
   const index = useMemo(() => buildIndex(accounts, now, known, (a, c) => cardDiffs(a, c).length > 0, flags), [accounts, now, known, flags])
   const visible = useMemo(() => sortAccounts(filterAccounts(accounts, index, filters), sort, summaries), [accounts, index, filters, sort, summaries])
-  const groups = useMemo(() => groupAccounts(visible, group, now), [visible, group, now])
-  const stock = useMemo(() => (known && !loading ? planStockRead(accounts, known, flags) : null), [accounts, known, loading, flags])
+  const groups = useMemo(() => groupAccounts(visible, group, now, index), [visible, group, now, index])
+  const stock = useMemo(() => (known && !loading ? planStockRead(accounts, known, flags, now) : null), [accounts, known, loading, flags, now])
   const statusCounts = useMemo(() => countStatuses(accounts, index, filters), [accounts, index, filters])
   const categories = useMemo(
     () => FACET_KEYS.map(key => ({ key, options: facetOptions(key, accounts, index, filters, tags) })),
@@ -86,23 +90,32 @@ export function AccountsScreen() {
     const q = filtersToQuery(next)
     window.history.replaceState(null, '', q ? `/?${q}` : '/')
   }, [])
+  const openView = useCallback((view: ListView) => {
+    setSearch('')
+    setFilters(filtersOf(view))
+    setGroup(view.group)
+    setSort(view.sort)
+  }, [setFilters, setGroup, setSort])
   const clearFilters = useCallback(() => { setSearch(''); setFilters(emptyFilters()) }, [setFilters])
 
   /* ── Yan panel: kaydedilmemiş form yanlışlıkla kapanmasın ── */
+  const mayDrop = useCallback(() => !formDirty.current || window.confirm('Formdaki kaydedilmemiş bilgiler silinsin mi?'), [])
+  useEffect(() => onLeave(mayDrop), [mayDrop])
   const openPanel = useCallback((next: Panel) => {
-    if (formDirty.current && !window.confirm('Formdaki kaydedilmemiş bilgiler silinsin mi?')) return
+    if (!mayDrop()) return
     formDirty.current = false
     setPanel(next)
-  }, [])
+  }, [mayDrop])
   const closePanel = useCallback(() => openPanel(null), [openPanel])
-  const openDetail = useCallback((id: string) => openPanel({ kind: 'detail', id }), [openPanel])
+  const openDetail = useCallback((id: string) => { rememberAccount(id); openPanel({ kind: 'detail', id }) }, [openPanel])
+  useEffect(() => onOpenAccount(openDetail), [openDetail])
   /** İçerik sayfası; hesap hiç okunmadıysa giriş ekranı açılıp bilgileri doldurulur. */
   const { act: actContent } = content
   const viewContent = useCallback((id: string) => {
-    if (formDirty.current && !window.confirm('Formdaki kaydedilmemiş bilgiler silinsin mi?')) return
+    if (!mayDrop()) return
     if (known && !known.has(id)) void actContent({ action: 'open-account', accountId: id })
     router.push(`/hesap/${id}`)
-  }, [known, actContent, router])
+  }, [known, actContent, router, mayDrop])
   const markDirty = useCallback(() => { formDirty.current = true }, [])
 
   const panelAccount = panel && 'id' in panel ? accounts.find(a => a.id === panel.id) ?? null : null
@@ -202,8 +215,8 @@ export function AccountsScreen() {
     list = <StateBlock title="Eşleşen hesap yok" actions={<button type="button" className="ghost-btn" onClick={clearFilters}>Filtreleri temizle</button>}>Seçtiğin kategoriler ve arama birlikte hiçbir hesaba uymuyor.</StateBlock>
   } else if (view === 'card') {
     list = groups.map(g => (
-      <section key={g.key} className="ws-card-group" data-tone={group === 'status' ? STATUS_TONE[g.key as AccountStatus] : undefined} aria-label={`${g.label}, ${g.items.length} hesap`}>
-        {group === 'none' ? null : <h3>{group === 'rank' ? <RankIcon rank={g.key} /> : group === 'status' ? <StatusIcon status={g.key as AccountStatus} /> : null}<span className="ws-group-label">{g.label}</span> <span className="ws-count">{g.items.length}</span></h3>}
+      <section key={g.key} className="ws-card-group" data-tone={groupTone(group, g.key)} aria-label={`${g.label}, ${g.items.length} hesap`}>
+        {group === 'none' ? null : <h3><GroupIcon by={group} group={g.key} /><span className="ws-group-label">{g.label}</span> <span className="ws-count">{g.items.length}</span></h3>}
         <div className="ws-cards">
           {g.items.map(a => (
             <AccountCard key={a.id} account={a} active={panelAccount?.id === a.id} selected={selected.has(a.id)} ramStatus={ram[a.id]} content={summaries.get(a.id)} flag={flags[a.id]}
@@ -226,7 +239,9 @@ export function AccountsScreen() {
       <main className="ws-main" data-panel={panelOpen && wide ? '' : undefined}>
         <h1 className="sr-only">Hesaplar</h1>
         <SidePanel side="left" inline={roomy} open={roomy || catsOpen} label="Kategoriler" onClose={() => setCatsOpen(false)}>
-          <CategorySidebar ready={ready} groups={sidebarGroups} onToggle={(key, value) => setFilters(toggleFacet(filters, key as FacetKey, value))} />
+          <CategorySidebar ready={ready} groups={sidebarGroups}
+            top={<SavedViews current={{ query, group, sort }} countOf={view => filterAccounts(accounts, index, filtersOf(view)).length} onOpen={openView} />}
+            onToggle={(key, value) => setFilters(toggleFacet(filters, key as FacetKey, value))} />
           {roomy ? null : <button type="button" className="flame-btn ws-sheet-done" onClick={() => setCatsOpen(false)}>{visible.length} hesabı göster</button>}
         </SidePanel>
 
@@ -264,7 +279,8 @@ export function AccountsScreen() {
           ) : null}
 
           {chosen.length > 0 ? (
-            <BulkBar accounts={chosen} tags={tags} onTag={tagChosen} onRead={() => { void content.read(chosen.map(a => a.id)); setSelected(new Set()) }} onDelete={() => deleteAccounts(chosen)} onClear={() => setSelected(new Set())}
+            <BulkBar accounts={chosen} tags={tags} contents={summaries} onTag={tagChosen} onRead={() => { void content.read(chosen.map(a => a.id)); setSelected(new Set()) }} onDelete={() => deleteAccounts(chosen)} onClear={() => setSelected(new Set())}
+              onSync={differing => void update(differing.map(a => ({ id: a.id, patch: mergeDiffs(cardDiffs(a, summaries.get(a.id)!)) })), n => `${n} hesap: kart içerikle eşitlendi`)}
               onStatus={s => { const at = new Date().toISOString(); patchChosen(() => statusPatch(s, at), STATUS_LABELS[s].toLocaleLowerCase('tr')) }}
               onRank={rank => patchChosen(() => ({ rank }), `rank ${rank}`)}
               onRegion={region => patchChosen(() => ({ region }), `bölge ${region}`)} />

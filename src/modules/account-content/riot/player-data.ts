@@ -1,12 +1,12 @@
 import { CLIENT_PLATFORM, CURRENCIES, ITEM_TYPES, SHARDS } from '../domain/riot-constants'
 import { ReadError } from '../domain/errors'
 import {
-  assertSubject, parseContracts, parseEntitlements, parseLevel, parseLoadout, parsePenalties, parsePrices, parseRank, parseWallet,
+  assertSubject, parseContracts, parseEntitlements, parseLevel, parseLoadout, parsePenalties, parseRank, parseStorePrices, parseWallet,
 } from '../domain/parse'
 import type { RawItems, RawLoadout, RawRank, Shard } from '../domain/types'
 import type { SessionTokens } from './local-client'
 
-/** Oyuncunun kendi verisini Riot sunucularından okur. Yalnızca GET (ve bölge sorgusu); hesapta hiçbir şeyi değiştirmez. */
+/** Oyuncunun kendi verisini Riot sunucularından okur. Yalnızca okuyan istekler; hesapta hiçbir şeyi değiştirmez. */
 
 export interface Hosts {
   playerData: (shard: Shard) => string
@@ -96,11 +96,13 @@ export class PlayerData {
     return this.located
   }
 
-  private async get(path: string, what: string): Promise<unknown> {
+  private async get(path: string, what: string, init: RequestInit = {}): Promise<unknown> {
     if (!this.located) throw new ReadError('region', 'Önce bölge okunmalı.')
     const { tokens, clientVersion, hosts } = this.options
     const body = await this.request(`${hosts.playerData(this.located.shard)}${path}`, {
+      ...init,
       headers: {
+        ...init.headers,
         Authorization: `Bearer ${tokens.accessToken}`,
         'X-Riot-Entitlements-JWT': tokens.entitlement,
         'X-Riot-ClientPlatform': CLIENT_PLATFORM,
@@ -159,7 +161,9 @@ export class PlayerData {
     return parsePenalties(await this.get('/restrictions/v3/penalties', 'kısıtlama'))
   }
 
+  /** Mağazada o an görünen skinlerin fiyatı. İstek POST'tur ama yalnızca mağazayı okur. */
   async prices(): Promise<Record<string, number>> {
-    return parsePrices(await this.get('/store/v1/offers/', 'fiyat listesi'), CURRENCIES.vp, ITEM_TYPES.skins)
+    const store = await this.get(`/store/v3/storefront/${this.options.tokens.puuid}`, 'mağaza', { method: 'POST', body: '{}', headers: { 'Content-Type': 'application/json' } })
+    return parseStorePrices(store, CURRENCIES.vp, ITEM_TYPES.skins)
   }
 }

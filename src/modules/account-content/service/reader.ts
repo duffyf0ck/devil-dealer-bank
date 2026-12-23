@@ -1,12 +1,16 @@
+import type { Catalog } from '../catalog/catalog'
 import type { CatalogSource } from '../catalog/catalog-source'
 import { messageOf, ReadError } from '../domain/errors'
 import type { Identity } from '../domain/parse'
-import type { ClientState, ContentSummary, ContentView, FillState, LoginFlag, LoginFlags, QueueItem, RawContent, ReaderPhase, ReaderState } from '../domain/types'
+import type { AccountContent, ClientState, ContentSummary, ContentView, FillState, LoginFlag, LoginFlags, OwnedSkin, QueueItem, RawContent, ReaderPhase, ReaderState } from '../domain/types'
+import { compareViews } from '../domain/changes'
+import { ownedSkins } from '../domain/skins'
 import { buildView, summarize } from '../domain/view'
 import type { LocalClient, SessionTokens } from '../riot/local-client'
 import type { PlayerData } from '../riot/player-data'
 import { fitsMask, maskedMail } from '../mail/code-mail'
-import type { CodeMailbox, CodeResult, MailLogin } from '../mail/mailbox'
+import type { CodeMailbox, CodeResult } from '../mail/mailbox'
+import type { MailLogin } from '../mail/source'
 import { isWrongLogin, type ClientWindow, type Credentials, type FillResult } from '../riot/client-window'
 import type { ContentStore, PriceList } from '../store/content-store'
 import { matchCards, type CardRef, type Match } from './match'
@@ -31,6 +35,8 @@ export interface ReaderDeps {
   mailLogin: (accountId: string) => Promise<MailLogin | null>
   mailbox: CodeMailbox
   window: ClientWindow
+  /** Okunan bilgiyi karta yazar; karttakiyle aynıysa dokunmaz */
+  updateCard: (accountId: string, content: ContentSummary) => Promise<void>
   isInstalled: () => boolean
   /** Riot Client penceresini açar */
   openClient: () => boolean
@@ -64,7 +70,6 @@ const MAX_WRONG_IN_ROW = 3
 const WRONG_LOGIN = 'Riot kullanıcı adını ya da şifreyi kabul etmedi.'
 /** Riot Client penceresinin açılması için tanınan süre */
 const OPENING_MS = 30_000
-const PRICES_FRESH_MS = 24 * 60 * 60 * 1000
 
 /** Henüz okunmamış sıra kaydı; başarısız olan da hesap yeniden açılınca okunur. */
 const isPending = (item: QueueItem) => item.state !== 'done' && item.state !== 'skipped'
@@ -108,6 +113,8 @@ interface Visit {
   /** Panelden açtırıldı; sıradaki hesap için sormadan kapatılabilir */
   opened: boolean
   signOutAt: number | null
+  /** Bu okuma başlamadan önceki kayıt: yeniden denenen bölümler de onunla karşılaştırılır */
+  before: Map<string, RawContent | null>
 }
 
 export class ContentReader {
@@ -126,6 +133,7 @@ export class ContentReader {
   private autoRead = true
   private submit = true
   private signOut = true
+  private updateCard = false
   private queue: QueueItem[] = []
   /** Sıra işliyor: kullanıcı okuma istedi ve durdurmadı. Panel kısa süre içinde yeniden başlarsa kaldığı yerden sürer. */
   private assisting = false
@@ -140,6 +148,7 @@ export class ContentReader {
   private wrongInRow = 0
   private revision = 0
   private prices: PriceList | null = null
+  private readonly built = new WeakMap<RawContent, { catalog: Catalog; prices: PriceList | null; view: ContentView }>()
 
   constructor(deps: ReaderDeps) {
     this.deps = { now: Date.now, ...deps }
@@ -174,6 +183,7 @@ export class ContentReader {
       this.autoRead = settings.autoRead
       this.submit = settings.submit
       this.signOut = settings.signOut
+      this.updateCard = settings.updateCard
       this.queue = settings.queue.map(q => (q.state === 'reading' ? { ...q, state: 'waiting' } : q))
       this.assisting = settings.activeAt !== null && this.deps.now() - Date.parse(settings.activeAt) < RESUME_MS
       this.prices = await this.deps.store.prices()
@@ -184,7 +194,7 @@ export class ContentReader {
 
   private persist(): void {
     const activeAt = this.assisting ? new Date(this.deps.now()).toISOString() : null
-    this.deps.store.saveSettings({ autoRead: this.autoRead, submit: this.submit, signOut: this.signOut, queue: this.queue, activeAt })
+    this.deps.store.saveSettings({ autoRead: this.autoRead, submit: this.submit, signOut: this.signOut, updateCard: this.updateCard, queue: this.queue, activeAt })
       .catch(() => console.error('[content] okuma ayarları diske yazılamadı'))
   }
 
@@ -216,7 +226,7 @@ export class ContentReader {
       const identity = await this.deps.local.identity()
       // Hesap değişirken bilgi kısa süre öncekine ait kalabilir; tutana kadar beklenir.
       if (identity.puuid !== session.tokens.puuid) return
-      this.visit = { identity, attempts: 0, dueAt: 0, requested: false, manualCard: null, opened: false, signOutAt: null }
+      this.visit = { identity, attempts: 0, dueAt: 0, requested: false, manualCard: null, opened: false, signOutAt: null, before: new Map() }
     }
     this.error = this.phase === 'failed' || this.phase === 'conflict' ? this.error : null
     const visit = this.visit
@@ -420,11 +430,15 @@ export class ContentReader {
       const player = this.deps.openPlayer(tokens, items.data.clientVersion)
       const { content: raw, worthRetry } = await readAccount(visit.identity, player, (done, total) => { this.progress = { done, total } })
       await this.refreshPrices(player)
+      if (visit.attempts === 0) visit.before.clear()
       for (const id of targets) {
-        const content = mergeWithPrevious({ ...raw, matchedBy: by }, contents.get(id) ?? null)
+        const previous = contents.get(id) ?? null
+        if (!visit.before.has(id)) visit.before.set(id, previous)
+        const content = mergeWithPrevious({ ...raw, matchedBy: by }, previous)
         await store.save(id, content)
         // Yeni yamanın öğeleri: katalog bir kez daha tazelenir, bulunamayan sayı olarak gösterilir.
         if (buildView(id, content, items, {}).unknown.length > 0) await catalog.get(true).catch(() => undefined)
+        await this.recordChanges(id, visit.before.get(id) ?? null, content)
       }
       this.revision += 1
       this.progress = null
@@ -435,6 +449,7 @@ export class ContentReader {
         visit.dueAt = this.deps.now() + RETRY_PAUSE_MS * visit.attempts
         return
       }
+      if (this.updateCard) await this.writeToCards(targets)
       this.phase = 'saved'
       visit.dueAt = null
       visit.requested = false
@@ -470,15 +485,41 @@ export class ContentReader {
     return matchCards(identity, (await player.region(identity.affinity)).region, cards, contents)
   }
 
+  /** Mağazada görülen fiyatlar birikir; hiç görülmemiş skin, seviyesinin standart fiyatıyla "yaklaşık" gösterilir. */
   private async refreshPrices(player: PlayerData): Promise<void> {
-    if (this.prices && this.deps.now() - Date.parse(this.prices.readAt) < PRICES_FRESH_MS) return
     try {
-      const vp = await player.prices()
-      if (Object.keys(vp).length === 0) return
-      this.prices = { readAt: new Date(this.deps.now()).toISOString(), vp }
+      const seen = await player.prices()
+      if (Object.keys(seen).length === 0) return
+      this.prices = { readAt: new Date(this.deps.now()).toISOString(), vp: { ...this.prices?.vp, ...seen } }
       await this.deps.store.savePrices(this.prices)
     } catch {
-      // Fiyat listesi ikincildir: alınamazsa skinler seviyelerinin standart fiyatıyla, "yaklaşık" olarak gösterilir.
+      // Fiyat ikincildir: mağaza okunamazsa içerik yine kaydedilir.
+    }
+  }
+
+  /** Önceki okumaya göre farkı saklar; aynı okumanın yeniden denemesi kendi kaydının yerine geçer. */
+  private async recordChanges(accountId: string, before: RawContent | null, after: RawContent): Promise<void> {
+    if (!before) return
+    try {
+      const { store, catalog } = this.deps
+      const items = await catalog.get()
+      const same = before.puuid === after.puuid
+      const changes = same ? compareViews(buildView(accountId, before, items, {}), buildView(accountId, after, items, {})) : []
+      const kept = same ? (await store.history(accountId)).filter(s => s.since !== before.readAt) : []
+      const next = changes.length > 0 ? [{ at: after.readAt, since: before.readAt, changes }, ...kept] : kept
+      if (next.length > 0 || (await store.history(accountId)).length > 0) await store.saveHistory(accountId, next)
+    } catch {
+      console.error('[content] değişiklik geçmişi yazılamadı')
+    }
+  }
+
+  private async writeToCards(accountIds: string[]): Promise<void> {
+    try {
+      const summaries = (await this.summaries()).filter(s => accountIds.includes(s.accountId))
+      for (const summary of summaries) await this.deps.updateCard(summary.accountId, summary)
+      this.revision += 1
+    } catch (error) {
+      console.error('[content] kart güncellenemedi:', error instanceof ReadError ? error.message : 'bilinmeyen')
     }
   }
 
@@ -567,11 +608,12 @@ export class ContentReader {
     this.persist()
   }
 
-  async configure(settings: { autoRead?: boolean; submit?: boolean; signOut?: boolean }): Promise<void> {
+  async configure(settings: { autoRead?: boolean; submit?: boolean; signOut?: boolean; updateCard?: boolean }): Promise<void> {
     await this.init()
     this.autoRead = settings.autoRead ?? this.autoRead
     this.submit = settings.submit ?? this.submit
     this.signOut = settings.signOut ?? this.signOut
+    this.updateCard = settings.updateCard ?? this.updateCard
     this.persist()
     if (settings.autoRead && this.phase === 'off' && this.visit) this.visit.dueAt = 0
   }
@@ -637,16 +679,37 @@ export class ContentReader {
       paused: this.wrongInRow >= MAX_WRONG_IN_ROW && this.waiting() !== undefined,
       submit: this.submit,
       signOut: this.signOut,
+      updateCard: this.updateCard,
       signingOut: signOutAt !== null && !signOutStuck,
       signOutStuck,
       revision: this.revision,
     }
   }
 
-  async view(accountId: string): Promise<ContentView | null> {
+  /** Aynı okuma, katalog ve fiyatlarla görünüm bir kez kurulur; liste, arama ve skin dizini onu paylaşır. */
+  private viewOf(accountId: string, raw: RawContent, catalog: Catalog): ContentView {
+    const { prices } = this
+    const known = this.built.get(raw)
+    if (known?.catalog === catalog && known.prices === prices) return known.view
+    const view = buildView(accountId, raw, catalog, prices?.vp ?? {})
+    this.built.set(raw, { catalog, prices, view })
+    return view
+  }
+
+  /** Hangi skin hangi hesaplarda. */
+  async skins(): Promise<OwnedSkin[]> {
+    await this.init()
+    const contents = await this.deps.store.all()
+    if (contents.size === 0) return []
+    const catalog = await this.deps.catalog.get()
+    return ownedSkins([...contents].map(([id, raw]) => this.viewOf(id, raw, catalog)))
+  }
+
+  async view(accountId: string): Promise<AccountContent | null> {
     await this.init()
     const raw = await this.deps.store.get(accountId)
-    return raw ? buildView(accountId, raw, await this.deps.catalog.get(), this.prices?.vp ?? {}) : null
+    if (!raw) return null
+    return { ...this.viewOf(accountId, raw, await this.deps.catalog.get()), history: [...await this.deps.store.history(accountId)] }
   }
 
   async summaries(): Promise<ContentSummary[]> {
@@ -654,6 +717,9 @@ export class ContentReader {
     const contents = await this.deps.store.all()
     if (contents.size === 0) return []
     const catalog = await this.deps.catalog.get()
-    return [...contents].map(([id, raw]) => summarize(buildView(id, raw, catalog, this.prices?.vp ?? {})))
+    return Promise.all([...contents].map(async ([id, raw]) => {
+      const last = (await this.deps.store.history(id)).at(0)
+      return summarize(this.viewOf(id, raw, catalog), last?.at === raw.readAt ? last.changes : [])
+    }))
   }
 }

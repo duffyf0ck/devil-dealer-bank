@@ -1,8 +1,8 @@
 import net from 'node:net'
 import type { AddressInfo } from 'node:net'
-import type { MailServer } from '../../mail/mailbox'
+import type { MailServer } from '../../mail/imap-source'
 
-export interface FakeMail { from: string; subject: string; arrived: Date; type?: 'plain' | 'html'; body: string; box?: string }
+export interface FakeMail { from: string; subject: string; arrived: Date; type?: 'plain' | 'html'; body: string; box?: string; to?: string; deliveredTo?: string }
 
 const imapDate = (d: Date) => {
   const month = d.toLocaleString('en-US', { month: 'short', timeZone: 'UTC' })
@@ -58,7 +58,7 @@ export class FakeImap {
             if (!wanted.has(uid)) return
             const body = Buffer.from(mail.body, 'utf8').toString('base64')
             const size = Buffer.byteLength(body)
-            if (/BODY(?:\.PEEK)?\[/.test(command)) {
+            if (/BODY(?:\.PEEK)?\[/.test(command) && !/ENVELOPE/.test(command)) {
               const mime = `Content-Type: text/${mail.type ?? 'plain'}; charset=utf-8\r\nContent-Transfer-Encoding: base64\r\n\r\n`
               const parts = [...command.matchAll(/BODY(?:\.PEEK)?\[([^\]]*)\](?:<(\d+)\.\d+>)?/g)].map(([, name, from]) => {
                 const value = /MIME|HEADER/.test(name) ? mime : from === undefined ? body : body.slice(Number(from))
@@ -69,7 +69,10 @@ export class FakeImap {
             }
             const [name, host] = mail.from.split('@')
             const address = `((NIL NIL "${name}" "${host}"))`
-            send(`* ${i + 1} FETCH (UID ${uid} INTERNALDATE "${imapDate(mail.arrived)}" ENVELOPE ("${mail.arrived.toUTCString()}" "${mail.subject}" ${address} ${address} ${address} NIL NIL NIL NIL "<${uid}@test>") BODYSTRUCTURE ("TEXT" "${(mail.type ?? 'plain').toUpperCase()}" ("CHARSET" "utf-8") NIL NIL "BASE64" ${size} 1 NIL NIL NIL))`)
+            const [toName, toHost] = (mail.to ?? 'a@ornek.test').split('@')
+            const asked = /BODY\.PEEK\[(HEADER\.FIELDS \([^)]*\))\]/.exec(command)?.[1]
+            const headers = `${mail.deliveredTo ? `Delivered-To: ${mail.deliveredTo}\r\n` : ''}\r\n`
+            send(`* ${i + 1} FETCH (UID ${uid} INTERNALDATE "${imapDate(mail.arrived)}" ENVELOPE ("${mail.arrived.toUTCString()}" "${mail.subject}" ${address} ${address} ${address} ((NIL NIL "${toName}" "${toHost}")) NIL NIL NIL "<${uid}@test>")${asked ? ` BODY[${asked}] {${headers.length}}\r\n${headers}` : ''} BODYSTRUCTURE ("TEXT" "${(mail.type ?? 'plain').toUpperCase()}" ("CHARSET" "utf-8") NIL NIL "BASE64" ${size} 1 NIL NIL NIL))`)
           })
           ok()
         }

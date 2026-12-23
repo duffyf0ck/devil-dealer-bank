@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import Link from 'next/link'
 import { AppTabs } from '@/components/layout/app-tabs'
 import { VersionBadge } from '@/components/layout/version-badge'
+import { QuickSearch } from '@/components/search/quick-search'
 
 function BankMark() {
   return (
@@ -36,6 +37,7 @@ export function AppHeader({ actions, onHome }: { actions?: ReactNode; onHome?: (
         <AppTabs />
         <div className="ws-header-end">
           <VersionBadge />
+          <QuickSearch />
           {actions}
         </div>
       </div>

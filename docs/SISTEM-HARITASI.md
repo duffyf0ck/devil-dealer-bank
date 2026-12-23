@@ -1,4 +1,4 @@
-# Sistem Haritası — v0.7.0
+# Sistem Haritası — v0.8.0
 
 Bu sistem iki ayrı süreçten oluşur ve ortak veri katmanı Supabase'dir:
 
@@ -46,15 +46,23 @@ Konum `src/modules/account-content/`; panel sürecinde tek örnek olarak çalı�
 |---|---|
 | `riot/local-client.ts` | Riot Client'ın yerel arayüzü (lockfile, 127.0.0.1): oturum var mı, hangi hesap, çıkış. Giriş yapmaz. |
 | `riot/client-window.ts` · `riot/client-window.ps1` | Riot Client penceresini öne getirir ve küçültür; giriş ekranındaki iki alanı Windows erişilebilirlik arayüzüyle doldurur (alan kimlikleri `username`, `password`) ve giriş düğmesine (sınıfı `icon-button`, tek aday olmalı) bir kez basar. `look`: girişten sonra görünen hatayı ya da kod ekranını okur; `code`: kodu altı kutuya (`mfa-field__input`) yazar ve bir kez onaylar. Captcha'ya dokunmaz. Bilgi komut satırına değil standart girdiye verilir. |
-| `mail/mailbox.ts` · `mail/code-mail.ts` | Riot'un giriş kodunu kartın mail kutusundan okur (IMAP, salt okunur, en fazla 2 dk). Yalnızca girişten sonra gelen `riotgames.com` maillerine bakar; şifreyi sertifikası geçerli sunucuya gönderir. Ekrandaki maskeli adres kartın mailine uymuyorsa kutuya hiç bakılmaz. |
+| `mail/source.ts` · `mail/registry.ts` | Mail hizmetinin sözleşmesi ve `MAIL_SOURCE` ile seçimi. `mail/imap-source.ts`: kartın kendi kutusu ya da ortak kutu (salt okunur; şifre yalnızca sertifikası geçerli sunucuya gider). |
+| `mail/mailbox.ts` · `mail/code-mail.ts` | Riot'un giriş kodunu bekler ve bulur (en fazla 2 dk). Yalnızca girişten sonra gelen `riotgames.com` maillerine bakar. Ekrandaki maskeli adres kartın mailine uymuyorsa kutuya hiç bakılmaz. |
+| `mail/health.ts` · `mail/domain-check.ts` | Kutuları tek tek dener (aynı kutu bir kez); ulaşılamayan alan adının neden mail almadığını DNS'ten söyler. Sonuç bellekte durur, diske yazılmaz. |
 | `riot/player-data.ts` | Envanter, cüzdan, seviye, rank, kontrat, donanım, ceza (yalnızca okuma). Bölgeyi tahmin etmez; 429 ve 5xx'te yeniden dener. |
 | `service/reader.ts` | 2,5 sn'lik izleme, sıradaki hesabın girişini bir kez başlatma (25 sn'de tamamlanmazsa kullanıcıya bırakır), reddedilen hesabı `data/content/bad-logins.json` içinde işaretleyip sıradakine geçme (art arda 3 rette durur), mail kodunu bekleyip yazma, alamazsa hesabı aynı dosyada `code` türüyle işaretleyip kod ekranından geri dönme ve sıradakine geçme, kart eşleştirme, sıra (yeniden başlatmada son 30 dk içinde ilerlemişse sürer), yeniden deneme. Tek hesapta oturum açık kalır; yalnızca sıradaki hesap için, panelden açtırılmış oturumdan çıkar |
-| `domain/parse.ts` · `domain/view.ts` | Yanıt doğrulama · katalogla birleştirip arayüz görünümü üretme |
+| `domain/parse.ts` · `domain/view.ts` | Yanıt doğrulama · katalogla birleştirip arayüz görünümü üretme (okuma, katalog ve fiyat değişmedikçe bir kez) |
+| `domain/changes.ts` · `domain/skins.ts` | İki okuma arasındaki fark · skin → hesap dizini |
 | `catalog/` | valorant-api.com kataloğu, 12 saatte bir tazelenir, diskte yedeği durur |
-| `store/content-store.ts` | `data/content/` altında kart başına bir JSON; yazma atomiktir |
+| `store/content-store.ts` | `data/content/` altında kart başına bir JSON (`accounts/`) ve değişiklik kaydı (`history/`); yazma atomiktir |
 
-API: `GET /api/content` (özetler), `GET|DELETE /api/content/:id`, `GET|POST /api/content/reader` (durum, sıra komutları).
-Arayüz: `src/components/content/` (karttaki bölüm, okuma çubuğu, `/icerik` listesi, `/hesap/:id` galerisi), `src/hooks/use-content.ts`.
+API: `GET /api/content` (özetler), `GET /api/content/skins` (skin dizini), `GET|DELETE /api/content/:id`, `GET|POST /api/content/reader`
+(durum, sıra komutları), `GET|POST /api/mail` (kutu durumu, deneme, kod getirme).
+Arayüz: `src/components/content/` (karttaki bölüm, okuma çubuğu, `/icerik` listesi ve skin bulucu, `/hesap/:id` galerisi), `src/components/mail/`
+(`/mail`, kod düğmesi), `src/components/search/` (Ctrl+K), `src/hooks/use-content.ts`, `use-skins.ts`, `use-mail.ts`.
+
+Hesapları düzenleme (sunucu gerektirmez, `src/lib/` içinde saf işlevler): `next-step.ts` (sıradaki iş), `saved-views.ts` (kayıtlı görünümler),
+`quick-search.ts`, `skin-finder.ts`, `listing-image.ts` (ilan görseli), `account-cache.ts` (son hesap listesi yalnızca sekme belleğinde).
 
 Geliştirmede gerçek hesap gerekmez: `tests/support/fake-riot.ts` sahte istemci ve sunucudur. `next dev`,
 `CONTENT_PREVIEW_URL=http://127.0.0.1:<port>` ve `CONTENT_DATA_DIR` ile ona bağlanır (yayın derlemesinde yok sayılır).
@@ -99,7 +107,7 @@ tarayıcıda açar ve agent kuyruk döngüsünü aynı terminalde çalıştırı
 
 ## Doğrulama
 
-- Panel kontrolleri: `npm run typecheck`, `npm run lint`, `npm test` (341 test), `npm run build`.
+- Panel kontrolleri: `npm run typecheck`, `npm run lint`, `npm test` (388 test), `npm run build`.
 - Agent sağlığı: `agent/data/.heartbeat` dosyasının yaşı 20 sn'den küçük olmalıdır; panel `ram-bridge`
   bu kalp atışına bakar.
 - API sağlığı: `GET /api/riot-accounts/health` → `agentMode: true`, `driver.name: "agent"`.

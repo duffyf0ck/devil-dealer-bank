@@ -4,6 +4,7 @@ import { getContentReader } from '@/modules/account-content/container'
 import { messageOf } from '@/modules/account-content/domain/errors'
 import { riotClientWindow } from '@/modules/account-content/riot/client-window'
 import { openRiotClient } from '@/modules/account-content/riot/launcher'
+import { isForeign } from '@/lib/request-guard'
 
 export const dynamic = 'force-dynamic'
 
@@ -20,7 +21,7 @@ const command = z.discriminatedUnion('action', [
   z.object({ action: z.literal('assign'), puuid: z.string().min(1), accountId }),
   z.object({ action: z.literal('sign-out') }),
   z.object({ action: z.literal('open-client') }),
-  z.object({ action: z.literal('configure'), autoRead: z.boolean().optional(), submit: z.boolean().optional(), signOut: z.boolean().optional() }),
+  z.object({ action: z.literal('configure'), autoRead: z.boolean().optional(), submit: z.boolean().optional(), signOut: z.boolean().optional(), updateCard: z.boolean().optional() }),
 ])
 
 export async function GET() {
@@ -29,12 +30,6 @@ export async function GET() {
   } catch (error) {
     return NextResponse.json({ error: messageOf(error) }, { status: 500 })
   }
-}
-
-/** Başka bir sitenin, açık panel üzerinden komut göndermesini engeller. */
-function isForeign(request: Request): boolean {
-  const origin = request.headers.get('origin')
-  return origin !== null && URL.parse(origin)?.host !== request.headers.get('host')
 }
 
 export async function POST(request: Request) {

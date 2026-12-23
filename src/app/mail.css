@@ -1,0 +1,50 @@
+/* Mail kutuları ve giriş kodu. Tokenlar globals.css ve workspace.css'ten gelir. */
+
+.ml-page:focus { outline: none; }
+.ml-notice { --ml: #FBBF24; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; margin: 0 0 12px; padding: 12px 16px; border: 1px solid color-mix(in srgb, var(--ml) 34%, var(--line)); border-radius: 8px; background: color-mix(in srgb, var(--ml) 6%, var(--card)); font-size: 13px; line-height: 1.5; color: var(--text-dim); }
+.ml-notice[data-level="bad"] { --ml: #FB7185; }
+.ml-notice[data-level="ok"] { --ml: #4ADE80; }
+.ml-notice > svg { flex-shrink: 0; color: var(--ml); }
+.ml-notice > span { flex: 1 1 280px; min-width: 0; overflow-wrap: anywhere; }
+.ml-notice strong { font-weight: 600; color: var(--text); }
+.ml-notice .ghost-btn, .ml-check { color: var(--text); border-color: var(--purple); }
+.ml-page .ml-notice + .ws-toolbar { margin-top: 20px; }
+
+.ml-row { display: grid; grid-template-columns: minmax(150px, 1fr) minmax(200px, 1.4fr) minmax(200px, 1.6fr) minmax(300px, 1.5fr); align-items: center; gap: 8px 24px; padding: 14px 16px; border-top: 1px solid var(--border); font-size: 13px; }
+.ml-row > * { min-width: 0; }
+.ml-who { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.ml-who a { flex-basis: 100%; font-weight: 600; color: var(--text); text-decoration: none; overflow-wrap: anywhere; }
+.ml-who a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.ml-address { display: flex; align-items: center; gap: 8px; color: var(--text-dim); }
+.ml-address > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.ml-address .icon-btn { flex-shrink: 0; width: 30px; height: 30px; }
+.ml-state { display: grid; gap: 2px; line-height: 1.5; color: var(--text-dim); }
+.ml-state strong { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; }
+.ml-state strong > svg { flex-shrink: 0; }
+.ml-state[data-state="ok"] strong { color: #4ADE80; }
+.ml-state[data-state="bad"] strong { color: #FBBF24; }
+.ml-needs { font-size: 12px; color: var(--text); }
+
+.ml-code { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; min-height: 34px; font-size: 13px; }
+.ml-row .ml-code { justify-content: flex-end; }
+.ml-code .ghost-btn { height: 34px; padding: 0 12px; color: var(--text); border-color: var(--dim-fg); }
+.ml-code .ghost-btn.is-copied { color: var(--green); border-color: var(--green); }
+.ml-code strong { font-size: 20px; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; color: var(--text); }
+.ml-code .ws-error { flex: 1 1 200px; }
+.ml-wait { display: inline-flex; align-items: center; gap: 8px; color: var(--blue); }
+
+@container (max-width: 1039px) {
+  .ml-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); }
+  .ml-row .ml-code { justify-content: flex-start; }
+}
+@container (max-width: 579px) {
+  .ml-row { grid-template-columns: minmax(0, 1fr); }
+}
+@media (pointer: coarse) {
+  .ml-code .ghost-btn, .ml-notice .ghost-btn { height: 44px; }
+  .ml-address .icon-btn { width: 40px; height: 40px; }
+  .ml-who a { min-height: 32px; display: flex; align-items: center; }
+}
+.ws-panel-body .ml-code { margin-top: 8px; }
+.ct-login > .ml-code { padding: 4px 12px 14px 20px; }
+.ws-flag-note a { color: inherit; text-underline-offset: 3px; }

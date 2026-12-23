@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { Pencil, Trash2, X } from 'lucide-react'
 import type { Account, AccountStatus, Tag } from '@/types'
 import type { AccountPatch } from '@/hooks/use-accounts'
@@ -8,6 +9,7 @@ import { formatProfit, formatUsd } from '@/lib/account-view'
 import { isRamBusy } from '@/lib/ram-labels'
 import type { ContentApi } from '@/hooks/use-content'
 import { ContentSection } from '@/components/content/content-section'
+import { MailCode } from '@/components/mail/mail-code'
 import { formatReadAt } from '@/lib/content-view'
 import { BombaAge, CopyAccountButton, Credentials, LoginFlagBadge, RamBadge, StatusActions, StatusBadge } from './account-parts'
 import { DeliverySection } from './delivery-section'
@@ -68,11 +70,12 @@ export function AccountDetail({ account, tags, ramStatus, content, onClose, onVi
             <div className="ws-flag-note" data-kind={flag.kind} role="note">
               {flag.kind === 'login'
                 ? <p>Riot bu kullanıcı adını ya da şifreyi kabul etmedi ({formatReadAt(flag.at)}). Doğrusunu <strong>Düzenle</strong>&apos;den yazınca işaret kalkar.</p>
-                : <p>Riot mail kodu istedi, kod alınamadı ({formatReadAt(flag.at)}). Mail kutusu çalışınca içeriği yeniden iste; hesap okununca işaret kalkar.</p>}
+                : <p>Riot mail kodu istedi, kod alınamadı ({formatReadAt(flag.at)}). <Link href="/mail">Mail kutusu</Link> çalışınca içeriği yeniden iste; hesap okununca işaret kalkar.</p>}
               <button type="button" className="ws-link" onClick={() => void content.act({ action: 'clear-login-flag', accountId: account.id })}>İşareti kaldır</button>
             </div>
           ) : null}
           <Credentials account={account} />
+          {account.status !== 'sold' && account.email ? <MailCode accountId={account.id} username={account.username} /> : null}
         </section>
 
         <ContentSection account={account} summary={content.summaries.get(account.id)} reader={content.state} onApply={onPatch} onView={onViewContent}

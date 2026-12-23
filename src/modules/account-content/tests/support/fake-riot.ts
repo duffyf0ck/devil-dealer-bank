@@ -156,10 +156,12 @@ export class FakeRiot {
         Identity: { PlayerCardID: 'card', PlayerTitleID: 'title', AccountLevel: level },
       },
       '/restrictions/v3/penalties': { Subject: puuid, Penalties: Array.from({ length: penalties }, () => ({})), Version: 1 },
-      '/store/v1/offers/': { Offers: [
-        { OfferID: 'rv-1', IsDirectPurchase: true, Cost: { [CURRENCIES.vp]: 1775 }, Rewards: [{ ItemTypeID: ITEM_TYPES.skins, ItemID: 'rv-1', Quantity: 1 }] },
-      ] },
     }
+    if (pathOnly === `/store/v3/storefront/${puuid}`) return method !== 'POST' ? { status: 405, body: {} } : { status: 200, body: {
+      SkinsPanelLayout: { SingleItemOffers: ['rv-1'], SingleItemStoreOffers: [
+        { OfferID: 'rv-1', IsDirectPurchase: true, Cost: { [CURRENCIES.vp]: 1775 }, Rewards: [{ ItemTypeID: ITEM_TYPES.skins, ItemID: 'rv-1', Quantity: 1 }] },
+      ], SingleItemOffersRemainingDurationInSeconds: 3600 },
+    } }
     return pathOnly in routes ? { status: 200, body: routes[pathOnly] } : { status: 404, body: { errorCode: 'RESOURCE_NOT_FOUND' } }
   }
 }

@@ -39,10 +39,20 @@ describe('içerik deposu', () => {
     const store = new ContentStore(dir)
     for (const id of ['../x', 'a/b', '', 'a.b']) await assert.rejects(store.save(id, content('x')), /Geçersiz/)
   })
+  it('değişiklik geçmişi en yeni 50 kaydı tutar, içerikle birlikte silinir', async () => {
+    const store = new ContentStore(dir)
+    await store.save('a', content('a#1'))
+    assert.deepEqual(await store.history('a'), [])
+    await store.saveHistory('a', Array.from({ length: 60 }, (_, i) => ({ at: `${i}`, since: '', changes: [] })))
+    const again = await new ContentStore(dir).history('a')
+    assert.deepEqual([again.length, again[0].at], [50, '0'])
+    await store.remove('a')
+    assert.deepEqual([await store.history('a'), await new ContentStore(dir).history('a')], [[], []])
+  })
   it('ayarların varsayılanı ve kaydı', async () => {
     const store = new ContentStore(dir)
-    assert.deepEqual(await store.settings(), { autoRead: true, submit: true, signOut: true, queue: [], activeAt: null })
-    await store.saveSettings({ autoRead: false, submit: true, signOut: true, queue: [{ accountId: 'a', state: 'waiting', error: null }], activeAt: null })
+    assert.deepEqual(await store.settings(), { autoRead: true, submit: true, signOut: true, updateCard: false, queue: [], activeAt: null })
+    await store.saveSettings({ autoRead: false, submit: true, signOut: true, updateCard: false, queue: [{ accountId: 'a', state: 'waiting', error: null }], activeAt: null })
     assert.equal((await new ContentStore(dir).settings()).autoRead, false)
   })
   it('eski biçimdeki işaretler yanlış giriş bilgisi sayılır', async () => {

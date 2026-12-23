@@ -1,7 +1,7 @@
 'use client'
 
 import { memo, useRef, type KeyboardEvent } from 'react'
-import type { Account, AccountStatus } from '@/types'
+import type { Account } from '@/types'
 import type { ContentSummary, LoginFlag, LoginFlags } from '@/modules/account-content/domain/types'
 import {
   facetLabel, formatProfit, formatShortDate, formatUsd, mailKeyOf, type ContentSummaries, type Group, type GroupKey,
@@ -11,7 +11,7 @@ import { formatAccountForCopy } from '@/lib/copy-format'
 import { isRamBusy } from '@/lib/ram-labels'
 import { ViewContentButton } from '@/components/content/content-parts'
 import { Checkbox, GroupHead } from '@/components/workspace/list-parts'
-import { BombaAge, CopyButton, LoginFlagBadge, RamBadge, RankIcon, STATUS_TONE, StatusBadge, StatusIcon } from './account-parts'
+import { BombaAge, CopyButton, GroupIcon, groupTone, LoginFlagBadge, RamBadge, RankIcon, StatusBadge } from './account-parts'
 
 interface RowProps {
   account: Account
@@ -122,13 +122,13 @@ export function AccountList({ groups, groupKey, activeId, selected, collapsed, r
         const picked = ids.filter(x => selected.has(x)).length
         const closed = showHeads && collapsed.has(id)
         return (
-          <section key={id} data-tone={groupKey === 'status' ? STATUS_TONE[group.key as AccountStatus] : undefined} aria-label={`${group.label}, ${group.items.length} hesap`}>
+          <section key={id} data-tone={groupTone(groupKey, group.key)} aria-label={`${group.label}, ${group.items.length} hesap`}>
             {showHeads ? (
               <GroupHead
                 label={group.label}
                 count={group.items.length}
                 note={groupNote(group.items)}
-                icon={groupKey === 'rank' ? <RankIcon rank={group.key} /> : groupKey === 'status' ? <StatusIcon status={group.key as AccountStatus} /> : undefined}
+                icon={<GroupIcon by={groupKey} group={group.key} />}
                 collapsed={closed}
                 onToggle={() => onToggleGroup(id)}
                 leading={<Checkbox checked={picked === ids.length} mixed={picked > 0 && picked < ids.length} label={`${group.label} grubunun tamamını seç`} onChange={on => onSelect(ids, on)} />}

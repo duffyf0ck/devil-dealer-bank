@@ -3,6 +3,7 @@ import { describe, it } from 'node:test'
 import { Catalog } from '../catalog/catalog'
 import { CURRENCIES, ITEM_TYPES } from '../domain/riot-constants'
 import type { RawContent, RawSections } from '../domain/types'
+import { compareViews } from '../domain/changes'
 import { buildPass, buildRank, buildView, summarize } from '../domain/view'
 import { ACT_NOW, ACT_OLD, ACT_PREVIOUS, CATALOG, NOW, OWNED, PUUID } from './support/fixtures'
 
@@ -67,6 +68,22 @@ describe('içerik görünümü', () => {
     assert.equal(view.level, 80)
     assert.deepEqual(view.problems.map(p => [p.section, p.keptFrom]), [['level', '2026-12-01T00:00:00Z'], ['wallet', null]])
     assert.equal(summarize(view).problemCount, 2)
+  })
+
+  it('iki okuma arasındaki fark: şifre, ceza, öğeler; okunamayan bilgi fark sayılmaz', () => {
+    const profile = (patch: object) => ok({ ...raw().sections.profile.data!, passwordChangedAt: '2026-01-01T00:00:00Z', ...patch })
+    const before = buildView('a', raw({ profile: profile({}) }), catalog, {})
+    assert.deepEqual(compareViews(before, before), [])
+    const after = buildView('a', raw({
+      profile: profile({ passwordChangedAt: '2026-12-20T00:00:00Z', emailVerified: false, restrictions: ['TIME_BAN'] }),
+      items: ok({ byType: { ...OWNED, [ITEM_TYPES.skins]: ['rv-1'] }, skinsConfirmed: true, allTypes: true }),
+      wallet: { data: null, readAt: null, error: 'okunamadı' },
+      penalties: ok({ count: 1 }),
+    }), catalog, {})
+    assert.deepEqual(compareViews(before, after).map(c => [c.field, c.from, c.to]), [
+      ['password', '2026-01-01T00:00:00Z', '2026-12-20T00:00:00Z'], ['email', 'doğrulanmış', 'doğrulanmamış'], ['restriction', 0, 2], ['skins', 3, 1],
+    ])
+    assert.deepEqual(compareViews(before, after).at(-1)?.removed, ['Kogitsune', 'Pass Classic'])
   })
 
   it('tutarsızlıkları kontrol listesinde gösterir', () => {

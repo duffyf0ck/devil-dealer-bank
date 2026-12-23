@@ -72,7 +72,7 @@ describe('hesap kategorileri', () => {
   it('aramada Türkçe I/İ/ı farkını ve kelime sırasını yok sayar', () => {
     const accounts = [account({ username: 'ISIKLI', tags: [SMURF] }), account({ username: 'baska' })]
     const index = buildIndex(accounts, NOW)
-    for (const search of ['ışıklı', 'smurf isikli'].map(s => s.replace(/ş/g, 's'))) {
+    for (const search of ['ışıklı', 'smurf isikli']) {
       assert.deepEqual(filterAccounts(accounts, index, { ...emptyFilters(), search }).map(a => a.id), [accounts[0].id], search)
     }
   })
@@ -89,24 +89,24 @@ describe('hesap kategorileri', () => {
 describe('hesap gruplama ve sıralama', () => {
   it('durum grupları stoktan satılana doğru gelir ve sırayı korur', () => {
     const accounts = [account({ status: 'sold' }), account(), account({ status: 'bomba' }), account()]
-    const groups = groupAccounts(accounts, 'status', NOW)
+    const groups = groupAccounts(accounts, 'status', NOW, buildIndex(accounts, NOW))
     assert.deepEqual(groups.map(g => [g.label, g.items.length]), [['Stokta', 2], ['Bomba', 1], ['Satıldı', 1]])
     assert.deepEqual(groups[0].items.map(a => a.id), [accounts[1].id, accounts[3].id])
   })
 
   it('rank grupları yüksekten düşüğe, kademeli ranklar tek grupta', () => {
     const accounts = [account({ rank: 'Iron' }), account({ rank: 'Immortal 2' }), account({ rank: 'Immortal' })]
-    assert.deepEqual(groupAccounts(accounts, 'rank', NOW).map(g => [g.label, g.items.length]), [['Immortal', 2], ['Iron', 1]])
+    assert.deepEqual(groupAccounts(accounts, 'rank', NOW, buildIndex(accounts, NOW)).map(g => [g.label, g.items.length]), [['Immortal', 2], ['Iron', 1]])
   })
 
   it('etiket grubunda çok etiketli hesap her etikette görünür, etiketsizler sonda', () => {
     const accounts = [account(), account({ tags: [SMURF, RARE] })]
-    assert.deepEqual(groupAccounts(accounts, 'tag', NOW).map(g => g.label), ['RARE_SKIN', 'SMURF', 'Etiketsiz'])
+    assert.deepEqual(groupAccounts(accounts, 'tag', NOW, buildIndex(accounts, NOW)).map(g => g.label), ['RARE_SKIN', 'SMURF', 'Etiketsiz'])
   })
 
   it('gün grupları yeniden eskiye', () => {
     const accounts = [account({ created_at: '2026-06-01T12:00:00Z' }), account({ created_at: '2026-12-22T11:00:00Z' }), account({ created_at: '2026-12-21T11:00:00Z' })]
-    assert.deepEqual(groupAccounts(accounts, 'day', NOW).map(g => g.label), ['Bugün', 'Dün', '1 Haziran 2026'])
+    assert.deepEqual(groupAccounts(accounts, 'day', NOW, buildIndex(accounts, NOW)).map(g => g.label), ['Bugün', 'Dün', '1 Haziran 2026'])
   })
 
   it('sıralama girdiyi değiştirmez', () => {
@@ -131,7 +131,7 @@ describe('yardımcılar', () => {
 describe('okunan içerik', () => {
   const summary = (accountId: string, patch: Partial<ContentSummary> = {}): ContentSummary => ({
     accountId, readAt: '2026-12-22T10:00:00Z', riotId: 'Kuzey#TR1', level: 1, region: 'eu', cardRegion: 'EU', rank: 'Gold', rankLabel: 'Gold 2', peakLabel: null, lastRank: null, vp: 0,
-    hasPass: false, skinCount: 2, skinValueVp: 3550, skinValueEstimated: false, skinNames: ['Prime Vandal', 'Glitchpop Dagger'], topSkins: [], rankIcon: null, lastLabel: null, agentCount: 10, agentTotal: 30, problemCount: 0, restricted: false, ...patch,
+    hasPass: false, skinCount: 2, skinValueVp: 3550, skinValueEstimated: false, skinNames: ['Prime Vandal', 'Glitchpop Dagger'], topSkins: [], rankIcon: null, lastLabel: null, agentCount: 10, agentTotal: 30, problemCount: 0, restricted: false, changed: [], ...patch,
   })
   const accounts = [account({ id: 'a' }), account({ id: 'b' }), account({ id: 'c', status: 'sold' })]
   const contents = new Map([['a', summary('a', { restricted: true, problemCount: 1 })], ['b', summary('b', { skinValueVp: 9000, skinNames: [] })], ['c', summary('c', { restricted: true })]])
@@ -144,7 +144,7 @@ describe('okunan içerik', () => {
   it('kontrol ve özellik kategorileri; satılan hesap kontrol istemez', () => {
     assert.deepEqual(facetOptions('check', accounts, index, emptyFilters(), []).map(o => [o.value, o.total]), [['restricted', 1], ['content_differs', 1], ['content_partial', 1]])
     const unread = facetOptions('feature', [...accounts, account({ id: 'd' })], buildIndex([...accounts, account({ id: 'd' })], NOW, contents), emptyFilters(), [])
-    assert.deepEqual(unread.map(o => [o.value, o.total]), [['skins', 3], ['content', 3], ['no_content', 1]])
+    assert.deepEqual(unread.map(o => [o.value, o.total]), [['ready', 1], ['skins', 3], ['content', 3], ['no_content', 1]])
   })
   it('giriş bilgisi yanlış olanlar süzülür; satılan hesap sayılmaz', () => {
     const flagged = buildIndex(accounts, NOW, null, undefined, { a: { kind: 'code', at: '2026-12-23T10:00:00Z' }, b: { kind: 'login', at: '2026-12-23T10:00:00Z' }, c: { kind: 'login', at: '2026-12-23T10:00:00Z' } })
@@ -155,6 +155,32 @@ describe('okunan içerik', () => {
   })
   it('içerik bilgisi gelmeden hiçbir hesap okunmadı sayılmaz', () => {
     assert.deepEqual(facetOptions('feature', accounts, buildIndex(accounts, NOW), emptyFilters(), []), [])
+  })
+  it('sıradaki iş: her stok hesabı tek grupta, satılan kendi grubunda', () => {
+    const list = [
+      account({ id: 's1' }), account({ id: 's2', sell_price_usd: 0 }), account({ id: 's3' }), account({ id: 's4' }),
+      account({ id: 's5' }), account({ id: 's6' }), account({ id: 's7', status: 'sold' }), account({ id: 's8' }),
+    ]
+    const read = new Map([
+      ['s1', summary('s1')], ['s2', summary('s2')], ['s3', summary('s3', { restricted: true })],
+      ['s4', summary('s4', { readAt: '2026-12-01T10:00:00Z' })], ['s5', summary('s5')], ['s8', summary('s8')],
+    ])
+    const steps = buildIndex(list, NOW, read, (_, c) => c.accountId === 's5', { s8: { kind: 'login', at: '2026-12-22T10:00:00Z' } })
+    assert.deepEqual(groupAccounts(list, 'step', NOW, steps).map(g => [g.key, g.items.map(a => a.id)]), [
+      ['login', ['s8']], ['read', ['s4', 's6']], ['review', ['s3']], ['update', ['s5']], ['price', ['s2']], ['ready', ['s1']], ['sold', ['s7']],
+    ])
+    const ready = { ...emptyFilters(), facets: { ...emptyFilters().facets, feature: ['ready'] } }
+    assert.deepEqual(filterAccounts(list, steps, ready).map(a => a.id), ['s1'])
+    assert.deepEqual(groupAccounts([list[0]], 'step', NOW, buildIndex(list, NOW)).map(g => g.key), ['loading'], 'içerik bilgisi gelmeden "okunacak" denmez')
+  })
+  it('skin değeri aralıkları yalnızca okunmuş hesaplarda', () => {
+    const worth = facetOptions('worth', [...accounts, account({ id: 'e' })], buildIndex([...accounts, account({ id: 'e' })], NOW, contents), emptyFilters(), [])
+    assert.deepEqual(worth.map(o => [o.label, o.total]), [['5.000 - 15.000 VP', 1], ['5.000 VP altı', 2]])
+  })
+  it('eski stok ve eski okuma işaretlenir', () => {
+    const old = [account({ id: 'o1', created_at: '2026-11-01T10:00:00Z' }), account({ id: 'o2', status: 'sold', created_at: '2026-11-01T10:00:00Z' })]
+    const read = new Map([['o1', summary('o1', { readAt: '2026-12-08T10:00:00Z' })], ['o2', summary('o2', { readAt: '2026-12-08T10:00:00Z' })]])
+    assert.deepEqual(facetOptions('check', old, buildIndex(old, NOW, read), emptyFilters(), []).map(o => [o.value, o.total]), [['old_stock', 1], ['stale', 1]])
   })
   it('skin değerine göre sıralar', () => {
     assert.equal(sortAccounts(accounts, 'skins', contents)[0].id, 'b')

@@ -1,13 +1,14 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { Bomb, Check, CheckCircle2, CircleDot, Copy, Diamond, Eye, EyeOff, Flame, KeyRound, Loader2, Mail, type LucideIcon } from 'lucide-react'
+import { BadgeCheck, Bomb, Check, CheckCircle2, CircleDot, Copy, Diamond, DollarSign, Eye, EyeOff, Flame, KeyRound, Loader2, Mail, RefreshCw, ScanSearch, ShieldAlert, type LucideIcon } from 'lucide-react'
 import type { Account, AccountStatus } from '@/types'
 import type { Tone } from '@/components/workspace/list-parts'
 import { useCopy } from '@/hooks/use-copy'
 import { useBombaTimer } from '@/hooks/use-bomba-timer'
 import { PASSWORD_REVEAL_TIMEOUT_MS } from '@/lib/constants'
-import { STATUS_LABELS } from '@/lib/account-view'
+import { STATUS_LABELS, type GroupKey } from '@/lib/account-view'
+import type { Step } from '@/lib/next-step'
 import type { LoginFlag } from '@/modules/account-content/domain/types'
 import { formatReadAt, LOGIN_FLAG_LABELS } from '@/lib/content-view'
 import { formatAccountForCopy } from '@/lib/copy-format'
@@ -28,13 +29,25 @@ export function StatusBadge({ status }: { status: AccountStatus }) {
   return <span className={cn('badge', BADGE[status])}>{STATUS_LABELS[status]}</span>
 }
 
-export const STATUS_TONE: Record<AccountStatus, Tone> = { in_stock: 'green', bomba: 'rose', reserved: 'gold', sold: 'slate' }
+const STATUS_TONE: Record<AccountStatus, Tone> = { in_stock: 'green', bomba: 'rose', reserved: 'gold', sold: 'slate' }
 const STATUS_ICON: Record<AccountStatus, LucideIcon> = { in_stock: CircleDot, bomba: Bomb, reserved: Diamond, sold: CheckCircle2 }
 
-export function StatusIcon({ status }: { status: AccountStatus }) {
+function StatusIcon({ status }: { status: AccountStatus }) {
   const Icon = STATUS_ICON[status]
   return <Icon size={16} className="ws-tone-icon" aria-hidden="true" />
 }
+
+const STEP_ICON: Partial<Record<Step, LucideIcon>> = { login: KeyRound, read: ScanSearch, review: ShieldAlert, update: RefreshCw, price: DollarSign, ready: BadgeCheck, loading: Loader2 }
+
+/** Rank, durum ve sıradaki iş gruplarının başlığı; diğer gruplamalarda simge ve renk yoktur. */
+export function GroupIcon({ by, group }: { by: GroupKey; group: string }) {
+  if (by === 'rank') return <RankIcon rank={group} />
+  if (by !== 'status' && by !== 'step') return null
+  const Icon = STEP_ICON[group as Step]
+  return Icon ? <Icon size={16} className="ws-step-icon" data-step={group} aria-hidden="true" /> : <StatusIcon status={group as AccountStatus} />
+}
+
+export const groupTone = (by: GroupKey, group: string): Tone | undefined => (by === 'status' || by === 'step' ? STATUS_TONE[group as AccountStatus] : undefined)
 
 export function BombaAge({ since }: { since: string }) {
   const { elapsed, isPulsing } = useBombaTimer(since)

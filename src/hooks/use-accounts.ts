@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import type { Account, Tag } from '@/types'
+import { cacheAccounts, cachedAccounts, fetchAccounts } from '@/lib/account-cache'
 import { DELETE_UNDO_TIMEOUT_MS, UNDO_TIMEOUT_MS } from '@/lib/constants'
 
 /** Kısmi güncelleme. Etiketler `tag_ids` ile gider; sunucu bağları baştan yazar. */
@@ -38,23 +39,20 @@ export interface AccountChange {
 
 export function useAccounts(tags: Tag[]) {
   /** Bu oturumda silinenler `deleted_at` ile burada kalır ki "Geri al" çalışsın; ekrana verilmez. */
-  const [rows, setAccounts] = useState<Account[]>([])
+  const [rows, setAccounts] = useState<Account[]>(() => cachedAccounts() ?? [])
   const accounts = useMemo(() => rows.filter(a => !a.deleted_at), [rows])
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(() => cachedAccounts() === null)
   const [error, setError] = useState<string | null>(null)
   const [ram, setRam] = useState<Record<string, string>>({})
   const latest = useRef<Account[]>([])
   const openOps = useRef<string[]>([])
 
   useEffect(() => { latest.current = rows }, [rows])
+  useEffect(() => { if (rows.length > 0) cacheAccounts(accounts) }, [rows, accounts])
 
   const reload = useCallback(async () => {
     try {
-      const res = await fetch('/api/accounts', { cache: 'no-store' })
-      if (!res.ok) throw new Error(await readError(res, `Sunucu ${res.status} döndürdü`))
-      const data: unknown = await res.json()
-      if (!Array.isArray(data)) throw new Error('Beklenmeyen yanıt')
-      const live = data as Account[]
+      const live = await fetchAccounts()
       const ids = new Set(live.map(a => a.id))
       setAccounts(prev => [...live, ...prev.filter(a => a.deleted_at && !ids.has(a.id))])
       setError(null)

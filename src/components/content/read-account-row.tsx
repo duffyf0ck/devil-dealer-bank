@@ -2,12 +2,12 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import { ArrowRight, Check, ClipboardList, Loader2, RefreshCw, ShieldAlert, TriangleAlert } from 'lucide-react'
+import { ArrowRight, Check, ClipboardList, History, Loader2, RefreshCw, ShieldAlert, TriangleAlert } from 'lucide-react'
 import { toast } from 'sonner'
 import type { ContentSummary, ContentView } from '@/modules/account-content/domain/types'
 import { fetchContentView } from '@/hooks/use-content'
 import { useCopy } from '@/hooks/use-copy'
-import { cardDiffs, formatListing, formatReadAt, formatVp, mergeDiffs, type CardPatch, type ReadAccount } from '@/lib/content-view'
+import { cardDiffs, changeLines, formatListing, formatReadAt, formatVp, mergeDiffs, type CardPatch, type ReadAccount } from '@/lib/content-view'
 import { cn } from '@/lib/utils'
 import { RankIcon, StatusBadge } from '@/components/accounts/account-parts'
 import { ItemImage, skinPrice, tierStyle } from './content-parts'
@@ -25,7 +25,7 @@ function ListingButton({ accountId, username }: { accountId: string; username: s
     try {
       const view: ContentView | null = await fetchContentView(accountId)
       if (!view) throw new Error('Kayıtlı içerik bulunamadı')
-      await copy(formatListing(view), 'listing')
+      await copy(formatListing(view), 'listing', true)
     } catch (error) {
       toast.error('İlan metni kopyalanmadı', { description: error instanceof Error ? error.message : undefined })
     } finally {
@@ -57,6 +57,7 @@ interface ReadAccountRowProps {
 export function ReadAccountRow({ item: { account, content }, queued, onRead, onApply }: ReadAccountRowProps) {
   const href = `/hesap/${account.id}?liste=okunan`
   const diffs = cardDiffs(account, content)
+  const changes = changeLines(content.changed)
   const facts = [
     { label: 'Seviye', value: content.level ?? unread },
     { label: 'VP', value: content.vp?.toLocaleString('tr-TR') ?? unread },
@@ -102,6 +103,7 @@ export function ReadAccountRow({ item: { account, content }, queued, onRead, onA
 
       <div className="ra-notes">
         <span>{formatReadAt(content.readAt)} okundu</span>
+        {changes.length > 0 ? <span data-level={changes.some(c => c.alarming) ? 'warn' : undefined} title={changes.map(c => `${c.label}: ${c.text}`).join('\n')}><History size={14} aria-hidden="true" /> Önceki okumadan beri değişen: {changes.map(c => c.label).join(', ')}</span> : null}
         {content.restricted ? <span data-level="bad"><ShieldAlert size={14} aria-hidden="true" /> Ban veya ceza kaydı var</span> : null}
         {content.problemCount > 0 ? <span data-level="warn"><TriangleAlert size={14} aria-hidden="true" /> Eksik okunan bölüm var</span> : null}
         {diffs.length > 0 ? (

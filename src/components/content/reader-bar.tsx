@@ -8,6 +8,7 @@ import type { Account } from '@/types'
 import type { ContentSummary, LoginFlag, LoginFlags, QueueItem, ReaderState } from '@/modules/account-content/domain/types'
 import type { ContentApi } from '@/hooks/use-content'
 import { useCopy } from '@/hooks/use-copy'
+import { STALE_DAYS } from '@/lib/account-view'
 import { formatVp, LOGIN_FLAG_LABELS, type StockPlan } from '@/lib/content-view'
 import { RankIcon } from '@/components/accounts/account-parts'
 
@@ -56,27 +57,29 @@ function CardPicker({ state, accounts, onPick }: { state: ReaderState; accounts:
 
 /** Stoktaki hesapların içeriğini tek düğmeyle sıraya alır. */
 function StockRow({ plan, submit, onRead }: { plan: StockPlan; submit: boolean; onRead: (accountIds: string[]) => void }) {
-  const { total, missing, all, noLogin, badLogin, needsCode } = plan
+  const { total, missing, stale, all, noLogin, badLogin, needsCode } = plan
   const title = missing.length === 0
     ? noLogin + badLogin + needsCode === 0 ? `Stoktaki ${total} hesabın içeriği okundu` : 'Stokta okunacak hesap kalmadı'
     : missing.length === total ? `Stoktaki ${total} hesabın içeriği okunmadı` : `Stoktaki ${total} hesabın ${missing.length} tanesinin içeriği okunmadı`
-  const hint = [
-    missing.length === 0 ? null : submit
-      ? 'Hesaplara sırayla giriş yapılır ve içerikleri okunur. Riot mail kodu isterse panel kodu kart mailinden alır. Robot kontrolü çıkarsa durur, sen tamamlarsın.'
-      : 'Bilgileri panel yazar, girişi sen başlatırsın: her hesapta Riot Client\'taki kırmızı oka bir kez bas.',
-    badLogin > 0 ? `${badLogin} hesabın ID/şifresi yanlış; kartta düzeltilince okunur.` : null,
-    needsCode > 0 ? `${needsCode} hesap mail kodu istiyor; mail kutusu çalışınca yeniden oku.` : null,
-    noLogin > 0 ? `${noLogin} hesabın kartında kullanıcı adı ya da şifre yok, okunamaz.` : null,
-  ].filter(Boolean).join(' ')
+  const how = submit
+    ? 'Panel sırayla giriş yapar, mail kodunu kart mailinden alır. Robot kontrolü çıkarsa sen tamamlarsın.'
+    : 'Bilgileri panel yazar. Her hesapta Riot Client\'taki kırmızı oka sen basarsın.'
+  const facts = [
+    stale.length > 0 ? `${stale.length} içerik ${STALE_DAYS} günden eski` : null,
+    badLogin > 0 ? `${badLogin} hesabın ID/şifresi yanlış` : null,
+    needsCode > 0 ? `${needsCode} hesap mail kodu istiyor` : null,
+    noLogin > 0 ? `${noLogin} kartta kullanıcı adı ya da şifre yok` : null,
+  ].filter(Boolean).join(' · ')
   const readAll = () => {
     if (window.confirm(`Stoktaki ${all.length} hesabın içeriği baştan okunsun mu? ${submit ? 'Her hesaba yeniden giriş yapılır.' : 'Her hesapta Riot Client\'taki kırmızı oka yeniden basman gerekir.'} Kayıtlı içerik, yenisi okunana kadar durur.`)) onRead(all)
   }
   return (
     <div className="rd-stock">
       <ScanSearch size={18} aria-hidden="true" />
-      <div><strong>{title}</strong>{hint ? <p>{hint}</p> : null}</div>
+      <div><strong>{title}</strong>{missing.length > 0 ? <p>{how}</p> : null}{facts ? <p>{facts}</p> : null}</div>
       <div className="rd-actions">
         {missing.length > 0 ? <button type="button" className="ghost-btn rd-primary" onClick={() => onRead(missing)}>{missing.length} hesabın içeriğini çek</button> : null}
+        {stale.length > 0 ? <button type="button" className={missing.length > 0 ? 'ghost-btn' : 'ghost-btn rd-primary'} onClick={() => onRead(stale)}>Eskiyen {stale.length} içeriği yenile</button> : null}
         {all.length > missing.length ? <button type="button" className="ws-link" onClick={readAll}>Hepsini yeniden oku</button> : null}
       </div>
     </div>
@@ -225,9 +228,9 @@ export function ReaderBar({ content, accounts, onOpen, stock, linkToList = false
     }
     if (state.signingOut) return { tone: 'busy', title: `${who} hesabından çıkılıyor` }
     switch (state.phase) {
-      case 'reading': return { tone: 'busy', title: `${who} okunuyor`, text: state.progress ? `${state.progress.done} / ${state.progress.total} bölüm, ${cards} kartına yazılacak` : undefined }
+      case 'reading': return { tone: 'busy', title: `${who} okunuyor`, text: state.progress ? `${state.progress.done} / ${state.progress.total} bölüm, ${cards} hesabına kaydedilecek` : undefined }
       case 'saved': return blocked ? otherOpen : {
-        tone: 'ok', title: `${who} okundu`, text: `${cards} kartına yazıldı.`,
+        tone: 'ok', title: `${who} okundu`, text: state.updateCard ? `İçerik kaydedildi, ${cards} kartı güncellendi.` : `İçerik ${cards} hesabına kaydedildi.`,
         action: <>{button('Kartı aç', null, () => onOpen(state.accountIds[0]))}{button('Riot\'tan çık', null, () => void act({ action: 'sign-out' }))}</>,
       }
       case 'failed': return { tone: 'warn', title: `${who} okunamadı`, text: [state.error, state.retrying ? 'Birazdan kendiliğinden yeniden denenecek.' : null].filter(Boolean).join(' '), action: <>{retry}{leave}</> }
@@ -296,6 +299,9 @@ export function ReaderBar({ content, accounts, onOpen, stock, linkToList = false
         </label>
         <label className="ws-toggle" title="Panelden açtığın hesap okununca, sırada başka hesap varsa. Kendi açtığın oturumlara dokunulmaz">
           <input type="checkbox" checked={state.signOut} onChange={e => void act({ action: 'configure', signOut: e.target.checked })} /> Sıradakine geçerken Riot&apos;tan çık
+        </label>
+        <label className="ws-toggle" title="Okunan rank, bölge, seviye, VP ve battlepass bilgisi karta da yazılır. Fiyat, not, etiket ve giriş bilgilerine dokunulmaz">
+          <input type="checkbox" checked={state.updateCard} onChange={e => void act({ action: 'configure', updateCard: e.target.checked })} /> Okuyunca kartı güncelle
         </label>
         <div className="rd-foot-end">
           {linkToList && readCount > 0 ? <Link href="/icerik" className="ws-link">Okunan hesaplar ({readCount})</Link> : null}

@@ -1,6 +1,6 @@
 import type { Account } from '@/types'
-import type { ContentSummary, ContentView, LoginFlag, LoginFlags, SkinView, Tier } from '@/modules/account-content/domain/types'
-import { foldText, groupBy, type Group } from '@/lib/account-view'
+import type { ContentChange, ContentSummary, ContentView, LoginFlag, LoginFlags, SkinView, Tier } from '@/modules/account-content/domain/types'
+import { foldText, groupBy, isStale, searchTerms, type Group } from '@/lib/account-view'
 import { REGIONS } from '@/lib/constants'
 import { RANK_TIERS, rankTierOf } from '@/lib/ranks'
 
@@ -16,7 +16,7 @@ export interface CardDiff {
   patch: CardPatch
 }
 
-type ComparedCard = Pick<Account, 'rank' | 'region' | 'level' | 'vp_balance' | 'has_battlepass'>
+export type ComparedCard = Pick<Account, 'rank' | 'region' | 'level' | 'vp_balance' | 'has_battlepass'>
 type ComparedContent = Pick<ContentSummary, 'rank' | 'rankLabel' | 'lastRank' | 'cardRegion' | 'level' | 'vp' | 'hasPass'>
 
 const numberTr = (n: number) => n.toLocaleString('tr-TR')
@@ -44,12 +44,46 @@ export const mergeDiffs = (diffs: CardDiff[]): CardPatch => Object.assign({}, ..
 /** Girişi yapılamayan hesabın işareti */
 export const LOGIN_FLAG_LABELS: Record<LoginFlag['kind'], string> = { login: 'ID/şifre yanlış', code: 'Mail kodu gerekiyor' }
 
+/* ── Okumalar arası değişiklik ────────────────────────────── */
+
+const CHANGE_LABELS: Record<ContentChange['field'], string> = {
+  password: 'Şifre', email: 'Mail doğrulaması', phone: 'Telefon doğrulaması', restriction: 'Ban ve ceza kaydı', riotId: 'Riot ID', rank: 'Rank',
+  level: 'Seviye', vp: 'VP', radianite: 'Radianite', pass: 'Battlepass', skins: 'Skin', agents: 'Ajan',
+}
+const LISTED = 8
+
+const formatDay = (value: string | number) => new Date(value).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' })
+
+export interface ChangeLine {
+  field: ContentChange['field']
+  label: string
+  text: string
+  /** Satışı etkileyebilecek değişiklik: biri şifreyi değiştirmiş, ceza gelmiş ya da skin eksilmiş */
+  alarming: boolean
+}
+
+export function changeLines(changes: ContentChange[]): ChangeLine[] {
+  const names = (list: string[]) => `${list.slice(0, LISTED).join(', ')}${list.length > LISTED ? ` ve ${list.length - LISTED} tane daha` : ''}`
+  const value = (v: string | number) => (typeof v === 'number' ? numberTr(v) : v)
+  return changes.map(({ field, from, to, added = [], removed = [] }): ChangeLine => {
+    const label = CHANGE_LABELS[field]
+    if (field === 'password') return { field, label, text: `${formatDay(to)} tarihinde değiştirilmiş`, alarming: true }
+    if (field === 'skins' || field === 'agents') {
+      const text = [added.length > 0 ? `${added.length} yeni: ${names(added)}` : null, removed.length > 0 ? `${removed.length} eksik: ${names(removed)}` : null].filter(Boolean).join('. ')
+      return { field, label, text, alarming: removed.length > 0 }
+    }
+    return { field, label, text: `${value(from)} yerine ${value(to)}`, alarming: field === 'restriction' && Number(to) > Number(from) }
+  })
+}
+
 /* ── Stoğun içeriğini toplu okuma ─────────────────────────── */
 
 export interface StockPlan {
   total: number
   /** İçeriği hiç okunmamış, girişi olan hesaplar */
   missing: string[]
+  /** Üzerinden uzun süre geçmiş okumalar */
+  stale: string[]
   /** Girişi olan bütün stok; önce okunmamışlar, en sonda mail kodu istenenler */
   all: string[]
   /** Kartında kullanıcı adı ya da şifre olmadığı için okunamayacaklar */
@@ -61,15 +95,16 @@ export interface StockPlan {
 }
 
 /** "Stokta" durumundaki hesapların okuma planı; bomba, rezerve ve satılanlar girmez. */
-export function planStockRead(accounts: Pick<Account, 'id' | 'status' | 'username' | 'password'>[], read: { has: (id: string) => boolean }, flags: LoginFlags = {}): StockPlan {
+export function planStockRead(accounts: Pick<Account, 'id' | 'status' | 'username' | 'password'>[], read: ReadonlyMap<string, Pick<ContentSummary, 'readAt'>>, flags: LoginFlags, now: number): StockPlan {
   const stock = accounts.filter(a => a.status === 'in_stock')
   const withLogin = stock.filter(a => a.username && a.password).map(a => a.id)
   const flagged = (kind: LoginFlag['kind']) => withLogin.filter(id => flags[id]?.kind === kind)
   const ids = withLogin.filter(id => !flags[id])
   const missing = ids.filter(id => !read.has(id))
+  const stale = ids.filter(id => { const content = read.get(id); return content !== undefined && isStale(content, now) })
   const needsCode = flagged('code')
   return {
-    total: stock.length, missing, all: [...missing, ...ids.filter(id => read.has(id)), ...needsCode],
+    total: stock.length, missing, stale, all: [...missing, ...ids.filter(id => read.has(id)), ...needsCode],
     noLogin: stock.length - withLogin.length, badLogin: flagged('login').length, needsCode: needsCode.length,
   }
 }
@@ -87,7 +122,7 @@ export function readAccounts(accounts: Account[], contents: ReadonlyMap<string, 
 }
 
 export function searchRead(list: ReadAccount[], search: string): ReadAccount[] {
-  const terms = foldText(search).split(/\s+/).filter(Boolean)
+  const terms = searchTerms(search)
   if (terms.length === 0) return list
   return list.filter(({ account, content }) => {
     const text = foldText([account.username, account.account_code, content.riotId, content.rankLabel, content.peakLabel, ...content.skinNames].filter(Boolean).join(' '))
@@ -135,16 +170,16 @@ export function sortSkins(skins: SkinView[], sort: SkinSort): SkinView[] {
 }
 
 export function searchByName<T extends { name: string; weapon?: string }>(items: T[], search: string): T[] {
-  const terms = foldText(search).split(/\s+/).filter(Boolean)
+  const terms = searchTerms(search)
   return terms.length === 0 ? items : items.filter(i => { const text = foldText(`${i.name} ${i.weapon ?? ''}`); return terms.every(t => text.includes(t)) })
 }
 
 /** Silah grupları en değerliden, nadirlik grupları en nadirden başlar. */
-export function groupSkins(skins: SkinView[], by: SkinGroup): Group<SkinView>[] {
+export function groupSkins<T extends Pick<SkinView, 'tier' | 'weapon' | 'vp'>>(skins: T[], by: SkinGroup): Group<T>[] {
   if (skins.length === 0) return []
   if (by === 'none') return [{ key: 'all', label: 'Skinler', items: skins }]
   if (by === 'tier') return groupBy(skins, s => [s.tier ?? ''], k => k || NO_TIER, [...TIER_ORDER, ''])
-  const worth = (group: Group<SkinView>) => group.items.reduce((sum, s) => sum + (s.vp ?? 0), 0)
+  const worth = (group: Group<T>) => group.items.reduce((sum, s) => sum + (s.vp ?? 0), 0)
   return groupBy(skins, s => [s.weapon], k => k)
     .sort((a, b) => Number(b.key === 'Bıçak') - Number(a.key === 'Bıçak') || worth(b) - worth(a) || a.label.localeCompare(b.label, 'tr'))
 }

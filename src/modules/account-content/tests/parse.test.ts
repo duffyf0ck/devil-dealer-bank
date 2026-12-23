@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { ReadError } from '../domain/errors'
-import { parseEntitlements, parseIdentity, parseLevel, parseLoadout, parsePrices, parseRank, parseWallet } from '../domain/parse'
+import { parseEntitlements, parseIdentity, parseLevel, parseLoadout, parseRank, parseStorePrices, parseWallet } from '../domain/parse'
 import { CURRENCIES, ITEM_TYPES } from '../domain/riot-constants'
 
 const shape = (e: unknown) => e instanceof ReadError && e.code === 'shape'
@@ -43,13 +43,21 @@ describe('Riot yanıtlarını okuma', () => {
     }), { skinLevels: ['rv-2'], cardId: 'card', titleId: null })
     assert.throws(() => parseLoadout({ Subject: 'p' }))
   })
-  it('fiyat listesi yalnızca tek skinlik VP tekliflerini alır', () => {
+  it('mağaza: günlük teklif, paket ve gece pazarından yalnızca tek skinin indirimsiz VP fiyatını alır', () => {
     const reward = (type: string, id: string) => ({ ItemTypeID: type, ItemID: id, Quantity: 1 })
-    assert.deepEqual(parsePrices({ Offers: [
-      { Cost: { [CURRENCIES.vp]: 1775 }, Rewards: [reward(ITEM_TYPES.skins, 'S1')] },
-      { Cost: { [CURRENCIES.radianite]: 10 }, Rewards: [reward(ITEM_TYPES.skins, 's2')] },
-      { Cost: { [CURRENCIES.vp]: 8700 }, Rewards: [reward(ITEM_TYPES.skins, 's3'), reward(ITEM_TYPES.skins, 's4')] },
-      { Cost: { [CURRENCIES.vp]: 300 }, Rewards: [reward(ITEM_TYPES.sprays, 's5')] },
-    ] }, CURRENCIES.vp, ITEM_TYPES.skins), { s1: 1775 })
+    const bundled = (type: string, id: string, BasePrice: number) => ({ Item: { ItemTypeID: type, ItemID: id, Amount: 1 }, BasePrice, CurrencyID: CURRENCIES.vp, DiscountPercent: 0.33, DiscountedPrice: 1 })
+    const read = (body: unknown) => parseStorePrices(body, CURRENCIES.vp, ITEM_TYPES.skins)
+    assert.deepEqual(read({
+      SkinsPanelLayout: { SingleItemStoreOffers: [
+        { Cost: { [CURRENCIES.vp]: 1775 }, Rewards: [reward(ITEM_TYPES.skins, 'S1')] },
+        { Cost: { [CURRENCIES.radianite]: 10 }, Rewards: [reward(ITEM_TYPES.skins, 's2')] },
+        { Cost: { [CURRENCIES.vp]: 8700 }, Rewards: [reward(ITEM_TYPES.skins, 's3'), reward(ITEM_TYPES.skins, 's4')] },
+        { Cost: { [CURRENCIES.vp]: 300 }, Rewards: [reward(ITEM_TYPES.sprays, 's5')] },
+      ] },
+      FeaturedBundle: { Bundles: [{ Items: [bundled(ITEM_TYPES.skins, 'S6', 2375), bundled(ITEM_TYPES.sprays, 's7', 325), bundled(ITEM_TYPES.skins, 's8', 0)] }] },
+      BonusStore: { BonusStoreOffers: [{ BonusOfferID: 'b', Offer: { Cost: { [CURRENCIES.vp]: 2175 }, Rewards: [reward(ITEM_TYPES.skins, 's9')] }, DiscountCosts: { [CURRENCIES.vp]: 999 } }] },
+    }), { s1: 1775, s6: 2375, s9: 2175 })
+    assert.deepEqual([read({}), read({ SkinsPanelLayout: { SingleItemStoreOffers: null }, FeaturedBundle: null })], [{}, {}])
+    assert.throws(() => read({ SkinsPanelLayout: { SingleItemStoreOffers: [{ Cost: 'x' }] } }))
   })
 })

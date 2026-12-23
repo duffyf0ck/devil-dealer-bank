@@ -1,7 +1,7 @@
 import { mkdir, readdir, readFile, rename, unlink, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import type { CatalogData } from '../catalog/catalog'
-import type { LoginFlag, LoginFlags, QueueItem, RawContent } from '../domain/types'
+import type { ContentChangeSet, LoginFlag, LoginFlags, QueueItem, RawContent } from '../domain/types'
 
 /**
  * İçerikler bu bilgisayarda, `data/content/` altında kart başına bir JSON dosyasında durur (git'e girmez).
@@ -13,13 +13,16 @@ export interface ReaderSettings {
   autoRead: boolean
   submit: boolean
   signOut: boolean
+  updateCard: boolean
   queue: QueueItem[]
   /** Sıra işliyorsa son ilerleme anı; panel yeniden başlayınca sıra buradan sürer. Durmuşsa null */
   activeAt: string | null
 }
 
+/** Hesap başına saklanan en fazla değişiklik kaydı */
+const MAX_HISTORY = 50
 const ID = /^[A-Za-z0-9-]{1,64}$/
-const DEFAULT_SETTINGS: ReaderSettings = { autoRead: true, submit: true, signOut: true, queue: [], activeAt: null }
+const DEFAULT_SETTINGS: ReaderSettings = { autoRead: true, submit: true, signOut: true, updateCard: false, queue: [], activeAt: null }
 
 /** Windows'ta virüs tarayıcı ya da yedekleme dosyayı bir an kilitleyebilir; o yüzden kısa aralıklarla yinelenir. */
 async function replaceFile(from: string, to: string): Promise<void> {
@@ -37,6 +40,7 @@ async function replaceFile(from: string, to: string): Promise<void> {
 export class ContentStore {
   readonly directory: string
   private readonly contents = new Map<string, RawContent>()
+  private readonly histories = new Map<string, Promise<readonly ContentChangeSet[]>>()
   private loaded: Promise<void> | null = null
   private writes: Promise<unknown> = Promise.resolve()
   private counter = 0
@@ -45,9 +49,9 @@ export class ContentStore {
     this.directory = directory
   }
 
-  private accountFile(accountId: string): string {
+  private accountFile(accountId: string, folder: 'accounts' | 'history' = 'accounts'): string {
     if (!ID.test(accountId)) throw new Error('Geçersiz hesap kimliği')
-    return path.join(this.directory, 'accounts', `${accountId}.json`)
+    return path.join(this.directory, folder, `${accountId}.json`)
   }
 
   private async readJson<T>(file: string): Promise<T | null> {
@@ -109,8 +113,26 @@ export class ContentStore {
 
   async remove(accountId: string): Promise<void> {
     await this.load()
-    await unlink(this.accountFile(accountId)).catch((error: NodeJS.ErrnoException) => { if (error.code !== 'ENOENT') throw error })
+    for (const folder of ['accounts', 'history'] as const) {
+      await unlink(this.accountFile(accountId, folder)).catch((error: NodeJS.ErrnoException) => { if (error.code !== 'ENOENT') throw error })
+    }
     this.contents.delete(accountId)
+    this.histories.delete(accountId)
+  }
+
+  /** Okumalar arası değişiklikler, en yenisi başta. */
+  history(accountId: string): Promise<readonly ContentChangeSet[]> {
+    let history = this.histories.get(accountId)
+    if (!history) {
+      history = this.readJson<ContentChangeSet[]>(this.accountFile(accountId, 'history')).then(saved => (Array.isArray(saved) ? saved : []))
+      this.histories.set(accountId, history)
+    }
+    return history
+  }
+  saveHistory(accountId: string, history: readonly ContentChangeSet[]): Promise<void> {
+    const kept = history.slice(0, MAX_HISTORY)
+    this.histories.set(accountId, Promise.resolve(kept))
+    return this.write(this.accountFile(accountId, 'history'), kept)
   }
 
   prices(): Promise<PriceList | null> { return this.readJson(path.join(this.directory, 'prices.json')) }
