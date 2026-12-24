@@ -7,6 +7,7 @@
  * Owned by the coordinator: change only via CONTRACT.md.
  */
 import type { Region } from '@/types'
+import type { ChangeMode } from '../domain/change-mode'
 
 export const API_BASE = '/api/riot-accounts'
 
@@ -302,7 +303,10 @@ export interface UpdateAccountRequest {
 }
 export interface DeleteAccountRequest { confirmUsername: string }
 export interface AccountRevealRequest { field: AccountRevealField }
-export interface StartOperationRequest { idempotencyKey: string }
+export interface StartOperationRequest { idempotencyKey: string
+  /** Değişiklik kapsamı; verilmezse `both` (mail + şifre). */
+  mode?: ChangeMode
+}
 export interface CheckSessionRequest { userReportsVerification?: boolean }
 export interface ApproveRequest { confirmUsername: string }
 /**

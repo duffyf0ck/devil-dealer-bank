@@ -1,4 +1,4 @@
-# Sistem Haritası — v0.8.0
+# Sistem Haritası — v0.9.0
 
 Bu sistem iki ayrı süreçten oluşur ve ortak veri katmanı Supabase'dir:
 
@@ -38,6 +38,12 @@ Panel ile agent arasında doğrudan HTTP bağlantısı yoktur; panel `agent/` do
 6. **RAM ile banka stok kartları ayrı kategorilerdir**: agent hiçbir kuyruk satırında `accounts` tablosuna
    otomatik stok kartı eklemez. Aynı kullanıcı adından tek kart varsa satırın `result_account_id` alanı o
    karta bağlanır; yeni kart panelden `+ Yeni hesap` ile elle eklenir.
+7. **Değişiklik kapsamı**: işlem `password` (yalnız şifre), `email` (yalnız mail) veya `both` (varsayılan)
+   olarak başlatılabilir. Kapsam işlem anahtarından (`m=<mode>:<key>`) ve kuyruk notundan (`mode=…`) taşınır;
+   agent yalnız seçilen alanı değiştirir. Tamamlanan satırın notlarına `|hist={...}` özeti yazılır
+   (eski/yeni mail, hangi alan değişti, tarih). Panel bunu hesap detayındaki **Değişiklik geçmişi** bölümünde
+   ve `GET /api/accounts/history?username=…` ucunda tarihli olarak gösterir; üst çubuktaki **FranklyMail**
+   düğmesi FranklyMail panosunu açar.
 
 `RIOT_AM_AGENT_MODE=true` (varsayılan) bu akışı etkinleştirir. `false` değeri modülün kendi Playwright
 sürücüsüne döner.
@@ -111,7 +117,7 @@ tarayıcıda açar ve agent kuyruk döngüsünü aynı terminalde çalıştırı
 
 ## Doğrulama
 
-- Panel kontrolleri: `npm run typecheck`, `npm run lint`, `npm test` (393 test), `npm run build`.
+- Panel kontrolleri: `npm run typecheck`, `npm run lint`, `npm test` (401 test), `npm run build`.
 - Agent sağlığı: `agent/data/.heartbeat` dosyasının yaşı 20 sn'den küçük olmalıdır; panel `ram-bridge`
   bu kalp atışına bakar.
 - API sağlığı: `GET /api/riot-accounts/health` → `agentMode: true`, `driver.name: "agent"`.

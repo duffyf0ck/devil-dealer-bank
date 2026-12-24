@@ -397,9 +397,22 @@ async function failRow(row, e) {
   }).catch(() => {})
 }
 
+// Kuyruk satiri notlarindaki degisiklik kapsami: mode=password | email | both (yoksa both).
+function changeModeOf(notes) {
+  const m = String(notes || '').match(/(?:^|[|: ])mode=(password|email|both)(?:[|: ]|$)/)
+  return m ? m[1] : 'both'
+}
+
+// Gecmis ozeti notlara eklenir (panel "Degisiklik gecmisi" bu alani okur): ...|hist={...}
+function withHistory(notes, hist) {
+  const base = String(notes || '').replace(/\|hist=.*$/, '')
+  return base + '|hist=' + JSON.stringify(hist)
+}
+
 // Yeni mail adresini hazirlar: FranklyMail'de Riot kullanici adiyla kutu acar, sifresini uretir
 // ve satira yazar (new_email + new_email_password). Ayarlar yoksa eski CPANEL_DOMAIN davranisina duser.
-async function prepareMailboxTarget(row, db) {
+async function prepareMailboxTarget(row, db, mode) {
+  if (mode === 'password') return
   const fm = require('./lib/franklymail')
   const { generatePassword } = require('./lib/util')
   const fmDom = fm.domain()
@@ -446,26 +459,35 @@ async function prepareMailboxTarget(row, db) {
 
 // Claim sonrasi blok: openSession -> login -> step=login_done -> readRun snapshot -> basari/hata -> ctx.close.
 // row null ise (dogrudan --user ile giris) kuyruga dokunulmaz.
-// Basarili giris + snapshot sonrasi: mail/sifre degisimi uygulanir; satir done olur, stok karti acilmaz.
+// Basarili giris + snapshot sonrasi: secilen kapsama gore (sifre / mail / ikisi) guncelleme uygulanir;
+// satir done olur, stok karti ACILMAZ; tek eslesen kart varsa bilgileri senkronlanir.
 async function finishRow(row, ctx, page) {
   const db = require('./lib/db')
   const { updateAccount } = require('./lib/account-update')
+  const mode = changeModeOf(row.notes)
+  const changeEmail = mode !== 'password'
+  const changePassword = mode !== 'email'
 
-  // Yeni mail adresi yoksa FranklyMail'de olustur (Riot kullanici adiyla).
-  await prepareMailboxTarget(row, db)
-  if (!row.target_password && process.env.DEFAULT_TARGET_PASSWORD) {
+  if (changeEmail) {
+    await prepareMailboxTarget(row, db, mode)
+    if (!row.new_email && mode === 'email') throw new Error('yeni mail adresi hazirlanamadi')
+  }
+  if (changePassword && !row.target_password && process.env.DEFAULT_TARGET_PASSWORD) {
     row.target_password = process.env.DEFAULT_TARGET_PASSWORD
     await db.patch(row.id, { target_password: row.target_password }).catch(() => {})
   }
+  if (changePassword && !row.target_password) throw new Error('hedef sifre yok')
+
   const item = {
     username: row.username,
     password: row.password,
     mail: row.current_email,
     mailpass: row.current_email_password,
-    new_email: row.new_email,
+    new_email: changeEmail ? row.new_email : null,
     new_email_password: row.new_email_password,
-    target_password: row.target_password,
+    target_password: changePassword ? row.target_password : null,
   }
+  log('kapsam:', mode, changeEmail ? '| mail' : '', changePassword ? '| sifre' : '')
   let changed = false
   let updateError = null
   try {
@@ -491,7 +513,9 @@ async function finishRow(row, ctx, page) {
     return
   }
 
-  // Satirin guncel gercek degerleri (kart senkronu icin).
+  // Satirin guncel gercek degerleri (kart senkronu + panel aktarimi icin).
+  const emailChanged = !!(changed && item.mail && String(item.mail).toLowerCase() !== String(row.current_email || '').toLowerCase())
+  const passwordChanged = !!(changed && item.password !== row.password)
   const finalEmail = changed ? item.mail : row.current_email
   const finalMailPass = row.new_email && row.new_email_password &&
     String(row.new_email).toLowerCase() === String(finalEmail || '').toLowerCase()
@@ -522,14 +546,25 @@ async function finishRow(row, ctx, page) {
     }
   } catch (e) { log('kart senkronu atlandi:', e.message) }
 
+  const hist = {
+    mode,
+    old_email: row.current_email || null,
+    new_email: finalEmail || null,
+    email_changed: emailChanged,
+    password_changed: passwordChanged,
+    changed,
+    at: new Date().toISOString(),
+  }
   await db.patch(row.id, {
     status: 'done',
     step: changed ? 'updated' : 'updated_no_change',
     processed_at: new Date().toISOString(),
     result_account_id: linked,
-    error_message: null
+    error_message: null,
+    target_password: finalPassword,
+    notes: withHistory(row.notes, hist),
   }).catch(() => {})
-  log('TAMAM (giris + guncelleme)', row.username, linked ? '| kart: ' + linked.slice(0, 8) : '')
+  log('TAMAM (giris + guncelleme)', row.username, '| kapsam: ' + mode, linked ? '| kart: ' + linked.slice(0, 8) : '')
 }
 
 async function run(acct, row, { keepOpen = true, closeOnError = false } = {}) {

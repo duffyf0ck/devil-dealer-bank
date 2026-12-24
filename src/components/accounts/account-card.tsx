@@ -1,9 +1,10 @@
 'use client'
 
-import { Zap } from 'lucide-react'
+import { KeyRound, Mail, Zap } from 'lucide-react'
 import type { Account, AccountStatus } from '@/types'
 import type { ContentSummary, LoginFlag } from '@/modules/account-content/domain/types'
 import { formatProfit, formatUsd } from '@/lib/account-view'
+import { CHANGE_MODE_LABELS, CHANGE_MODES, type ChangeMode } from '@/modules/riot-account-manager/domain/change-mode'
 import { formatVp } from '@/lib/content-view'
 import { isRamBusy } from '@/lib/ram-labels'
 import { ViewContentButton } from '@/components/content/content-parts'
@@ -22,7 +23,7 @@ interface AccountCardProps {
   onViewContent: (id: string) => void
   onSelect: (ids: string[], selected: boolean) => void
   onStatus: (account: Account, status: AccountStatus) => void
-  onStartRam: (id: string) => void
+  onStartRam: (id: string, mode: ChangeMode) => void
 }
 
 /** Kart görünümü: giriş bilgileri listeden çıkmadan elde. Ayrıntılar yan panelde. */
@@ -56,10 +57,15 @@ export function AccountCard({ account, active, selected, ramStatus, content, fla
       {extras.length > 0 ? <p className="ws-card-extras" title={extras.slice(0, 40).join(', ')}>{extras.slice(0, 12).join(' · ')}</p> : null}
       <ViewContentButton className="ghost-btn" name={account.username} onClick={() => onViewContent(account.id)} />
       <footer>
-        <button type="button" className="icon-btn" onClick={() => onStartRam(account.id)} disabled={isRamBusy(ramStatus)}
-          title="RAM: agent ile giriş yap, mail ve şifreyi değiştir" aria-label={`${account.username} için RAM başlat`}>
-          <Zap size={15} aria-hidden="true" />
-        </button>
+        {CHANGE_MODES.map(mode => {
+          const Icon = mode === 'password' ? KeyRound : mode === 'email' ? Mail : Zap
+          return (
+            <button key={mode} type="button" className="icon-btn" onClick={() => onStartRam(account.id, mode)} disabled={isRamBusy(ramStatus)}
+              title={`RAM: ${CHANGE_MODE_LABELS[mode].toLocaleLowerCase('tr')}`} aria-label={`${account.username} için ${CHANGE_MODE_LABELS[mode].toLocaleLowerCase('tr')} (RAM)`}>
+              <Icon size={15} aria-hidden="true" />
+            </button>
+          )
+        })}
         <StatusActions status={account.status} onChange={status => onStatus(account, status)} />
       </footer>
     </article>

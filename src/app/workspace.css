@@ -547,3 +547,9 @@ li.ws-row[data-status="sold"]:not(:hover, [data-active], [data-selected]) :is(.w
   .ws-card > header { grid-template-columns: 48px minmax(0, 1fr) auto 52px; }
   .ws-check { min-width: 48px; min-height: 44px; }
 }
+
+/* RAM değişiklik kapsamı düğmeleri (hesap detayı) */
+.ws-ram-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.ws-ram-actions .ghost-btn { height: 32px; padding: 0 10px; font-size: 12px; }
+.ws-fm-link { white-space: nowrap; }
+@media (max-width: 720px) { .ws-fm-link span { display: none; } }

@@ -1,8 +1,9 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import { RefreshCw, Zap } from 'lucide-react'
+import { KeyRound, Mail, RefreshCw, Zap } from 'lucide-react'
 import { isRamBusy, ramLabel } from '@/lib/ram-labels'
+import { CHANGE_MODE_LABELS, CHANGE_MODE_SHORT, CHANGE_MODES, type ChangeMode } from '@/modules/riot-account-manager/domain/change-mode'
 
 interface Entry {
   id: string
@@ -21,7 +22,7 @@ function when(iso: string): string {
 interface RamHistoryProps {
   accountId: string
   busy: boolean
-  onStart: () => void
+  onStart: (mode: ChangeMode) => void
 }
 
 /** Kartın RAM (mail/şifre değişim) işlem geçmişi. Supabase'de kalıcıdır, kart silinene kadar durur. */
@@ -53,9 +54,17 @@ export function RamHistory({ accountId, busy, onStart }: RamHistoryProps) {
       <div className="ws-section-head">
         <h3>RAM geçmişi</h3>
         <button type="button" onClick={() => void load()} className="icon-btn" title="Geçmişi yenile" aria-label="Geçmişi yenile"><RefreshCw size={14} aria-hidden="true" /></button>
-        <button type="button" onClick={onStart} disabled={active} className="ghost-btn" title="RAM: agent ile giriş yap, mail ve şifreyi değiştir">
-          <Zap size={14} aria-hidden="true" /> {active ? 'İşlem sürüyor' : 'Mail/şifre değiştir'}
-        </button>
+      </div>
+      <div className="ws-ram-actions" role="group" aria-label="RAM değişiklik kapsamı">
+        {CHANGE_MODES.map(mode => {
+          const Icon = mode === 'password' ? KeyRound : mode === 'email' ? Mail : Zap
+          return (
+            <button key={mode} type="button" onClick={() => onStart(mode)} disabled={active} className="ghost-btn"
+              title={`RAM: ${CHANGE_MODE_LABELS[mode].toLocaleLowerCase('tr')}`}>
+              <Icon size={14} aria-hidden="true" /> {active ? 'İşlem sürüyor' : CHANGE_MODE_SHORT[mode]}
+            </button>
+          )
+        })}
       </div>
       {failed ? <p className="ws-error">Geçmiş yüklenemedi. Yenile düğmesiyle tekrar dene.</p>
         : entries === null ? <span className="skel-line" style={{ display: 'block', width: '60%' }} aria-label="Geçmiş yükleniyor" />

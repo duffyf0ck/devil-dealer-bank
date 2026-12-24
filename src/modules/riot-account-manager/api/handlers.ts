@@ -327,7 +327,7 @@ export function createRiotAmHandlers(resolveRuntime: RuntimeResolver): RiotAmHan
       authed(request, 'accounts/:id/operations', { limited: true }, async ({ app, ctx }) => {
         const accountId = param(params, 'accountId')
         const input = await body(request, startOperationSchema)
-        const result = await app.orchestrator.start(ctx, accountId, input.idempotencyKey)
+        const result = await app.orchestrator.start(ctx, accountId, input.idempotencyKey, input.mode ?? 'both')
         const response: OperationResponse = { operation: result.operation }
         return json(result.created ? 201 : 200, response)
       }),

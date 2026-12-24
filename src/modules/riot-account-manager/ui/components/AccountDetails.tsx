@@ -1,9 +1,10 @@
 'use client'
 
 import { useRef, useState } from 'react'
-import { Loader2, Pencil, Play, Trash2 } from 'lucide-react'
+import { KeyRound, Loader2, Mail, Pencil, Trash2, Zap } from 'lucide-react'
 import type { AccountView, OperationView } from '../../api/contract'
 import { describeError, riotAmApi, toApiError } from '../api-client'
+import { CHANGE_MODE_LABELS, CHANGE_MODES, type ChangeMode } from '../../domain/change-mode'
 import { useAccountOperations, useOperation } from '../hooks/useOperation'
 import {
   ACCOUNT_STATUS_LABELS,
@@ -18,6 +19,7 @@ import { ConfirmDialog } from './ConfirmDialog'
 import { CredentialField } from './CredentialField'
 import { InlineError, Notice, Pill } from './Modal'
 import { OperationHistory } from './OperationHistory'
+import { ChangeHistory } from './ChangeHistory'
 import { OperationPanel } from './OperationPanel'
 
 interface AccountDetailsProps {
@@ -74,32 +76,33 @@ const DELETE_DESCRIPTION =
 export function AccountDetails({ account, providerIsMock, agentMode, signal, onEdit, onDeleted, onAccountsChanged }: AccountDetailsProps) {
   const operationState = useOperation(account.openOperationId, signal)
   const history = useAccountOperations(account.id, signal)
-  const [starting, setStarting] = useState(false)
+  const [startingMode, setStartingMode] = useState<ChangeMode | null>(null)
   const [startError, setStartError] = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
   // Reused across retries of the same start intent so a lost response cannot create a second operation.
-  const pendingStartKey = useRef<string | null>(null)
+  const pendingStartKey = useRef<Partial<Record<ChangeMode, string>>>({})
 
   const refreshAll = () => {
     onAccountsChanged()
     history.refresh()
   }
 
-  const startOperation = async () => {
-    if (starting) return
-    pendingStartKey.current ??= createIdempotencyKey()
-    setStarting(true)
+  const startOperation = async (mode: ChangeMode) => {
+    if (startingMode !== null) return
+    const keys = pendingStartKey.current
+    keys[mode] ??= createIdempotencyKey()
+    setStartingMode(mode)
     setStartError(null)
     try {
-      await riotAmApi.startOperation(account.id, { idempotencyKey: pendingStartKey.current })
-      pendingStartKey.current = null
+      await riotAmApi.startOperation(account.id, { idempotencyKey: keys[mode] as string, mode })
+      delete keys[mode]
       refreshAll()
     } catch (err) {
-      if (toApiError(err).code !== 'NETWORK_ERROR') pendingStartKey.current = null
+      if (toApiError(err).code !== 'NETWORK_ERROR') delete keys[mode]
       setStartError(describeError(err))
       refreshAll()
     } finally {
-      setStarting(false)
+      setStartingMode(null)
     }
   }
 
@@ -213,14 +216,22 @@ export function AccountDetails({ account, providerIsMock, agentMode, signal, onE
           {lastOperation ? <LastOperationSummary operation={lastOperation} /> : null}
           <p className="font-mono" style={{ fontSize: 12, color: 'var(--text-dim)', lineHeight: 1.6 }}>
             {agentMode
-              ? 'Yeni işlem: giriş agent tarafından otomatik yapılır (şifre + e-posta 2FA kodu), captcha çıkarsa agent penceresinde çözülür; onayınızdan sonra yeni şifre Riot’ta uygulanır.'
-              : 'Yeni işlem: resmi Riot sayfası izole bir pencerede açılır, siz giriş yaparsınız; yeni e-posta kutusu ve güçlü şifre üretilir, onayınızdan sonra değişiklikleri Riot’ta siz uygularsınız.'}
+              ? 'Yeni işlem: kapsamı seçin. Giriş agent tarafından otomatik yapılır (şifre + e-posta 2FA kodu), captcha çıkarsa agent penceresinde çözülür; seçilen değişiklik (yalnız şifre, yalnız mail ya da ikisi) Riot’ta uygulanır.'
+              : 'Yeni işlem: kapsamı seçin. Resmi Riot sayfası izole bir pencerede açılır, siz giriş yaparsınız; seçilen değişiklikleri Riot’ta siz uygularsınız.'}
           </p>
-          <div>
-            <button type="button" className="flame-btn-small" onClick={startOperation} disabled={starting}>
-              {starting ? <Loader2 size={12} className="animate-spin" aria-hidden="true" /> : <Play size={12} aria-hidden="true" />}
-              İşlem başlat
-            </button>
+          <div className="flex gap-2 flex-wrap">
+            {CHANGE_MODES.map(mode => {
+              const Icon = mode === 'password' ? KeyRound : mode === 'email' ? Mail : Zap
+              const active = startingMode === mode
+              return (
+                <button key={mode} type="button" className={mode === 'both' ? 'flame-btn-small' : 'ghost-btn'}
+                  onClick={() => void startOperation(mode)} disabled={startingMode !== null}
+                  title={`RAM: ${CHANGE_MODE_LABELS[mode].toLocaleLowerCase('tr')}`}>
+                  {active ? <Loader2 size={12} className="animate-spin" aria-hidden="true" /> : <Icon size={12} aria-hidden="true" />}
+                  {CHANGE_MODE_LABELS[mode]}
+                </button>
+              )
+            })}
           </div>
           <InlineError message={startError} />
         </section>
@@ -229,6 +240,8 @@ export function AccountDetails({ account, providerIsMock, agentMode, signal, onE
       <div className="divider" style={{ margin: 0 }} />
 
       <OperationHistory operations={history.operations} loading={history.loading} error={history.error} />
+
+      <ChangeHistory username={account.riotUsername} signal={signal} />
 
       {confirmDelete ? (
         <ConfirmDialog

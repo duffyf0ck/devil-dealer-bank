@@ -1,4 +1,4 @@
-# Devil Dealer Bank — v0.8.0
+# Devil Dealer Bank — v0.9.0
 
 Yerel, tek operatörlü Riot Games hesap stok paneli ve Riot Account Manager (RAM) arayüzü.
 Riot oturum açma, e-posta doğrulama kodu (2FA) ve hesap bilgisi güncelleme adımları ayrı bir
@@ -129,7 +129,7 @@ panel ondan çıkar ve sıradakinin bilgilerini giriş ekranına yazar; sonra gi
 | Komut | Ne yapar |
 |---|---|
 | `npm run dev` | Panel (port 3000) |
-| `npm run typecheck` / `npm run lint` / `npm test` / `npm run build` | Panel kontrolleri (388 test) |
+| `npm run typecheck` / `npm run lint` / `npm test` / `npm run build` | Panel kontrolleri (401 test) |
 | `cd agent && npm run listen` | Kuyruk döngüsü (`riot-login.js --loop`) |
 | `cd agent && npm start` | En eski bekleyen satırı işle, pencerede bekle (`--exit` ile kapan) |
 | `cd agent && npm run login -- --user U --pass P --mail M --mailpass MP` | Tek hesap girişi (kuyruğa dokunmaz) |
@@ -161,6 +161,17 @@ panel ondan çıkar ve sıradakinin bilgilerini giriş ekranına yazar; sonra gi
   (şifre yanlış, sunucuya ulaşılamıyor, alan adının süresi dolmuş …); **Mail kodunu getir** Riot'un son 15 dakikada yolladığı kodu gösterir.
 - **Agent kuyruğu (`/kuyruk`)**: ham hesaplar durum, hata nedeni, mail ve güne göre süzülür ve gruplanır.
 - **Riot Account Manager (`/riot-accounts`)**: RAM hesapları ve işlem akışı.
+
+## Değişiklik kapsamı ve geçmiş
+
+- RAM işlemi üç kapsamla başlatılabilir: **Sadece şifre**, **Sadece mail**, **Mail ve şifre**. Seçim hem hesap
+  kartında/detayında (hesaplar ekranı) hem RAM ekranındaki hesap detayında bulunur; kapsam işlemle birlikte
+  agent kuyruğuna taşınır (`raw_accounts.notes` → `mode=…`).
+- Her işlem tarihli olarak tutulur: eski/yeni mail, mailin değişip değişmediği, şifrenin değişip değişmediği,
+  durum ve hata. Hesap detayında **Değişiklik geçmişi** bölümü ve `GET /api/accounts/history?username=…` ucu bunu
+  listeler; RAM ekranındaki hesap detayında da aynı geçmiş görünür.
+- Üst çubuktaki **FranklyMail** düğmesi FranklyMail panosunu (mail kutuları) yeni sekmede açar
+  (`NEXT_PUBLIC_FRANKLYMAIL_URL`, varsayılan `https://franklymail.com/app/mailboxes`).
 
 ## FranklyMail (yeni mail adresleri)
 

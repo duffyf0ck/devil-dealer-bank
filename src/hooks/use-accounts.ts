@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import type { Account, Tag } from '@/types'
 import { cacheAccounts, cachedAccounts, fetchAccounts } from '@/lib/account-cache'
 import { DELETE_UNDO_TIMEOUT_MS, UNDO_TIMEOUT_MS } from '@/lib/constants'
+import type { ChangeMode } from '@/modules/riot-account-manager/domain/change-mode'
 
 /** Kısmi güncelleme. Etiketler `tag_ids` ile gider; sunucu bağları baştan yazar. */
 export type AccountPatch = Partial<Omit<Account, 'id' | 'tags' | 'skins' | 'profit_usd'>> & { tag_ids?: string[] }
@@ -135,10 +136,14 @@ export function useAccounts(tags: Tag[]) {
     return update(ids.map(id => ({ id, patch: { deleted_at } })), n => `${n} hesap silindi`, DELETE_UNDO_TIMEOUT_MS)
   }, [update])
 
-  const startRam = useCallback(async (id: string) => {
+  const startRam = useCallback(async (id: string, mode: ChangeMode = 'both') => {
     setRam(prev => ({ ...prev, [id]: 'PENDING' }))
     try {
-      const res = await fetch(`/api/accounts/${id}/ram`, { method: 'POST' })
+      const res = await fetch(`/api/accounts/${id}/ram`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mode }),
+      })
       if (!res.ok) toast.error('RAM başlatılamadı', { description: await readError(res, `Sunucu ${res.status} döndürdü`) })
     } catch {
       toast.error('RAM başlatılamadı', { description: 'Panele bağlanılamadı.' })

@@ -2,6 +2,7 @@ import { LOCAL_OPERATOR_ID, LOCAL_OPERATOR_EMAIL_HINT } from '@/modules/riot-acc
 import { getRiotAmRuntime } from '@/modules/riot-account-manager/container'
 import type { AuthContext } from '@/modules/riot-account-manager/domain/types'
 import { normalizeRiotUsername } from '@/modules/riot-account-manager/services/account.service'
+import type { ChangeMode } from '@/modules/riot-account-manager/domain/change-mode'
 import type { RiotRegion } from '@/modules/riot-account-manager/api/contract'
 import { spawn } from 'node:child_process'
 import { existsSync, statSync } from 'node:fs'
@@ -128,6 +129,13 @@ export async function ensureRiotAccount(bank: BankAccountRow): Promise<{ ok: tru
   }
 
   if (match) {
+    // Başarısız (FAILED) açık işlem kimlik bilgisi tazelemeyi engellemesin: önce kapat.
+    try {
+      const open = await app.repositories.operations.findOpenByAccount(ctx.userId, match.id)
+      if (open && open.status === 'FAILED') await app.orchestrator.cancel(ctx, open.id)
+    } catch {
+      /* kapatılamazsa aşağıdaki ACCOUNT_BUSY davranışı geçerli */
+    }
     // Devam eden işlem varsa güncelleme reddedilir; kimlik bilgileri zaten aynı,
     // işlem yine de başlar (start açık işlemi döndürür).
     try {
@@ -142,7 +150,7 @@ export async function ensureRiotAccount(bank: BankAccountRow): Promise<{ ok: tru
 }
 
 /** Kart butonu: RAM hesabını kur/tazele, işlemi başlat ve girişi agent'a devret. */
-export async function startRamForBankAccount(bank: BankAccountRow): Promise<{ ok: true; operationId: string; status: string } | { ok: false; reason: string }> {
+export async function startRamForBankAccount(bank: BankAccountRow, changeMode: ChangeMode = 'both'): Promise<{ ok: true; operationId: string; status: string } | { ok: false; reason: string }> {
   const ensured = await ensureRiotAccount(bank)
   if (!ensured.ok) return ensured
 
@@ -155,7 +163,7 @@ export async function startRamForBankAccount(bank: BankAccountRow): Promise<{ ok
 
   try {
     // Açık işlem varsa start onu döndürür; yoksa anahtar her basışta yeni işlem açar.
-    const started = await app.orchestrator.start(ctx, ensured.riotAccountId, `bank:${bank.id}:${Math.floor(Date.now() / 1000)}`)
+    const started = await app.orchestrator.start(ctx, ensured.riotAccountId, `bank:${bank.id}:${Math.floor(Date.now() / 1000)}`, changeMode)
     let op = started.operation
     if (op.status === 'AUTHENTICATION_REQUIRED') {
       op = await app.orchestrator.perform(ctx, op.id, 'auto-login')

@@ -23,6 +23,7 @@ import {
 import { credentialAad, type CipherField, type CredentialCipher } from '../crypto/cipher'
 import { DEFAULT_PASSWORD_POLICY, generatePassword, type PasswordPolicy } from '../crypto/password'
 import { DEFAULT_ERROR_MESSAGES, RiotAmError, isRiotAmError } from '../domain/errors'
+import { keyForMode, modeOfKey, type ChangeMode } from '../domain/change-mode'
 import {
   RESUMABLE_FROM,
   SESSION_BOUND_STATUSES,
@@ -395,7 +396,7 @@ export class OperationOrchestrator {
 
   // ── Start ──────────────────────────────────────────────────────────────
 
-  async start(ctx: AuthContext, accountId: string, idempotencyKey: string): Promise<{ created: boolean; operation: OperationView }> {
+  async start(ctx: AuthContext, accountId: string, idempotencyKey: string, changeMode: ChangeMode = 'both'): Promise<{ created: boolean; operation: OperationView }> {
     return this.mutex.runExclusive(accountId, async () => {
       // Önceki işlem BAŞARISIZ kaldıysa yenisini engellemesin: kapat, sonra devam et.
       const open = await this.operations.findOpenByAccount(ctx.userId, accountId)
@@ -415,7 +416,7 @@ export class OperationOrchestrator {
         userId: ctx.userId,
         accountId,
         operationId: randomUUID(),
-        idempotencyKey,
+        idempotencyKey: keyForMode(changeMode, idempotencyKey),
         maxActive: this.maxActiveOperations,
         eventMessage: EVENT_MESSAGES.created,
       })
@@ -598,10 +599,12 @@ export class OperationOrchestrator {
       throw new RiotAmError('VALIDATION_ERROR', 'Agent için Riot şifresi, mail ve mail şifresi kayıtlı olmalı; eksikse Riot penceresinde elle giriş yapın.')
     }
 
+    // Yalnızca mail değişecekse yeni şifre gerekmez; diğer modlarda hedef şifre zorunludur.
+    const changeMode = modeOfKey(op.idempotencyKey)
+    const targetPassword = process.env.RIOT_AM_TARGET_PASSWORD || process.env.NEXT_PUBLIC_DEFAULT_PASSWORD
     // Aynı hesap için bekleyen/işlenen satır varsa onu yeniden kullan (işlem yeniden başlatıldıysa).
     const active = await queue.findActiveByUsername(account.riotUsername)
-    const targetPassword = process.env.RIOT_AM_TARGET_PASSWORD || process.env.NEXT_PUBLIC_DEFAULT_PASSWORD
-    if (active === null && !targetPassword) {
+    if (active === null && changeMode !== 'email' && !targetPassword) {
       throw new RiotAmError('VALIDATION_ERROR', 'Yeni şifre tanımlı değil: .env.local dosyasına NEXT_PUBLIC_DEFAULT_PASSWORD ekleyip paneli yeniden derleyin.')
     }
     const rawId = active !== null
@@ -611,8 +614,8 @@ export class OperationOrchestrator {
           password,
           mail: email,
           mailpass: mailPassword,
-          targetPassword: targetPassword ?? '',
-          notes: `ram:${op.id}`,
+          targetPassword: changeMode === 'email' ? password : (targetPassword ?? ''),
+          notes: `ram:${op.id}|mode=${changeMode}`,
         })
     const marker: OperationInflight = `agent:${rawId}`
     const settled = await this.transition(op.status === 'PENDING' ? op : op, account, 'AUTHENTICATION_REQUIRED', {
@@ -707,7 +710,12 @@ export class OperationOrchestrator {
       current = (await this.transition(current, account, 'AUTHENTICATION_REQUIRED', { patch: {}, event: null })).operation
     }
     if (current.status !== 'EMAIL_CHANGED') {
-      current = (await this.transition(current, account, 'EMAIL_CHANGED', { patch: { emailChangedAt: now, sessionVerifiedAt: now }, event: EVENT_MESSAGES.agentStocked })).operation
+      const doneEvent = modeOfKey(op.idempotencyKey) === 'password'
+        ? 'Agent girişi tamamlandı; yalnızca şifre değiştirildi.'
+        : modeOfKey(op.idempotencyKey) === 'email'
+          ? 'Agent girişi tamamlandı; yalnızca mail değiştirildi.'
+          : EVENT_MESSAGES.agentStocked
+      current = (await this.transition(current, account, 'EMAIL_CHANGED', { patch: { emailChangedAt: now, sessionVerifiedAt: now }, event: doneEvent })).operation
     }
     if (current.status !== 'PASSWORD_CHANGED') {
       current = (await this.transition(current, account, 'PASSWORD_CHANGED', { patch: { passwordChangedAt: now }, event: null })).operation

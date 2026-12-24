@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { CHANGE_MODES } from '../domain/change-mode'
 import {
   ACCOUNT_REVEAL_FIELDS,
   OPERATION_ACTIONS,
@@ -54,6 +55,7 @@ export const deleteAccountSchema = z.strictObject({ confirmUsername: z.string().
 export const accountRevealSchema = z.strictObject({ field: z.enum(ACCOUNT_REVEAL_FIELDS) }) satisfies z.ZodType<AccountRevealRequest>
 export const startOperationSchema = z.strictObject({
   idempotencyKey: z.string().min(8).max(128).regex(/^[A-Za-z0-9_-]+$/),
+  mode: z.enum(CHANGE_MODES).optional(),
 }) satisfies z.ZodType<StartOperationRequest>
 export const checkSessionSchema = z.strictObject({ userReportsVerification: z.boolean().optional() }) satisfies z.ZodType<CheckSessionRequest>
 export const approveSchema = z.strictObject({ confirmUsername: z.string().trim().min(1).max(64) }) satisfies z.ZodType<ApproveRequest>

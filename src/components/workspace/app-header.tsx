@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { Mail } from 'lucide-react'
 import Link from 'next/link'
 import { AppTabs } from '@/components/layout/app-tabs'
 import { VersionBadge } from '@/components/layout/version-badge'
@@ -24,6 +25,8 @@ function BankMark() {
   )
 }
 
+const FRANKLYMAIL_URL = process.env.NEXT_PUBLIC_FRANKLYMAIL_URL?.trim() || 'https://franklymail.com/app/mailboxes'
+
 /** Bütün ekranlarda aynı üst çubuk. `actions` ekranın ana işlemidir. */
 export function AppHeader({ actions, onHome }: { actions?: ReactNode; onHome?: () => void }) {
   return (
@@ -38,6 +41,10 @@ export function AppHeader({ actions, onHome }: { actions?: ReactNode; onHome?: (
         <div className="ws-header-end">
           <VersionBadge />
           <QuickSearch />
+          <a className="ghost-btn ws-fm-link" href={FRANKLYMAIL_URL} target="_blank" rel="noopener noreferrer"
+            title="FranklyMail panosu — mail kutuları" aria-label="FranklyMail panosunu aç (yeni sekme)">
+            <Mail size={14} aria-hidden="true" /> <span>FranklyMail</span>
+          </a>
           {actions}
         </div>
       </div>

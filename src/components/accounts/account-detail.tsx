@@ -8,11 +8,13 @@ import { RANKS, REGIONS } from '@/lib/constants'
 import { formatProfit, formatUsd } from '@/lib/account-view'
 import { isRamBusy } from '@/lib/ram-labels'
 import type { ContentApi } from '@/hooks/use-content'
+import type { ChangeMode } from '@/modules/riot-account-manager/domain/change-mode'
 import { ContentSection } from '@/components/content/content-section'
 import { MailCode } from '@/components/mail/mail-code'
 import { formatReadAt } from '@/lib/content-view'
 import { BombaAge, CopyAccountButton, Credentials, LoginFlagBadge, RamBadge, StatusActions, StatusBadge } from './account-parts'
 import { DeliverySection } from './delivery-section'
+import { ChangeHistory } from './change-history'
 import { RamHistory } from './ram-history'
 import { TagPicker } from './tag-editor'
 
@@ -27,7 +29,7 @@ interface AccountDetailProps {
   onStatus: (status: AccountStatus) => void
   onPatch: (patch: AccountPatch, message: string) => void
   onCreateTag: (name: string) => Promise<Tag | null>
-  onStartRam: () => void
+  onStartRam: (mode: ChangeMode) => void
   onDelete: () => void
 }
 
@@ -105,6 +107,8 @@ export function AccountDetail({ account, tags, ramStatus, content, onClose, onVi
         </section>
 
         <RamHistory accountId={account.id} busy={isRamBusy(ramStatus)} onStart={onStartRam} />
+
+        <ChangeHistory username={account.username} busy={isRamBusy(ramStatus)} />
 
         <section>
           <h3>Fiyat</h3>

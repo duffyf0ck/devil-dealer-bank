@@ -58,6 +58,11 @@ elle eklenir.
   eski `CPANEL_DOMAIN` davranışına düşülür. FranklyMail alan adlarının IMAP sunucusu `imap.franklymail.com`'dur.
 - 2FA kodu `current_email` + `current_email_password` ile IMAP üzerinden alınır; `totp_secret` varsa TOTP kullanılır.
   Gmail'de hesabın kendi mail şifresi reddedilirse `GMAIL_APP_PASSWORD` bir kez yedek olarak denenir.
+- **Değişiklik kapsamı** `raw_accounts.notes` içindeki `mode=password|email|both` ile gelir (yoksa `both`).
+  `password`: kutu açılmaz, yalnız şifre değişir. `email`: yalnız mail değişir, şifre hedefi yok sayılır
+  (`row.target_password` işlem sonunda gerçek şifreye eşitlenir). `both`: ikisi birden.
+- Tamamlanan satırın notlarına `|hist={"mode","old_email","new_email","email_changed","password_changed","at"}`
+  özeti yazılır; panel değişiklik geçmişini bundan okur. `notes` başındaki `ram:<opId>` korunur.
 - `step: login_done` = giriş doğrulandı.
 - Başarısız satır `attempts` artırılarak `pending`'e döner, 3'te `failed` (tarayıcı açılamazsa da). Satır
   `processing` durumunda kilitli kalmaz. Yanlış şifre (`reddedildi`) ve erişilemeyen/reddedilen posta

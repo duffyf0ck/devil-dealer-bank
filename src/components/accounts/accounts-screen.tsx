@@ -220,7 +220,7 @@ export function AccountsScreen() {
         <div className="ws-cards">
           {g.items.map(a => (
             <AccountCard key={a.id} account={a} active={panelAccount?.id === a.id} selected={selected.has(a.id)} ramStatus={ram[a.id]} content={summaries.get(a.id)} flag={flags[a.id]}
-              onOpen={openDetail} onViewContent={viewContent} onSelect={select} onStatus={changeStatus} onStartRam={id => void startRam(id)} />
+              onOpen={openDetail} onViewContent={viewContent} onSelect={select} onStatus={changeStatus} onStartRam={(id, mode) => void startRam(id, mode)} />
           ))}
         </div>
       </section>
@@ -295,7 +295,7 @@ export function AccountsScreen() {
               onClose={closePanel} onEdit={() => openPanel({ kind: 'edit', id: panelAccount.id })}
               onStatus={status => changeStatus(panelAccount, status)}
               onPatch={(patch, message) => void update([{ id: panelAccount.id, patch }], () => `${panelAccount.username}: ${message}`)}
-              onCreateTag={createTag} onStartRam={() => void startRam(panelAccount.id)} onDelete={() => deleteAccounts([panelAccount])} />
+              onCreateTag={createTag} onStartRam={mode => void startRam(panelAccount.id, mode)} onDelete={() => deleteAccounts([panelAccount])} />
           ) : null}
           {panel?.kind === 'create' || (panel?.kind === 'edit' && panelAccount) ? (
             <AccountForm key={panelAccount?.id ?? 'new'} account={panelAccount} suggestedCode={nextAccountCode(accounts)} tags={tags}

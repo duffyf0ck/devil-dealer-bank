@@ -55,3 +55,51 @@ describe('agent kuyruğuna devredilen yeni şifre', () => {
     })
   })
 })
+
+/** Seçilen değişiklik kapsamıyla kuyruğa devreder. */
+async function delegateMode(mode: 'password' | 'email' | 'both'): Promise<{ sent: EnqueueInput[]; operationId: string }> {
+  const sent: EnqueueInput[] = []
+  const queue: RawQueueRepository = {
+    enqueue: async input => { sent.push(input); return 'raw-1' },
+    findById: async () => null,
+    findActiveByUsername: async () => null,
+    cancel: async () => undefined,
+  }
+  const h = createHarness({ queue })
+  const ctx = h.ctx('user-a', { reauth: true })
+  const account = await h.app.accounts.add(ctx, {
+    riotUsername: 'PlayerOne', region: 'EU', currentEmail: 'owner@example.com', currentPassword: 'OldPass#2024', currentEmailPassword: 'MailPass#2024',
+  })
+  try {
+    const { operation } = await h.app.orchestrator.start(ctx, account.id, `idem-key-${mode}-1`, mode)
+    if (sent.length === 0) await h.app.orchestrator.perform(ctx, operation.id, 'auto-login')
+    return { sent, operationId: operation.id }
+  } catch (error) {
+    assert.equal(sent.length, 0, 'hata varsa kuyruğa satır yazılmamalı')
+    throw error
+  }
+}
+
+describe('değişiklik kapsamı kuyruğa taşınır', () => {
+  test('mail modu yeni şifre istemez; hedef şifre mevcut şifre kalır', async () => {
+    process.env.NEXT_PUBLIC_DEFAULT_PASSWORD = 'Genel#Test1'
+    const { sent } = await delegateMode('email')
+    assert.equal(sent.length, 1)
+    assert.equal(sent[0].targetPassword, 'OldPass#2024')
+    assert.match(String(sent[0].notes), /^ram:.+\|mode=email$/)
+  })
+
+  test('şifre modu hedef şifreyi taşır, notta mode=password yazar', async () => {
+    process.env.NEXT_PUBLIC_DEFAULT_PASSWORD = 'Genel#Test1'
+    const { sent } = await delegateMode('password')
+    assert.equal(sent[0].targetPassword, 'Genel#Test1')
+    assert.match(String(sent[0].notes), /^ram:.+\|mode=password$/)
+  })
+
+  test('varsayılan mod both olarak işaretlenir', async () => {
+    process.env.NEXT_PUBLIC_DEFAULT_PASSWORD = 'Genel#Test1'
+    const { sent } = await delegateMode('both')
+    assert.equal(sent[0].targetPassword, 'Genel#Test1')
+    assert.match(String(sent[0].notes), /^ram:.+\|mode=both$/)
+  })
+})
