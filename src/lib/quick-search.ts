@@ -62,6 +62,6 @@ export function quickSearch(search: string, accounts: Account[], contents: Reado
   return {
     accounts: hits.slice(0, MAX_ACCOUNTS).map(({ account, content, reason }) => ({ account, content, reason })),
     skins: query.length < 2 ? [] : [...owned].map(([name, count]) => ({ name, accounts: count })).sort((a, b) => b.accounts - a.accounts || a.name.localeCompare(b.name, 'en')).slice(0, MAX_SKINS),
-    pages: APP_TABS.filter(t => hasAll(t.label)),
+    pages: APP_TABS.filter(t => hasAll(`${t.label} ${t.also ?? ''}`)),
   }
 }

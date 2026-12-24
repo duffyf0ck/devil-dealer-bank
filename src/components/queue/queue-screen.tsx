@@ -52,7 +52,7 @@ function QueueRow({ row, onRetry, onDelete }: { row: RawAccount; onRetry: (row: 
       </div>
       <div className="q-result">
         {reason ? <><strong>{reasonLabel(reason)}</strong>{row.error_message ? <span className="ws-sub">{row.error_message}</span> : null}</>
-          : <span>{step ?? (row.status === 'pending' ? 'Agent sırası gelince işler' : 'Aşama bilgisi yok')}</span>}
+          : <span>{step ?? (row.status === 'pending' ? 'RAM Agent sırası gelince işler' : 'Aşama bilgisi yok')}</span>}
         {row.result_account_id ? <span className="ws-sub">Stok kartı {row.result_account_id}</span> : null}
       </div>
       <time className="q-date" dateTime={row.created_at}>{when(row.created_at)}</time>
@@ -149,7 +149,7 @@ export function QueueScreen() {
   else if (rows.length === 0 && error) {
     content = <StateBlock tone="error" title="Kuyruk yüklenemedi" actions={<button type="button" className="ghost-btn" onClick={() => void load()}>Tekrar dene</button>}>{error}</StateBlock>
   } else if (rows.length === 0) {
-    content = <StateBlock title="Kuyruk boş" actions={addButton}>Eklediğin hesaplar burada durumuna ve hata nedenine göre gruplanır. İşlemesi için agent&apos;ın açık olması gerekir.</StateBlock>
+    content = <StateBlock title="Kuyruk boş" actions={addButton}>Eklediğin hesaplar burada durumuna ve hata nedenine göre gruplanır. İşlemesi için RAM Agent&apos;ın açık olması gerekir.</StateBlock>
   } else if (visible.length === 0) {
     content = <StateBlock title="Eşleşen kayıt yok" actions={<button type="button" className="ghost-btn" onClick={clear}>Filtreleri temizle</button>}>Seçtiğin kategoriler ve arama birlikte hiçbir kayda uymuyor.</StateBlock>
   } else {
@@ -177,7 +177,7 @@ export function QueueScreen() {
     <>
       <AppHeader actions={addButton} />
       <main className="ws-main" data-panel={adding && wide ? '' : undefined}>
-        <h1 className="sr-only">Agent kuyruğu</h1>
+        <h1 className="sr-only">RAM Agent kuyruğu</h1>
         <SidePanel side="left" inline={roomy} open={roomy || catsOpen} label="Kategoriler" onClose={() => setCatsOpen(false)}>
           <CategorySidebar ready={ready} groups={sidebarGroups} onToggle={(key, value) => setFilters(f => toggleQueueFacet(f, key as QueueFacetKey, value))} />
           {roomy ? null : <button type="button" className="flame-btn ws-sheet-done" onClick={() => setCatsOpen(false)}>{visible.length} kaydı göster</button>}

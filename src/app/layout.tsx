@@ -5,6 +5,7 @@ import "./globals.css";
 import "./workspace.css";
 import "./content.css";
 import "./mail.css";
+import "./sales-agent.css";
 
 const geistMono = Geist_Mono({
   variable: "--font-mono",

@@ -4,7 +4,7 @@ import { cardDiffs, mergeDiffs, type ComparedCard } from '@/lib/content-view'
 import { getSupabase } from '@/lib/supabase-server'
 import { CatalogSource } from './catalog/catalog-source'
 import { ReadError } from './domain/errors'
-import type { ContentSummary } from './domain/types'
+import type { ContentSummary, LoginFlags } from './domain/types'
 import { findRiotClient, openRiotClient } from './riot/launcher'
 import { RiotLocalClient } from './riot/local-client'
 import { PlayerData, RIOT_HOSTS, type Hosts } from './riot/player-data'
@@ -119,6 +119,13 @@ export async function findMailCode(accountId: string, options: { since: number; 
   const { mailbox } = instance().mail
   const login = await mailLoginOf(mailbox)(accountId)
   return login ? mailbox.waitForCode(login, options) : { error: 'Kartta mail adresi ya da mail şifresi yok.' }
+}
+
+/** Kayıtlı içerikler ve giriş işaretleri. Riot Client izlemesini başlatmaz, yalnızca diskteki kaydı okur. */
+export async function getContentSnapshot(): Promise<{ summaries: ContentSummary[]; loginFlags: LoginFlags }> {
+  const { reader } = instance()
+  const summaries = await reader.summaries()
+  return { summaries, loginFlags: (await reader.state()).loginFlags }
 }
 
 /** İlk istekte izlemeyi başlatır; panel açıkken sürer. */

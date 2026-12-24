@@ -36,6 +36,7 @@ describe('hızlı arama', () => {
     assert.deepEqual(hits.map(h => h.account.id), ['3', '1'])
     assert.ok(pages.length > 3)
     assert.deepEqual(search('kuyrugu').pages.map(p => p.href), ['/kuyruk'])
+    assert.deepEqual(search('ram agent').pages.map(p => p.href), ['/kuyruk'])
   })
 })
 

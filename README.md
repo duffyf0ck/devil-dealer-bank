@@ -1,4 +1,4 @@
-# Devil Dealer Bank — v0.9.0
+# Devil Dealer Bank — v0.10.0
 
 Yerel, tek operatörlü Riot Games hesap stok paneli ve Riot Account Manager (RAM) arayüzü.
 Riot oturum açma, e-posta doğrulama kodu (2FA) ve hesap bilgisi güncelleme adımları ayrı bir
@@ -76,7 +76,7 @@ Panel: `GET /api/riot-accounts/health` → `agentMode: true`, `driver.name: "age
   işlem açılır → agent kuyruğuna `ram:<opId>` notuyla yazılır → agent girişi yapar → işlem `COMPLETED`.
 - **RAM arayüzü (`/riot-accounts`)**: hesap ekle → **İşlem başlat** → **Otomatik ilerle** (varsayılan açık) →
   aynı agent akışı. Hatalar işlem olaylarında Türkçe mesajla görünür.
-- **Agent kuyruğu (`/kuyruk`)**: **Kuyruğa ekle** → agent işler (giriş + mail/şifre güncelleme) → satır `done`.
+- **RAM Agent (`/kuyruk`)**: **Kuyruğa ekle** → agent işler (giriş + mail/şifre güncelleme) → satır `done`.
   Stok kartı açılmaz; aynı kullanıcı adından tek kart varsa satır ona bağlanır.
 
 ## Hesap içeriği
@@ -159,7 +159,11 @@ panel ondan çıkar ve sıradakinin bilgilerini giriş ekranına yazar; sonra gi
   Sağdaki **Hesap bilgileri** kutusunda kullanıcı adı, şifre, Riot ID ve mail tek tek ya da toplu kopyalanır.
 - **Mail (`/mail`)**: hangi kartın mail kutusuna girilebildiği. **Kutuları dene** hepsine bir kez girip nedenini yazar
   (şifre yanlış, sunucuya ulaşılamıyor, alan adının süresi dolmuş …); **Mail kodunu getir** Riot'un son 15 dakikada yolladığı kodu gösterir.
-- **Agent kuyruğu (`/kuyruk`)**: ham hesaplar durum, hata nedeni, mail ve güne göre süzülür ve gruplanır.
+- **RAM Agent (`/kuyruk`)**: ajanın kuyruğu; ham hesaplar durum, hata nedeni, mail ve güne göre süzülür ve gruplanır.
+- **Satış ajanı kaydı (`/satis-ajani`)**: satış ajanı burada değil, Devil Dealer projesinde (port 8000) çalışır; bu panelin kendi ajanı
+  yalnızca RAM Agent'tır. Sayfa, satış ajanının stokta yaptığı her değişikliği gösterir: ne, ne zaman, neden, hangi müşteri.
+  Her satırda **Geri al** var; kartı sonradan elle değiştirdiysen geri almaz ve nedenini yazar. Üstte ajanın önerebildiği stok sayısı durur.
+  Ajan yalnızca iki şey yapabilir: ödenmiş G2G siparişinde hesabı satıldı işaretlemek ve karta not eklemek. Fiyat, giriş bilgisi, ekleme ve silme ona kapalıdır.
 - **Riot Account Manager (`/riot-accounts`)**: RAM hesapları ve işlem akışı.
 
 ## Değişiklik kapsamı ve geçmiş

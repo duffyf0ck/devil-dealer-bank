@@ -1,0 +1,36 @@
+/* ── Satış ajanının değişiklik kaydı ── */
+.ag-list { container-type: inline-size; }
+.ag-list ol { list-style: none; margin: 0; padding: 0; }
+.ag-row { --ag: var(--text-dim); display: grid; grid-template-columns: 150px minmax(220px, 1.2fr) minmax(200px, 1.4fr) minmax(190px, auto); align-items: start; gap: 8px 24px; padding: 14px 16px; border-top: 1px solid var(--border); font-size: 13px; line-height: 1.5; }
+.ag-row:first-child { border-top: 0; }
+.ag-row[data-state="applied"] { --ag: #4ADE80; }
+.ag-row[data-state="failed"] { --ag: #FB7185; }
+.ag-row > * { min-width: 0; }
+.ag-who { display: grid; gap: 2px; }
+.ag-who a { font-weight: 600; color: var(--text); text-decoration: none; }
+.ag-who a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.ag-who time, .ag-state time { font-variant-numeric: tabular-nums; }
+.ag-what strong { font-weight: 600; color: var(--text); }
+.ag-what p { margin: 2px 0 0; color: var(--text-dim); overflow-wrap: anywhere; }
+.ag-what dl { margin: 4px 0 0; display: grid; gap: 2px; }
+.ag-what dl > div { display: flex; flex-wrap: wrap; gap: 0 12px; }
+.ag-what dt { flex: 0 0 100px; color: var(--mid-fg); }
+.ag-what dd { margin: 0; display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; color: var(--text-dim); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.ag-what dd b { font-weight: 600; color: var(--text); }
+.ag-row[data-state="undone"] .ag-what dl, .ag-row[data-state="undone"] .ag-what p { text-decoration: line-through; text-decoration-color: var(--mid-fg); }
+.ag-why { display: grid; gap: 2px; color: var(--text-dim); overflow-wrap: anywhere; }
+.ag-end { display: flex; align-items: center; justify-content: flex-end; gap: 8px 14px; }
+.ag-state { display: grid; justify-items: end; font-weight: 500; color: var(--ag); }
+.ag-end .ghost-btn { height: 34px; padding: 0 12px; color: var(--text); border-color: var(--dim-fg); white-space: nowrap; }
+@container (max-width: 919px) {
+  .ag-row { grid-template-columns: 150px minmax(0, 1fr); }
+  .ag-why { grid-column: 2; }
+  .ag-end { grid-column: 2; justify-content: flex-start; }
+  .ag-state { justify-items: start; }
+}
+@container (max-width: 519px) {
+  .ag-row { grid-template-columns: minmax(0, 1fr); }
+  .ag-why, .ag-end { grid-column: 1; }
+  .ag-who { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; }
+}
+@media (pointer: coarse) { .ag-end .ghost-btn { height: 44px; } .ag-who a { min-height: 32px; display: inline-flex; align-items: center; } }

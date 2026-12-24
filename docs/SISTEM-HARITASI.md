@@ -1,11 +1,11 @@
-# Sistem Haritası — v0.9.0
+# Sistem Haritası — v0.10.0
 
 Bu sistem iki ayrı süreçten oluşur ve ortak veri katmanı Supabase'dir:
 
 | Süreç | Sorumluluk | Konum |
 |---|---|---|
-| Panel (Next.js, port 3000) | Banka stok defteri (`/`: kategoriler, hesap listesi, satış), agent kuyruğu (`/kuyruk`) ve RAM arayüzü (`/riot-accounts`) (hesap ekleme, işlem akışı, adım takibi, reveal). Açık Riot Client'tan hesap içeriğini okur; Riot'a giriş yapmaz. | `src/` |
-| Agent (Node.js) | Kuyruk yönetimi, Riot oturum açma, captcha işleme, 2FA kodu okuma, mail/şifre güncelleme | `agent/` |
+| Panel (Next.js, port 3000) | Banka stok defteri (`/`: kategoriler, hesap listesi, satış), RAM Agent kuyruğu (`/kuyruk`) ve RAM arayüzü (`/riot-accounts`) (hesap ekleme, işlem akışı, adım takibi, reveal). Açık Riot Client'tan hesap içeriğini okur; Riot'a giriş yapmaz. | `src/` |
+| RAM Agent (Node.js) | Kuyruk yönetimi, Riot oturum açma, captcha işleme, 2FA kodu okuma, mail/şifre güncelleme | `agent/` |
 
 Ortak tablo: `raw_accounts` (kuyruk) ve RAM tabloları (`riot_accounts`, `riot_operations`, `riot_operation_events`).
 Panel ile agent arasında doğrudan HTTP bağlantısı yoktur; panel `agent/` dosyalarını import etmez.
@@ -76,6 +76,19 @@ Hesapları düzenleme (sunucu gerektirmez, `src/lib/` içinde saf işlevler): `n
 
 Geliştirmede gerçek hesap gerekmez: `tests/support/fake-riot.ts` sahte istemci ve sunucudur. `next dev`,
 `CONTENT_PREVIEW_URL=http://127.0.0.1:<port>` ve `CONTENT_DATA_DIR` ile ona bağlanır (yayın derlemesinde yok sayılır).
+
+## Satış ajanı kapısı
+
+Konum `src/modules/sales-agent/`. Tek satış ajanı vardır ve ayrı bir projede çalışır (devildealer, port 8000); stokla yalnızca bu kapıdan konuşur. Bu depodaki `agent/` ise RAM Agent'tır; ikisinin birbiriyle bağı yoktur.
+
+| Parça | Görev |
+|---|---|
+| `domain.ts` | Ajanın gördüğü alanlar (kullanıcı adı, şifre, mail ve kart notu sorguya bile girmez), değişikliğin ve geri almanın planı |
+| `change-log.ts` | `data/sales-agent/changes.jsonl`: yalnızca sonuna eklenen günlük (git dışında) |
+| `service.ts` | Önce günlüğe, sonra karta yazar; kart bu arada değiştiyse (`updated_at`) yazmaz. Geri alma, kullanıcının sonraki değişikliğini ezmez |
+
+API: `GET /api/sales-agent/stock`, `GET|POST /api/sales-agent/changes` (yalnızca `sold` ve `note`), `DELETE /api/sales-agent/changes/:id` (geri al).
+Arayüz: `src/components/sales-agent/`, `src/hooks/use-agent-log.ts`, `src/lib/agent-log-view.ts`. Denemede günlük klasörü `SALES_AGENT_DATA_DIR` ile değişir.
 
 ## Agent bileşenleri
 
