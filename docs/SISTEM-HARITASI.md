@@ -27,8 +27,12 @@ Panel ile agent arasında doğrudan HTTP bağlantısı yoktur; panel `agent/` do
    (`claim_raw_account()` RPC).
 3. Giriş: kullanıcı adı + şifre → hCaptcha (çözüm anahtarı varsa otomatik, yoksa operatör) →
    gerekiyorsa e-posta 2FA kodu (IMAP) → oturum `/api/account/v1/user` yanıtıyla doğrulanır.
-4. Giriş sonrası: `agent/lib/account-update.js` mail/şifre güncellemesini uygular. Riot hesap sayfası tek
-   sayfadır; şifre formu `#riot-account` bölümündedir.
+4. Giriş sonrası: `agent/lib/franklymail.js` Riot kullanıcı adıyla FranklyMail'de kutu açar
+   (`<kullanici>@vinegarr.shop`), şifresini üretir ve satıra (`new_email`, `new_email_password`) yazar;
+   kutu zaten varsa şifresini yeniler. `agent/lib/account-update.js` Riot hesap sayfasında mail/şifre
+   değişimini uygular; Riot'un mail doğrulama kodu yeni kutudan IMAP ile (`imap.franklymail.com`) okunur.
+   Riot sayfası tek sayfadır; şifre formu `#riot-account` bölümündedir. Satır `done` olunca aynı kullanıcı
+   adından tek stok kartı varsa kartın `email`, `email_password`, `password` alanları da güncellenir.
 5. Satır `done` olur → panel `syncAgentOperation` ile işlemi `COMPLETED` durumuna getirir (2,5 sn'lik
    `raw_accounts` yoklaması).
 6. **RAM ile banka stok kartları ayrı kategorilerdir**: agent hiçbir kuyruk satırında `accounts` tablosuna
@@ -107,7 +111,7 @@ tarayıcıda açar ve agent kuyruk döngüsünü aynı terminalde çalıştırı
 
 ## Doğrulama
 
-- Panel kontrolleri: `npm run typecheck`, `npm run lint`, `npm test` (388 test), `npm run build`.
+- Panel kontrolleri: `npm run typecheck`, `npm run lint`, `npm test` (393 test), `npm run build`.
 - Agent sağlığı: `agent/data/.heartbeat` dosyasının yaşı 20 sn'den küçük olmalıdır; panel `ram-bridge`
   bu kalp atışına bakar.
 - API sağlığı: `GET /api/riot-accounts/health` → `agentMode: true`, `driver.name: "agent"`.

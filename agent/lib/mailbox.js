@@ -28,7 +28,9 @@ const PROVIDERS = {
   'gmx.net': [['imap.gmx.net', 993]],
   'web.de': [['imap.web.de', 993]],
   'zoho.com': [['imap.zoho.com', 993]],
-  'aol.com': [['imap.aol.com', 993]]
+  'aol.com': [['imap.aol.com', 993]],
+  // FranklyMail barindirilan alan adlari IMAP'te imap.franklymail.com uzerinden acilir.
+  'vinegarr.shop': [['imap.franklymail.com', 993]]
 }
 
 function cacheRead() { try { return JSON.parse(fs.readFileSync(CACHE, 'utf8')) } catch (e) { return {} } }
@@ -56,6 +58,9 @@ async function candidates(email) {
 
   const prov = providerHosts(domain)
   if (prov) for (const [h, p] of prov) push(h, p)
+
+  const fmDomain = String(process.env.FRANKLYMAIL_DOMAIN || '').toLowerCase()
+  if (fmDomain && domain === fmDomain) push(process.env.MAIL_IMAP_HOST || 'imap.franklymail.com', 993)
 
   if (process.env.CPANEL_DOMAIN && domain === process.env.CPANEL_DOMAIN.toLowerCase()) {
     push(process.env.CPANEL_IMAP_HOST || 'mail.' + domain, 993)
@@ -169,6 +174,17 @@ async function boxesToScan(client) {
   return out
 }
 
+// Riot dogrulama baglantisi cogunlukla HTML href'inde (quoted-printable: =3D, yumusak satir sonu =) durur;
+// normalize() etiketleri silmeden once ham kaynaktan cikarilir.
+function extractRiotLink(raw) {
+  const s = String(raw || '')
+    .replace(/=\r?\n/g, '')
+    .replace(/=3D/gi, '=')
+    .replace(/&amp;/gi, '&')
+  const m = s.match(/https:\/\/(?:[a-z0-9-]+\.)?account\.riotgames\.com\/[^\s"'<>\\]+/i)
+  return m ? m[0] : null
+}
+
 function normalize(raw) {
   let t = String(raw).replace(/=\r?\n/g, '')
   t = t.replace(/<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' ')
@@ -185,7 +201,7 @@ function normalize(raw) {
   return t
 }
 
-async function scanBox(client, box, sinceDate) {
+async function scanBox(client, box, sinceDate, wantLink) {
   let lock
   try {
     lock = await client.getMailboxLock(box)
@@ -199,15 +215,19 @@ async function scanBox(client, box, sinceDate) {
       if (when && when < sinceDate.getTime() - 180000) continue
       const from = ((msg && msg.envelope && msg.envelope.from) || []).map((a) => (a.address || '').toLowerCase()).join(',')
       const subj = String((msg && msg.envelope && msg.envelope.subject) || '')
-      const body = normalize((msg && msg.source && msg.source.toString('utf8')) || '')
+      const rawSrc = (msg && msg.source && msg.source.toString('utf8')) || ''
+      const body = normalize(rawSrc)
       const hay = (from + ' ' + subj + ' ' + body).toLowerCase()
       if (hay.indexOf('riot') === -1) continue
       const txt = subj + '\n' + body
+      const linkUrl = extractRiotLink(rawSrc)
+      const link = linkUrl ? [linkUrl] : null
+      // Onay maili hem 6 haneli kodu hem baglantiyi icerir; wantLink ise baglanti tercih edilir.
+      if (wantLink && link) return { link: link[0], box }
       for (const re of [/verification code[^\d]{0,60}(\d{6})/i, /code[^\d]{0,20}(\d{6})/i, /(?:^|[^\d])(\d{6})(?![\d])/]) {
         const m = txt.match(re)
         if (m) return { code: m[1], box, subj }
       }
-      const link = txt.match(/https:\/\/account\.riotgames\.com\/[^\s"'<>]+/i)
       if (link) return { link: link[0], box }
     }
   } finally {
@@ -258,7 +278,7 @@ async function waitForRiot(email, password, opts) {
       }
       try {
         for (const box of boxes) {
-          const hit = await scanBox(client, box, sinceDate)
+          const hit = await scanBox(client, box, sinceDate, o.wantLink)
           if (hit) {
             if (hit.code) { console.log('    [imap] kod bulundu: ' + hit.box + ' | ' + String(hit.subj || '').replace(/\d{4,8}/g, '******').slice(0, 60)); return hit.code }
             if (hit.link) return { type: 'link', url: hit.link }

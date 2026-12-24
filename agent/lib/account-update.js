@@ -61,7 +61,7 @@ async function backToSignedIn(page, it, label) {
   await page.goto('https://account.riotgames.com/', { waitUntil: 'domcontentloaded' }).catch(() => {})
   await human.idle(page, 1500, 2500)
   const { loginWithRetry } = require('../riot-login')
-  await loginWithRetry(page, { user: it.username, pass: it.password }).catch(() => {})
+  await loginWithRetry(page, { user: it.username, pass: it.password, mail: it.mail, mailpass: it.mailpass }).catch(() => {})
   return !/stay signed in|can't sign in/i.test(await page.locator('body').innerText().catch(() => ''))
 }
 
@@ -80,53 +80,63 @@ async function openTab(page, selectors, label, it) {
   return false
 }
 
+const EMAIL_INPUT = '[data-testid="personal-information-card__emailAddress"]'
+const EMAIL_SAVE = '[data-testid="personal-information-card__saveChanges-btn"]'
+
+/** Hesap yonetim sayfasinda oturum acik mi; degilse giris yapar. */
+async function ensureAccountPage(page, it, label) {
+  if (/account\.riotgames\.com/.test(page.url())) {
+    const t = await page.locator('body').innerText().catch(() => '')
+    if (!/stay signed in|can't sign in/i.test(t || '')) return true
+  }
+  await page.goto('https://account.riotgames.com/', { waitUntil: 'domcontentloaded' }).catch(() => {})
+  await human.idle(page, 1200, 2200)
+  if (await backToSignedIn(page, it, label)) return true
+  await page.goto('https://account.riotgames.com/', { waitUntil: 'domcontentloaded' }).catch(() => {})
+  await human.idle(page, 1200, 2200)
+  return /account\.riotgames\.com/.test(page.url())
+}
+
+// Riot hesap sayfasi tek sayfa: "Personal Information" kartindaki e-posta alani maskeli gelir.
+// Doldurup "SAVE AND VERIFY" tiklanir; Riot yeni adrese dogrulama maili (kod + baglanti) yollar.
 async function changeEmail(page, it, label) {
   LOG(label, 'mail degistirme basladi ->', it.new_email)
-  // Mevcut adres girilmis olmali: Riot once gecerli adresi ister, sonra yeniyi.
-  if (it.mail) {
-    await fillAny(page, [
-      'input[name*="current" i][name*="email" i]',
-      'input[name*="existing" i][name*="email" i]',
-      'input[type="password"][name*="password" i]'
-    ], it.mail).catch(() => {})
+  if (!(await ensureAccountPage(page, it, label))) throw new Error('hesap sayfasina ulasilamadi')
+  const anchor = page.locator('a[href="#personal-information"]').first()
+  if (await anchor.isVisible().catch(() => false)) await anchor.click().catch(() => {})
+  await human.idle(page, 500, 1000)
+
+  const fieldSels = [
+    EMAIL_INPUT,
+    'input[name*="current" i][name*="email" i]', 'input[name*="email" i]',
+    'input[type="email"]', 'input[id*="email" i]', 'input[autocomplete="email"]'
+  ]
+  let loc = null
+  for (const sel of fieldSels) {
+    const l = page.locator(sel).first()
+    if (await l.isVisible().catch(() => false)) { loc = l; break }
   }
-  if (!(await openTab(page, ['text=/personal information/i', 'a:has-text("PERSONAL INFORMATION")', 'a:has-text("Personal Information")'], label, it))) {
-    throw new Error('kisisel bilgiler sekmesi bulunamadi')
+  if (!loc) throw new Error('mail alani bulunamadi')
+
+  await loc.click().catch(() => {})
+  await human.idle(page, 250, 600)
+  await page.keyboard.press('Control+A').catch(() => {})
+  await page.keyboard.press('Backspace').catch(() => {})
+  await human.type(loc, it.new_email)
+  await human.idle(page, 500, 1000)
+  const typed = String(await loc.inputValue().catch(() => '')).trim().toLowerCase()
+  if (typed !== String(it.new_email || '').trim().toLowerCase()) throw new Error('mail alani doldurulamadi')
+
+  const saveSels = [EMAIL_SAVE, 'button:has-text("SAVE AND VERIFY")', 'button:has-text("Save and verify")', 'button:has-text("SAVE")']
+  if (!(await clickAny(page, saveSels, 12000))) throw new Error('kaydet/dogrula butonu bulunamadi')
+
+  const seen = await waitText(page, /email sent to|verification (email )?sent|invalid email|already in use|isn't valid|enter a valid/i, 25000)
+  const txt = seen || (await page.locator('body').innerText().catch(() => ''))
+  if (!/email sent to|verification (email )?sent/i.test(txt || '')) {
+    if (/invalid|already in use|isn't valid|enter a valid/i.test(txt || '')) throw new Error('mail adresi reddedildi')
+    throw new Error('mail dogrulama maili gonderilmedi')
   }
-  await human.idle(page, 700, 1400)
-
-  const ok = await fillAny(page, [
-    'input[name*="email" i]',
-    'input[type="email"]',
-    'input[id*="email" i]',
-    'input[autocomplete="email"]'
-  ], it.new_email)
-  if (!ok) throw new Error('mail alani bulunamadi')
-
-  await human.idle(page)
-  if (!(await clickAny(page, ['button:has-text("SAVE AND VERIFY")', 'button:has-text("Save and verify")', 'button:has-text("SAVE")']))) {
-    throw new Error('kaydet/dogrula butonu bulunamadi')
-  }
-  LOG(label, 'mail kaydedildi, kod bekleniyor')
-
-  const code = await mailbox.waitForRiot(it.new_email, it.new_email_password, { since: Date.now() - 300000, timeoutMs: 300000 })
-  if (!code || typeof code !== 'string') throw new Error('mail dogrulama kodu alinamadi')
-
-  await human.idle(page, 800, 1500)
-  const segs = page.locator('input[maxlength="1"]:visible')
-  if ((await segs.count().catch(() => 0)) >= 4) {
-    await segs.first().click().catch(() => {})
-    await page.keyboard.type(code, { delay: 90 })
-  } else if (!(await fillAny(page, ['input[name*="code" i]', 'input[autocomplete="one-time-code"]', 'input[maxlength="6"]'], code))) {
-    throw new Error('kod alani bulunamadi')
-  }
-  await human.idle(page, 400, 900)
-  await clickAny(page, ['button:has-text("VERIFY")', 'button:has-text("Verify")', 'button[type="submit"]'], 8000)
-  await human.idle(page, 1500, 2500)
-
-  const t = await page.locator('body').innerText().catch(() => '')
-  if (/invalid|expired|gecersiz|incorrect/i.test(t)) throw new Error('mail kodu reddedildi')
-  LOG(label, 'mail degistirildi')
+  LOG(label, 'mail kaydedildi, dogrulama maili bekleniyor')
 }
 
 /**
@@ -134,10 +144,14 @@ async function changeEmail(page, it, label) {
  * Alanlarin name/id'si yok -> bolum icindeki type=password sirasi: mevcut, yeni, onay.
  */
 function passwordFields(page) {
-  const sec = page.locator('#riot-account')
+  const card = page.locator('[data-testid="password-card"]')
   return {
-    sec,
-    pw: sec.locator('input[type="password"]'),
+    sec: card,
+    pw: card.locator('input[type="password"]'),
+    cur: card.locator('[data-testid="password-card__currentPassword"]'),
+    np: card.locator('[data-testid="password-card__newPassword"]'),
+    cf: card.locator('[data-testid="password-card__confirmNewPassword"]'),
+    save: '[data-testid="password-card__submit-btn"]',
   }
 }
 
@@ -148,10 +162,13 @@ async function changePassword(page, it, label) {
   }
   await human.idle(page, 700, 1400)
 
-  const { sec, pw } = passwordFields(page)
+  const fields = passwordFields(page)
+  const { sec, pw } = fields
   const hasSec = (await sec.count().catch(() => 0)) > 0
   let cur = null, np = null, cf = null
-  if (hasSec && (await pw.count().catch(() => 0)) >= 3) {
+  if (await fields.cur.isVisible().catch(() => false)) {
+    cur = fields.cur; np = fields.np; cf = fields.cf
+  } else if (hasSec && (await pw.count().catch(() => 0)) >= 3) {
     cur = pw.nth(0); np = pw.nth(1); cf = pw.nth(2)
   }
   if (!cur || !(await cur.isVisible().catch(() => false))) {
@@ -175,9 +192,13 @@ async function changePassword(page, it, label) {
     await human.idle(page)
   }
 
-  const saveSels = hasSec
-    ? ['#riot-account button:has-text("SAVE CHANGES")', '#riot-account button:has-text("Save changes")', '#riot-account button[type="submit"]']
-    : ['button:has-text("SAVE CHANGES")', 'button:has-text("Save changes")', 'button:has-text("SAVE")']
+  const saveSels = [
+    fields.save,
+    '#riot-account button:has-text("SAVE CHANGES")',
+    '[data-testid="password-card"] button:has-text("SAVE CHANGES")',
+    '[data-testid="password-card"] button[type="submit"]',
+    'button:has-text("SAVE CHANGES")', 'button:has-text("Save changes")', 'button:has-text("SAVE")'
+  ]
   if (!(await clickAny(page, saveSels))) {
     throw new Error('sifre kaydet butonu bulunamadi')
   }
@@ -192,18 +213,38 @@ async function changePassword(page, it, label) {
   LOG(label, 'sifre degistirildi')
 }
 
+// Yeni adrese gelen dogrulama mailindeki baglanti acilir. Baglanti, oturumlu tarayicida acilirsa
+// Riot farkli bir ekran gosterebildigi icin temiz (cerezsiz) bir tarayicida acilir.
 async function confirmFromMail(ctx, it, label) {
-  LOG(label, 'mail onayi kontrol ediliyor')
-  const got = await mailbox.waitForRiot(it.new_email, it.new_email_password, { since: Date.now() - 900000, timeoutMs: 240000, wantLink: true })
+  LOG(label, 'mail onayi bekleniyor')
+  const got = await mailbox.waitForRiot(it.new_email, it.new_email_password, { since: Date.now() - 180000, timeoutMs: 240000, wantLink: true })
   const url = got && typeof got === 'object' && got.url ? got.url : null
-  if (!url) { LOG(label, 'onay linki yok, atlandi'); return false }
-  const p = await ctx.newPage()
-  await p.goto(url, { waitUntil: 'domcontentloaded' }).catch(() => {})
-  await human.idle(p, 1200, 2000)
-  const t = await p.locator('body').innerText().catch(() => '')
-  await p.close().catch(() => {})
-  LOG(label, 'mail onayi:', /confirm|verified|onay/i.test(t) ? 'tamam' : 'belirsiz')
-  return true
+  if (!url) throw new Error('mail onay linki alinamadi')
+
+  let pw
+  try { pw = require('patchright') } catch (e) { pw = require('playwright') }
+  const channel = String(process.env.BROWSER_CHANNEL || 'chrome').trim()
+  let browser = null
+  try {
+    browser = await pw.chromium.launch({ headless: true, ...(channel && channel !== 'chromium' ? { channel } : {}) })
+      .catch(() => pw.chromium.launch({ headless: true }))
+    const p = await browser.newPage()
+    await p.goto(url, { waitUntil: 'domcontentloaded' }).catch(() => {})
+    let t = ''
+    const end = Date.now() + 30000
+    while (Date.now() < end) {
+      t = await p.locator('body').innerText().catch(() => '')
+      if (/successfully verified|verified your email|all set/i.test(t)) break
+      if (/expired|invalid|already been used|something went wrong/i.test(t)) break
+      await p.waitForTimeout(700)
+    }
+    const ok = /successfully verified|verified your email|all set/i.test(t)
+    if (!ok) throw new Error('mail onayi reddedildi: ' + String(t).replace(/\s+/g, ' ').slice(0, 180))
+    LOG(label, 'mail onayi tamam')
+    return true
+  } finally {
+    if (browser) await browser.close().catch(() => {})
+  }
 }
 
 /** Sekme/alan bulunamazsa sayfayi tazeleyip bir kez daha dener (oturum acikken sayfa farkli acilabiliyor). */

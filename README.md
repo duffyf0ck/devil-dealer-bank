@@ -21,7 +21,7 @@ Panel (Next.js :3000)        Supabase                 Agent (node)
 
 - **Panel** stok kartlarını, RAM işlem akışını ve kuyruğu gösterir/yazar. Riot'a giriş yapmaz; yalnızca bu
   bilgisayardaki Riot Client'ta operatörün açtığı hesabın içeriğini okur (aşağıda "Hesap içeriği").
-- **Agent** `raw_accounts` kuyruğunu dinler: giriş → hCaptcha → 2FA (IMAP) → mail/şifre değişimi.
+- **Agent** `raw_accounts` kuyruğunu dinler: giriş → hCaptcha → 2FA (IMAP) → FranklyMail'de yeni kutu → mail/şifre değişimi.
   **Stok kartı açmaz**: RAM hesapları ile banka stok kartları ayrı kategorilerdir; stok kartı
   istenirse panelden `+ Yeni hesap` ile elle eklenir.
 - Ayrıntılı harita: [`docs/SISTEM-HARITASI.md`](docs/SISTEM-HARITASI.md) · Agent kuralları: [`agent/CLAUDE.md`](agent/CLAUDE.md)
@@ -40,7 +40,7 @@ Ortam dosyaları (git'e girmez):
 
 ```bash
 cp .env.example .env.local          # Supabase URL/anahtarları, RIOT_AM_ENCRYPTION_KEY, RIOT_AM_AGENT_MODE=true
-cp agent/.env.example agent/.env    # SUPABASE_URL/KEY (service key), captcha anahtarları (opsiyonel), GMAIL_APP_PASSWORD
+cp agent/.env.example agent/.env    # SUPABASE_URL/KEY (service key), FRANKLYMAIL_API_KEY, captcha anahtarları (opsiyonel)
 ```
 
 Varsayılan yeni şifre kaynak kodda tutulmaz: panel için `.env.local` içinde `NEXT_PUBLIC_DEFAULT_PASSWORD`, kuyruk araçları için
@@ -162,6 +162,26 @@ panel ondan çıkar ve sıradakinin bilgilerini giriş ekranına yazar; sonra gi
 - **Agent kuyruğu (`/kuyruk`)**: ham hesaplar durum, hata nedeni, mail ve güne göre süzülür ve gruplanır.
 - **Riot Account Manager (`/riot-accounts`)**: RAM hesapları ve işlem akışı.
 
+## FranklyMail (yeni mail adresleri)
+
+Agent, Riot girişinden sonra mail değiştirecekse yeni adresi FranklyMail yönetim API'siyle kendisi açar:
+Riot kullanıcı adı = kutu adı (`ahmet123@vinegarr.shop`), güçlü bir şifre üretilir, satırın `new_email` /
+`new_email_password` alanlarına yazılır ve Riot'un mail doğrulama kodu bu kutudan IMAP ile okunur
+(`imap.franklymail.com`). Kutu zaten varsa şifresi yenilenir. İşlem bitince aynı kullanıcı adından tek stok kartı
+varsa kartın `email`, `email_password`, `password` alanları güncellenir.
+
+| Ayar (agent/.env) | Açıklama |
+|---|---|
+| `FRANKLYMAIL_API_KEY` | FranklyMail → Settings → API keys → *New management key* (`fmk_…`) |
+| `FRANKLYMAIL_DOMAIN` | Kutu alan adı (ör. `vinegarr.shop`) |
+| `FRANKLYMAIL_DOMAIN_ID` | İsteğe bağlı; yoksa `/domains` yanıtından bulunur |
+| `FRANKLYMAIL_BASE_URL` | Varsayılan `https://franklymail.com/api` |
+| `MAIL_IMAP_HOST` | Varsayılan `imap.franklymail.com` |
+
+Panelin RAM modülü de aynı hizmeti `RIOT_AM_EMAIL_PROVIDER=franklymail`, `RIOT_AM_EMAIL_BASE_URL`,
+`RIOT_AM_EMAIL_API_KEY`, `RIOT_AM_EMAIL_DOMAIN` ile kullanır (`src/modules/riot-account-manager/providers/email/franklymail.provider.ts`);
+sağlık ucu `GET /api/riot-accounts/health` sağlayıcının gerçek yanıtını gösterir.
+
 ## Giriş kodu için mail hizmeti
 
 Riot'un giriş kodunu panel kendisi okur (`src/modules/account-content/mail/`). Hizmet `.env.local` içindeki `MAIL_SOURCE`
@@ -190,7 +210,7 @@ Kod arama, bekleme, işaretleme, `/mail` ekranı ve sıra değişmez; hepsi bu s
   AOL), diğerlerini alan adıyla (ör. `vinegarr.com`) ve hesap sayısıyla listeler.
 - Agent, 2FA kodunu hesabın **mail adresi + mail şifresiyle** ilgili servisin IMAP sunucusundan okur
   (Gmail `imap.gmail.com`, Hotmail/Outlook `outlook.office365.com`, Yahoo `imap.mail.yahoo.com`, ...).
-  Bilinmeyen domainde MX kaydı denenir.
+  Bilinmeyen domainde MX kaydı denenir; FranklyMail alan adları (`vinegarr.shop`) doğrudan `imap.franklymail.com` kullanır.
 - Gmail'de hesabın kendi mail şifresi reddedilirse `agent/.env` içindeki `GMAIL_APP_PASSWORD` bir kez
   yedek olarak denenir. Şifre reddi veya erişilemeyen posta sunucusu ~1 dk içinde net hatayla döner.
 

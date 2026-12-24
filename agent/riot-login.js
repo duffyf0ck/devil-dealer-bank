@@ -397,6 +397,53 @@ async function failRow(row, e) {
   }).catch(() => {})
 }
 
+// Yeni mail adresini hazirlar: FranklyMail'de Riot kullanici adiyla kutu acar, sifresini uretir
+// ve satira yazar (new_email + new_email_password). Ayarlar yoksa eski CPANEL_DOMAIN davranisina duser.
+async function prepareMailboxTarget(row, db) {
+  const fm = require('./lib/franklymail')
+  const { generatePassword } = require('./lib/util')
+  const fmDom = fm.domain()
+
+  // Riot e-postasi zaten FranklyMail alan adindaysa mevcut kutu ve sifresi kullanilir.
+  if (!row.new_email && fmDom && row.current_email &&
+      String(row.current_email).toLowerCase().endsWith('@' + fmDom) && row.current_email_password) {
+    row.new_email = row.current_email
+    row.new_email_password = row.current_email_password
+    log('yeni mail = mevcut kutu:', row.new_email)
+    return
+  }
+
+  if (!row.new_email) {
+    if (fm.configured()) {
+      const pass = row.new_email_password || generatePassword('Vgr_')
+      const box = await fm.ensureMailbox(row.username, pass)
+      row.new_email = box.email
+      row.new_email_password = box.password
+      await db.patch(row.id, { new_email: row.new_email, new_email_password: row.new_email_password }).catch(() => {})
+      log('FranklyMail kutu ' + (box.created ? 'olusturuldu:' : 'hazirlandi:'), row.new_email)
+      return
+    }
+    const dom = process.env.CPANEL_DOMAIN || ''
+    if (!dom) { log('UYARI: FranklyMail/CPANEL_DOMAIN yok, mail degisimi atlanacak (yalnizca sifre)'); return }
+    row.new_email = row.username + '@' + dom
+    await db.patch(row.id, { new_email: row.new_email }).catch(() => {})
+  }
+
+  if (!row.new_email_password) {
+    const emailDomain = String(row.new_email).split('@')[1]?.toLowerCase() || ''
+    const local = String(row.new_email).split('@')[0] || row.username
+    if (fm.configured() && fmDom && emailDomain === fmDom) {
+      const box = await fm.ensureMailbox(local, generatePassword('Vgr_'))
+      row.new_email_password = box.password
+      await db.patch(row.id, { new_email_password: row.new_email_password }).catch(() => {})
+      log('FranklyMail kutu sifresi olusturuldu:', row.new_email)
+    } else if (process.env.NEW_MAIL_PASSWORD) {
+      row.new_email_password = process.env.NEW_MAIL_PASSWORD
+      await db.patch(row.id, { new_email_password: row.new_email_password }).catch(() => {})
+    }
+  }
+}
+
 // Claim sonrasi blok: openSession -> login -> step=login_done -> readRun snapshot -> basari/hata -> ctx.close.
 // row null ise (dogrudan --user ile giris) kuyruga dokunulmaz.
 // Basarili giris + snapshot sonrasi: mail/sifre degisimi uygulanir; satir done olur, stok karti acilmaz.
@@ -404,17 +451,8 @@ async function finishRow(row, ctx, page) {
   const db = require('./lib/db')
   const { updateAccount } = require('./lib/account-update')
 
-  // Eksik hedef bilgileri .env'den tamamla ve satira yaz (panel de gorsun).
-  const dom = process.env.CPANEL_DOMAIN || ''
-  if (!dom) log('UYARI: CPANEL_DOMAIN bos, mail degisimi atlanacak (yalnizca sifre)')
-  if (!row.new_email && dom) {
-    row.new_email = row.username + '@' + dom
-    await db.patch(row.id, { new_email: row.new_email }).catch(() => {})
-  }
-  if (!row.new_email_password && process.env.NEW_MAIL_PASSWORD) {
-    row.new_email_password = process.env.NEW_MAIL_PASSWORD
-    await db.patch(row.id, { new_email_password: row.new_email_password }).catch(() => {})
-  }
+  // Yeni mail adresi yoksa FranklyMail'de olustur (Riot kullanici adiyla).
+  await prepareMailboxTarget(row, db)
   if (!row.target_password && process.env.DEFAULT_TARGET_PASSWORD) {
     row.target_password = process.env.DEFAULT_TARGET_PASSWORD
     await db.patch(row.id, { target_password: row.target_password }).catch(() => {})
@@ -429,9 +467,11 @@ async function finishRow(row, ctx, page) {
     target_password: row.target_password,
   }
   let changed = false
+  let updateError = null
   try {
     changed = await updateAccount(ctx, page, item, row.username).catch((e) => {
       log('GUNCELLEME HATA:', e.message)
+      updateError = e.message
       return false
     })
     if (changed) {
@@ -441,19 +481,47 @@ async function finishRow(row, ctx, page) {
     }
   } catch (e) {
     log('GUNCELLEME HATA:', e.message)
+    updateError = e.message
   }
 
-  // RAM ile Hesaplar AYRI kategoridir: agent giris yapar, mail/sifre gunceller; stok karti ACMAZ.
-  // Kart istenirse panelden "+ YENI HESAP" ile elle eklenir. Ayni kullanici adindan bir kart
-  // zaten varsa satir ona baglanir (panelde #VAL-xxxx gorunur), yoksa baglanti bos kalir.
+  // Guncelleme yarim kaldiysa satiri basarili sayma: hata mesajiyla yeniden siraya al.
+  if (updateError) {
+    await failRow(row, new Error('guncelleme: ' + updateError))
+    log('GUNCELLEME BASARISIZ', row.username, updateError)
+    return
+  }
+
+  // Satirin guncel gercek degerleri (kart senkronu icin).
+  const finalEmail = changed ? item.mail : row.current_email
+  const finalMailPass = row.new_email && row.new_email_password &&
+    String(row.new_email).toLowerCase() === String(finalEmail || '').toLowerCase()
+    ? row.new_email_password
+    : (changed ? item.mailpass : row.current_email_password)
+  const finalPassword = changed ? item.password : row.password
+
+  // RAM ile Hesaplar AYRI kategoridir: agent giris yapar, mail/sifre gunceller; yeni stok karti ACMAZ.
+  // Ayni kullanici adindan tek kart varsa satir ona baglanir ve kartin bilgileri guncellenir.
   let linked = null
   try {
     const norm = String(item.username || '').toLowerCase()
-    const { data: cards } = await db.sb.from('accounts').select('id, username, deleted_at').order('created_at', { ascending: true })
+    const { data: cards } = await db.sb.from('accounts').select('id, username, deleted_at, email, email_password, password').order('created_at', { ascending: true })
     const hits = (cards || []).filter((c) => !c.deleted_at && String(c.username || '').toLowerCase() === norm)
     // Yalnizca tek anlamli eslesme (ayni kullanici adindan tek kart) baglanir; birden fazla kart varsa bos kalir.
-    if (hits.length === 1) linked = hits[0].id
-  } catch (e) {}
+    if (hits.length === 1) {
+      linked = hits[0].id
+      const card = hits[0]
+      const fields = {}
+      if (finalEmail && card.email !== finalEmail) fields.email = finalEmail
+      if (finalMailPass && card.email_password !== finalMailPass) fields.email_password = finalMailPass
+      if (finalPassword && card.password !== finalPassword) fields.password = finalPassword
+      if (Object.keys(fields).length > 0) {
+        const { error } = await db.sb.from('accounts').update(fields).eq('id', linked)
+        if (error) log('kart guncellenemedi:', error.message)
+        else log('kart guncellendi:', linked.slice(0, 8), Object.keys(fields).join(', '))
+      }
+    }
+  } catch (e) { log('kart senkronu atlandi:', e.message) }
+
   await db.patch(row.id, {
     status: 'done',
     step: changed ? 'updated' : 'updated_no_change',
@@ -461,7 +529,7 @@ async function finishRow(row, ctx, page) {
     result_account_id: linked,
     error_message: null
   }).catch(() => {})
-  log('TAMAM (giris + guncelleme; stok karti acilmadi)', row.username, linked ? '| kart: ' + linked.slice(0, 8) : '')
+  log('TAMAM (giris + guncelleme)', row.username, linked ? '| kart: ' + linked.slice(0, 8) : '')
 }
 
 async function run(acct, row, { keepOpen = true, closeOnError = false } = {}) {

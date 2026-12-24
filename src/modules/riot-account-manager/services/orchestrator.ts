@@ -823,7 +823,7 @@ export class OperationOrchestrator {
     let created: MailboxStatus
     try {
       created = await withTimeout(
-        signal => this.provider.createMailbox({ domain: this.emailDomain ?? undefined, idempotencyKey: `${op.id}:${current.version}` }, { signal }),
+        signal => this.provider.createMailbox({ domain: this.emailDomain ?? undefined, localPartPrefix: account.riotUsername, idempotencyKey: `${op.id}:${current.version}` }, { signal }),
         this.providerTimeoutMs,
         controller.signal,
       )

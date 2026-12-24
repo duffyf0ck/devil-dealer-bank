@@ -34,6 +34,7 @@ const STEP_LABELS: Record<string, string> = {
   email_done: 'Mail değişti',
   password_done: 'Şifre değişti',
   updated: 'Bilgiler değişti',
+  update_failed: 'Güncelleme başarısız',
   updated_no_change: 'Giriş yapıldı, bilgi değişmedi',
   stocked_no_change: 'Giriş yapıldı, bilgi değişmedi',
 }

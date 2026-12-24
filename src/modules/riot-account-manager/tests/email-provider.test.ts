@@ -221,9 +221,9 @@ describe('provider registry', () => {
   })
   const deps = { clock: new FakeClock(), logger }
 
-  test('ships only the mock provider (no invented HTTP endpoints)', () => {
+  test('ships the mock provider and FranklyMail; unknown names are rejected', () => {
     const registry = createDefaultEmailProviderRegistry()
-    assert.deepEqual(registry.names(), ['mock'])
+    assert.deepEqual(registry.names(), ['mock', 'franklymail'])
     const mock = registry.resolve(config('mock'), deps)
     assert.ok(mock.ok && mock.provider.isMock)
     assert.deepEqual(registry.resolve(config('acme'), deps), { ok: false, error: 'RIOT_AM_EMAIL_PROVIDER' })

@@ -65,6 +65,8 @@ export const IMAP_PROVIDERS: Readonly<Record<string, readonly (readonly [string,
   'gmx.com': [['imap.gmx.com', 993]],
   'zoho.com': [['imap.zoho.com', 993]],
   'aol.com': [['imap.aol.com', 993]],
+  // FranklyMail barındırılan alan adları IMAP'te imap.franklymail.com üzerinden açılır.
+  'vinegarr.shop': [['imap.franklymail.com', 993]],
 }
 
 // ── Form automation on the signed-in portal (after the operator's own sign-in) ──

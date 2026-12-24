@@ -51,6 +51,11 @@ elle eklenir.
 
 - Şifre/kod loglanmaz; `data/` commit edilmez. Tarayıcı profili (`data/profile/`) oturum çerezleri içerir.
 - `CAPTCHA — coz` satırı oluşursa operatöre haber ver; `MANUAL_CAPTCHA_TIMEOUT_SEC` (varsayılan 180 sn) beklenir.
+- Yeni mail adresi FranklyMail yönetim API'siyle (`lib/franklymail.js`) Riot kullanıcı adından açılır:
+  `<kullanici>@<FRANKLYMAIL_DOMAIN>` (örn. `ahmet123@vinegarr.shop`); şifre üretilir ve satırın
+  `new_email` / `new_email_password` alanlarına yazılır. Kutu varsa (409) şifresi yenilenir. Riot e-postası
+  zaten FranklyMail alan adındaysa mevcut kutu + satırdaki şifre kullanılır. `FRANKLYMAIL_API_KEY` yoksa
+  eski `CPANEL_DOMAIN` davranışına düşülür. FranklyMail alan adlarının IMAP sunucusu `imap.franklymail.com`'dur.
 - 2FA kodu `current_email` + `current_email_password` ile IMAP üzerinden alınır; `totp_secret` varsa TOTP kullanılır.
   Gmail'de hesabın kendi mail şifresi reddedilirse `GMAIL_APP_PASSWORD` bir kez yedek olarak denenir.
 - `step: login_done` = giriş doğrulandı.
@@ -84,4 +89,5 @@ elle eklenir.
   bu nedenle ek tarayıcı betiği eklenmez.
 - **Kuyruk/Stok**: RAM ile Hesaplar ayrı kategorilerdir. `finishRow` hiçbir satırda stok kartı açmaz; kart
   panelden "+ YENİ HESAP" ile elle eklenir. Aynı kullanıcı adından tek kart varsa satırın `result_account_id`
-  alanı o karta bağlanır.
+  alanı o karta bağlanır; kartın `email`, `email_password` ve `password` alanları satırdaki son gerçek
+  değerlerle güncellenir (karttaki mail şifresi yeni FranklyMail kutusunun şifresidir).
