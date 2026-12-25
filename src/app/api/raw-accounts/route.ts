@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { getSupabase } from '@/lib/supabase-server'
+import { mailNeedsPassword } from '@/lib/mail-domain'
 
 export const dynamic = 'force-dynamic'
 
@@ -83,7 +84,7 @@ export async function POST(request: Request) {
     !username && 'username',
     !password && 'password',
     !mail && 'mail',
-    !mailpass && 'mailpass',
+    !mailpass && mailNeedsPassword(mail) && 'mailpass',
   ].filter(Boolean)
   if (missing.length) return NextResponse.json({ error: 'eksik alan: ' + missing.join(', ') }, { status: 400 })
 

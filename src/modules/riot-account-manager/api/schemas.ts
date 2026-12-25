@@ -28,6 +28,7 @@ const PRINTABLE_RE = /^[^\p{C}]+$/u
 const riotUsername = z.string().trim().min(1).max(64).regex(PRINTABLE_RE)
 const email = z.string().trim().max(320).pipe(z.email())
 const accountPassword = z.string().min(1).max(128).regex(PRINTABLE_RE)
+const optionalMailPassword = z.union([accountPassword, z.literal('')])
 const operatorPassword = z.string().min(1).max(256)
 
 export const loginSchema = z.strictObject({ email, password: operatorPassword }) satisfies z.ZodType<LoginRequest>
@@ -39,7 +40,7 @@ export const addAccountSchema = z.strictObject({
   region: z.enum(RIOT_REGIONS),
   currentEmail: email.optional(),
   currentPassword: accountPassword.optional(),
-  currentEmailPassword: accountPassword.optional(),
+  currentEmailPassword: optionalMailPassword.optional(),
 }) satisfies z.ZodType<AddAccountRequest>
 
 export const updateAccountSchema = z
@@ -47,7 +48,7 @@ export const updateAccountSchema = z
     region: z.enum(RIOT_REGIONS).optional(),
     currentEmail: email.nullable().optional(),
     currentPassword: accountPassword.nullable().optional(),
-    currentEmailPassword: accountPassword.nullable().optional(),
+    currentEmailPassword: optionalMailPassword.nullable().optional(),
   })
   .refine(value => Object.values(value).some(item => item !== undefined), 'empty update') satisfies z.ZodType<UpdateAccountRequest>
 

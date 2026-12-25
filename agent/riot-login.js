@@ -14,6 +14,7 @@ const human = require('./lib/human')
 const mailbox = require('./lib/mailbox')
 const totp = require('./lib/totp')
 const captcha = require('./lib/captcha')
+const yopmail = require('./lib/yopmail')
 
 const USER = 'input[name="username"]'
 const PASS = 'input[name="password"]'
@@ -219,7 +220,7 @@ async function settleLogin(page, acct, cache) {
       let code = c.cachedCode && Date.now() - c.cachedAt < 90000 ? c.cachedCode : null
       if (code) log('onbellekteki kod kullaniliyor')
       if (!code && acct.totp) code = totp.code(acct.totp)
-      else if (acct.mail && acct.mailpass) {
+      else if (acct.mail && (acct.mailpass || yopmail.isYopmail(acct.mail))) {
         const got = await mailbox.waitForRiot(acct.mail, acct.mailpass, { since: Date.now() - 600000, timeoutMs: 300000 })
         code = typeof got === 'string' ? got : null
         if (code) { c.cachedCode = code; c.cachedAt = Date.now() }
@@ -378,7 +379,7 @@ function acctFromRow(row) {
     user: row.username,
     pass: row.password,
     mail: row.current_email || null,
-    mailpass: row.current_email_password || process.env.GMAIL_APP_PASSWORD || null,
+    mailpass: row.current_email_password || (yopmail.isYopmail(row.current_email) ? '' : process.env.GMAIL_APP_PASSWORD) || null,
     totp: row.totp_secret || null,
     proxy: row.proxy_url || null
   }
@@ -413,6 +414,11 @@ function withHistory(notes, hist) {
 // ve satira yazar (new_email + new_email_password). Ayarlar yoksa eski CPANEL_DOMAIN davranisina duser.
 async function prepareMailboxTarget(row, db, mode) {
   if (mode === 'password') return
+  // Hedef adres zaten YopMail ise kutu acilmaz, sifre yoktur (dogrulama linki YopMail'den okunur).
+  if (row.new_email && yopmail.isYopmail(row.new_email)) {
+    row.new_email_password = ''
+    return
+  }
   const fm = require('./lib/franklymail')
   const { generatePassword } = require('./lib/util')
   const fmDom = fm.domain()
@@ -517,10 +523,11 @@ async function finishRow(row, ctx, page) {
   const emailChanged = !!(changed && item.mail && String(item.mail).toLowerCase() !== String(row.current_email || '').toLowerCase())
   const passwordChanged = !!(changed && item.password !== row.password)
   const finalEmail = changed ? item.mail : row.current_email
-  const finalMailPass = row.new_email && row.new_email_password &&
-    String(row.new_email).toLowerCase() === String(finalEmail || '').toLowerCase()
-    ? row.new_email_password
-    : (changed ? item.mailpass : row.current_email_password)
+  const finalMailPass = changed
+    ? (row.new_email && String(row.new_email).toLowerCase() === String(finalEmail || '').toLowerCase()
+      ? (row.new_email_password || '')
+      : (item.mailpass || ''))
+    : (row.current_email_password || '')
   const finalPassword = changed ? item.password : row.password
 
   // RAM ile Hesaplar AYRI kategoridir: agent giris yapar, mail/sifre gunceller; yeni stok karti ACMAZ.
@@ -536,7 +543,7 @@ async function finishRow(row, ctx, page) {
       const card = hits[0]
       const fields = {}
       if (finalEmail && card.email !== finalEmail) fields.email = finalEmail
-      if (finalMailPass && card.email_password !== finalMailPass) fields.email_password = finalMailPass
+      if (finalEmail && card.email_password !== finalMailPass) fields.email_password = finalMailPass
       if (finalPassword && card.password !== finalPassword) fields.password = finalPassword
       if (Object.keys(fields).length > 0) {
         const { error } = await db.sb.from('accounts').update(fields).eq('id', linked)

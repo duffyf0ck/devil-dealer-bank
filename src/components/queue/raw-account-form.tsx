@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from 'react'
 import { X } from 'lucide-react'
 import { Field, REQUIRED_MESSAGE, focusField } from '@/components/workspace/form-field'
+import { mailNeedsPassword } from '@/lib/mail-domain'
 
 const MAIL_DOMAIN = process.env.NEXT_PUBLIC_MAIL_DOMAIN || 'vinegarr.com'
 /** Genel şifre yalnızca yerel `.env.local` dosyasında durur; kaynak koda yazılmaz. */
@@ -28,7 +29,10 @@ export function RawAccountForm({ onClose, onSaved }: RawAccountFormProps) {
   const [checked, setChecked] = useState(false)
 
   const problemOf = (key: RequiredKey): string | false => {
-    if (!form[key].trim()) return REQUIRED_MESSAGE
+    if (!form[key].trim()) {
+      if (key === 'current_email_password' && !mailNeedsPassword(form.current_email)) return false
+      return REQUIRED_MESSAGE
+    }
     return key === 'current_email' && !FULL_ADDRESS.test(form.current_email.trim()) && 'Tam adres yaz (ör. ad@gmail.com); 2FA kodu bu adresten okunur'
   }
   const input = (key: keyof Values, extra: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
@@ -91,7 +95,7 @@ export function RawAccountForm({ onClose, onSaved }: RawAccountFormProps) {
             {requiredField('Riot kullanıcı adı', 'username')}
             {requiredField('Şifre', 'password')}
             {requiredField('Mail', 'current_email', { inputMode: 'email', placeholder: 'ad@gmail.com' })}
-            {requiredField('Mail şifresi', 'current_email_password')}
+            {mailNeedsPassword(form.current_email) ? requiredField('Mail şifresi', 'current_email_password') : <Field label="Mail şifresi">{input('current_email_password', { placeholder: "Yopmail'de şifre yok" })}</Field>}
           </div>
         </section>
         <section>

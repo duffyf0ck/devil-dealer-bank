@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { mailNeedsPassword } from '@/lib/mail-domain'
 import type {
   ErrorCode,
   MailboxMessageView,
@@ -546,8 +547,9 @@ export class OperationOrchestrator {
         {
           signal: controller.signal,
           requestCode: async () => {
-            if (!this.mailReader || !email || !mailPassword) return null
-            return this.mailReader.waitForCode(email, mailPassword, { since, signal: controller.signal })
+            if (!this.mailReader || !email) return null
+            if (mailNeedsPassword(email) && !mailPassword) return null
+            return this.mailReader.waitForCode(email, mailPassword ?? '', { since, signal: controller.signal })
           },
         },
       )
@@ -595,7 +597,7 @@ export class OperationOrchestrator {
     const password = this.decryptField(account.currentPasswordEnc, account.id, 'current_password')
     const email = this.decryptField(account.currentEmailEnc, account.id, 'current_email')
     const mailPassword = this.decryptField(account.currentEmailPasswordEnc, account.id, 'current_email_password')
-    if (password === null || email === null || mailPassword === null) {
+    if (password === null || email === null || (mailPassword === null && mailNeedsPassword(email))) {
       throw new RiotAmError('VALIDATION_ERROR', 'Agent için Riot şifresi, mail ve mail şifresi kayıtlı olmalı; eksikse Riot penceresinde elle giriş yapın.')
     }
 
@@ -613,7 +615,7 @@ export class OperationOrchestrator {
           username: account.riotUsername,
           password,
           mail: email,
-          mailpass: mailPassword,
+          mailpass: mailPassword ?? '',
           targetPassword: changeMode === 'email' ? password : (targetPassword ?? ''),
           notes: `ram:${op.id}|mode=${changeMode}`,
         })

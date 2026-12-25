@@ -1,4 +1,5 @@
 import { LOCAL_OPERATOR_ID, LOCAL_OPERATOR_EMAIL_HINT } from '@/modules/riot-account-manager/config/constants'
+import { mailNeedsPassword } from '@/lib/mail-domain'
 import { getRiotAmRuntime } from '@/modules/riot-account-manager/container'
 import type { AuthContext } from '@/modules/riot-account-manager/domain/types'
 import { normalizeRiotUsername } from '@/modules/riot-account-manager/services/account.service'
@@ -113,7 +114,7 @@ export async function ensureRiotAccount(bank: BankAccountRow): Promise<{ ok: tru
   if (app === null) return { ok: false, reason: 'RAM hazır değil' }
   const region = regionOf(bank.region)
   if (!region) return { ok: false, reason: `Bölge RAM için geçersiz: ${bank.region}` }
-  if (!bank.password || !bank.email || !bank.email_password) {
+  if (!bank.password || !bank.email || (mailNeedsPassword(bank.email) && !bank.email_password)) {
     return { ok: false, reason: 'Kartta şifre / mail / mail şifresi eksik; önce kartı düzenleyin.' }
   }
 

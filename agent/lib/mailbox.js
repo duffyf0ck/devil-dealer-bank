@@ -3,6 +3,7 @@ const fs = require('fs')
 const path = require('path')
 const dns = require('dns').promises
 const { ImapFlow } = require('imapflow')
+const yopmail = require('./yopmail')
 
 const CACHE = path.join(__dirname, '..', '.imap-cache.json')
 const TIMEOUT = Number(process.env.IMAP_TIMEOUT_MS || 9000)
@@ -152,6 +153,7 @@ async function connect(email, password) {
 }
 
 async function verify(email, password) {
+  if (yopmail.isYopmail(email)) return yopmail.verify(email)
   const client = await connect(email, password)
   try {
     const lock = await client.getMailboxLock('INBOX')
@@ -238,6 +240,8 @@ async function scanBox(client, box, sinceDate, wantLink) {
 
 async function waitForRiot(email, password, opts) {
   const o = opts || {}
+  // YopMail acik kutu: IMAP yok; web istemcisi kullanilir (sifre gerekmez).
+  if (yopmail.isYopmail(email)) return yopmail.waitForRiot(email, password, o)
   const sinceDate = new Date(o.since || Date.now() - 600000)
   const timeoutMs = o.timeoutMs || 120000
   const intervalMs = o.intervalMs || 4000
