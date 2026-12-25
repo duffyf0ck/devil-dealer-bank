@@ -210,9 +210,9 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1798148649.1287625,
-    "seen": 1798148834.9792972,
-    "ast_hash": "14f45052ab305f440e4c9d6a6fcd12c1",
+    "mtime": 1798150091.11067,
+    "seen": 1798150152.380799,
+    "ast_hash": "616c83c7b67d7489212435a937751f2f",
     "semantic_hash": ""
   },
   "SPEC.md": {
@@ -552,9 +552,9 @@
     "semantic_hash": ""
   },
   "docs/SISTEM-HARITASI.md": {
-    "mtime": 1798148649.1297617,
-    "seen": 1798148834.9792972,
-    "ast_hash": "6a93657a4b6e736d884ad99dcd784c7f",
+    "mtime": 1798150091.11067,
+    "seen": 1798150152.380799,
+    "ast_hash": "d0309b57bf4c07d6828bc920e0de8041",
     "semantic_hash": ""
   },
   "agent/lib/account-update.js": {
@@ -714,9 +714,9 @@
     "semantic_hash": ""
   },
   "src/app/riot-accounts/page.tsx": {
-    "mtime": 1797978534.126554,
-    "seen": 1797978661.8913405,
-    "ast_hash": "d6b6fc29e5766643c1f8a4c188241f78",
+    "mtime": 1798149670.143204,
+    "seen": 1798150152.3798,
+    "ast_hash": "b1ee7180691ce759d3b8cfb6aa870b12",
     "semantic_hash": ""
   },
   "src/components/accounts/account-detail.tsx": {
@@ -1308,9 +1308,9 @@
     "semantic_hash": ""
   },
   "src/modules/riot-account-manager/ui/RiotAccountManagerTab.tsx": {
-    "mtime": 1797978173.6450794,
-    "seen": 1797978422.7915049,
-    "ast_hash": "5f8bbe801b4b6e0b2e8198bb07f3aa67",
+    "mtime": 1798149898.2139916,
+    "seen": 1798150152.380799,
+    "ast_hash": "afdf9df6df9471e03dc093c898d18fbf",
     "semantic_hash": ""
   },
   "src/modules/riot-account-manager/ui/api-client.ts": {
@@ -1320,9 +1320,9 @@
     "semantic_hash": ""
   },
   "src/modules/riot-account-manager/ui/components/AccountDetails.tsx": {
-    "mtime": 1798102203.2857747,
-    "seen": 1798147837.58683,
-    "ast_hash": "5c374037ae5a17903c384040d30add93",
+    "mtime": 1798149841.9291399,
+    "seen": 1798150152.380799,
+    "ast_hash": "8daeeaab0869040f3fb2d4ae3679dd10",
     "semantic_hash": ""
   },
   "src/modules/riot-account-manager/ui/components/AccountList.tsx": {
@@ -1332,15 +1332,15 @@
     "semantic_hash": ""
   },
   "src/modules/riot-account-manager/ui/components/AddAccountForm.tsx": {
-    "mtime": 1797978173.547046,
-    "seen": 1797978422.7915049,
-    "ast_hash": "8950a236abe4ae370587381fe71611b7",
+    "mtime": 1798149992.2760215,
+    "seen": 1798150152.380799,
+    "ast_hash": "4f23e25cdc243deb33ae963f996f52bc",
     "semantic_hash": ""
   },
   "src/modules/riot-account-manager/ui/components/ApprovalDialog.tsx": {
-    "mtime": 1797978173.5553849,
-    "seen": 1797978422.7915049,
-    "ast_hash": "383bf6589ab37c410b3b5328c205ea47",
+    "mtime": 1798149670.1412034,
+    "seen": 1798150152.380799,
+    "ast_hash": "b13d8aa10b52e5506350cebc6ac16927",
     "semantic_hash": ""
   },
   "src/modules/riot-account-manager/ui/components/ConfirmDialog.tsx": {
@@ -1350,9 +1350,9 @@
     "semantic_hash": ""
   },
   "src/modules/riot-account-manager/ui/components/CredentialField.tsx": {
-    "mtime": 1797480378.8351738,
-    "seen": 1797978422.7915049,
-    "ast_hash": "9908bccc354caa7f53049c23da80da9a",
+    "mtime": 1798149945.0224178,
+    "seen": 1798150152.380799,
+    "ast_hash": "86a17f4c08c0cf2002036e9ff76ea0e2",
     "semantic_hash": ""
   },
   "src/modules/riot-account-manager/ui/components/LoginGate.tsx": {
@@ -1380,9 +1380,9 @@
     "semantic_hash": ""
   },
   "src/modules/riot-account-manager/ui/components/OperationPanel.tsx": {
-    "mtime": 1797978203.8814063,
-    "seen": 1797978422.7915049,
-    "ast_hash": "0f4c76dfdfbfabda0cbbad170bd53f20",
+    "mtime": 1798149670.1412034,
+    "seen": 1798150152.380799,
+    "ast_hash": "7f3af173bb1a765f34160b40a61989e9",
     "semantic_hash": ""
   },
   "src/modules/riot-account-manager/ui/components/ProviderHealth.tsx": {
@@ -1404,9 +1404,9 @@
     "semantic_hash": ""
   },
   "src/modules/riot-account-manager/ui/components/SetEmailDialog.tsx": {
-    "mtime": 1797978173.626759,
-    "seen": 1797978422.7915049,
-    "ast_hash": "db739118dd8f2031f4fa2cd8dbeeddad",
+    "mtime": 1798149670.142205,
+    "seen": 1798150152.380799,
+    "ast_hash": "de3c2097c3c76bcd74da988b6d767fc3",
     "semantic_hash": ""
   },
   "src/modules/riot-account-manager/ui/components/StatusStepper.tsx": {
@@ -1476,9 +1476,9 @@
     "semantic_hash": ""
   },
   "src/modules/riot-account-manager/ui/view-model.ts": {
-    "mtime": 1797820275.547158,
-    "seen": 1797978422.7915049,
-    "ast_hash": "34237be0e1a88a66369bc58a89d56003",
+    "mtime": 1798149670.142205,
+    "seen": 1798150152.380799,
+    "ast_hash": "d93b288991eaa5afe7027406ac880c94",
     "semantic_hash": ""
   },
   "supabase/migrations/20261217020000_bank_card_ram_indexes.sql": {
@@ -2064,9 +2064,9 @@
     "semantic_hash": ""
   },
   "src/modules/riot-account-manager/ui/components/ChangeHistory.tsx": {
-    "mtime": 1798103129.5513625,
-    "seen": 1798147837.58683,
-    "ast_hash": "8a9ff091d4bdc7816f356e2e54a31d24",
+    "mtime": 1798149670.1412034,
+    "seen": 1798150152.380799,
+    "ast_hash": "e910c4e809134223ec0f75f89cfa5414",
     "semantic_hash": ""
   },
   "src/modules/sales-agent/change-log.ts": {
@@ -2103,6 +2103,30 @@
     "mtime": 1798147585.7056682,
     "seen": 1798147837.58683,
     "ast_hash": "fdcedfa57c631c45282d5f779465b9d7",
+    "semantic_hash": ""
+  },
+  "src/modules/riot-account-manager/tests/ui-planned-change.test.ts": {
+    "mtime": 1798149841.977141,
+    "seen": 1798150152.380799,
+    "ast_hash": "6d54a428a37530936f2272e91c72c0d9",
+    "semantic_hash": ""
+  },
+  "src/modules/riot-account-manager/ui/components/CredentialBoard.tsx": {
+    "mtime": 1798149945.0224178,
+    "seen": 1798150152.380799,
+    "ast_hash": "10a20486c752ee7d94db725ab7badffe",
+    "semantic_hash": ""
+  },
+  "src/modules/riot-account-manager/ui/hooks/useChangeHistory.ts": {
+    "mtime": 1798149610.0726037,
+    "seen": 1798150152.380799,
+    "ast_hash": "718573862a2afb18af1b35397bbee155",
+    "semantic_hash": ""
+  },
+  "src/modules/riot-account-manager/ui/planned-change.ts": {
+    "mtime": 1798149841.9281414,
+    "seen": 1798150152.380799,
+    "ast_hash": "81848d0c043570f626204db6de714cba",
     "semantic_hash": ""
   },
   "agent/package-lock.json": {

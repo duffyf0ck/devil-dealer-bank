@@ -1,4 +1,4 @@
-# Sistem Haritası — v0.10.0
+# Sistem Haritası — v0.10.1
 
 Bu sistem iki ayrı süreçten oluşur ve ortak veri katmanı Supabase'dir:
 
@@ -44,6 +44,10 @@ Panel ile agent arasında doğrudan HTTP bağlantısı yoktur; panel `agent/` do
    (eski/yeni mail, hangi alan değişti, tarih). Panel bunu hesap detayındaki **Değişiklik geçmişi** bölümünde
    ve `GET /api/accounts/history?username=…` ucunda tarihli olarak gösterir; üst çubuktaki **FranklyMail**
    düğmesi FranklyMail panosunu açar.
+8. **"İşlemden sonra" kutusu** yalnızca gösterimdir (`ui/planned-change.ts`), hedefi belirlemez. Yeni şifre
+   `RIOT_AM_TARGET_PASSWORD` → `NEXT_PUBLIC_DEFAULT_PASSWORD` sırasından, yeni adres
+   `<kutu adı>@NEXT_PUBLIC_MAIL_DOMAIN` olarak gösterilir. Agent'ın `FRANKLYMAIL_DOMAIN` ayarı ya da
+   `localPart` kuralı değişirse bu dosya ve ayar da değişmelidir; işlem sürerken adres kuyruk satırından okunur.
 
 `RIOT_AM_AGENT_MODE=true` (varsayılan) bu akışı etkinleştirir. `false` değeri modülün kendi Playwright
 sürücüsüne döner.

@@ -52,7 +52,7 @@ export function SetEmailDialog({ operation, onClose, onSaved }: SetEmailDialogPr
     >
       <form onSubmit={submit} className="flex flex-col gap-3" noValidate>
         <div className="flex flex-col gap-1">
-          <FieldLabel htmlFor="riot-am-set-email">Hedef e-posta</FieldLabel>
+          <FieldLabel htmlFor="riot-am-set-email">Yeni e-posta (hesabın geçeceği adres)</FieldLabel>
           <input
             id="riot-am-set-email"
             className="pixel-input w-full"

@@ -450,12 +450,12 @@ export function operationGuidance(
 // ── Reveal fields ──────────────────────────────────────────────────────────
 
 export const REVEAL_FIELD_LABELS: Record<AccountRevealField | OperationRevealField, string> = {
-  current_email: 'Mevcut e-posta',
-  current_password: 'Mevcut şifre',
+  current_email: 'Şu anki e-posta',
+  current_password: 'Şu anki şifre',
   new_email: 'Yeni e-posta',
   new_password: 'Yeni şifre',
   previous_password: 'Önceki şifre',
-  mailbox_password: 'E-posta kutusu şifresi',
+  mailbox_password: 'Yeni e-posta kutusunun şifresi',
 }
 
 // ── Formatting ─────────────────────────────────────────────────────────────

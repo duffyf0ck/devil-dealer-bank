@@ -70,9 +70,8 @@ const BUTTON_CLASS = {
   danger: 'bomba-btn-small',
 } as const
 
-const REVEAL_HINT: Partial<Record<OperationRevealField, (operation: OperationView) => string | null>> = {
-  new_email: operation => operation.newEmailHint,
-}
+/** Yeni e-posta ve yeni şifre üstteki “İşlemden sonra” kutusunda gösterilir (CredentialBoard). */
+const SHOWN_ON_BOARD: readonly OperationRevealField[] = ['new_email', 'new_password']
 
 export function OperationPanel({
   account,
@@ -97,6 +96,7 @@ export function OperationPanel({
 
   const actions = orderActions(operation.allowedActions)
   const manualEmail = usesManualEmail(operation)
+  const otherFields = operation.revealableFields.filter(field => !SHOWN_ON_BOARD.includes(field))
   const guidance = operationGuidance(operation, manualEmail, agentMode)
 
   const applyResult = (next: OperationView) => {
@@ -282,13 +282,13 @@ export function OperationPanel({
         </Notice>
       ) : null}
 
-      {operation.revealableFields.length > 0 ? (
+      {otherFields.length > 0 ? (
         <div className="flex flex-col gap-1" style={{ border: '1px solid var(--border-dim)', borderRadius: 'var(--radius)', padding: '8px 10px' }}>
-          {operation.revealableFields.map(field => (
+          {otherFields.map(field => (
             <CredentialField
               key={`${operation.id}:${field}`}
               label={REVEAL_FIELD_LABELS[field]}
-              hint={REVEAL_HINT[field]?.(operation) ?? null}
+              hint={null}
               available
               copyKey={`op-${operation.id}-${field}`}
               fetchValue={async () => (await riotAmApi.revealOperation(operation.id, { field })).value}

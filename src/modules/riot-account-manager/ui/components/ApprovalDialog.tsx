@@ -19,16 +19,16 @@ interface ApprovalDialogProps {
   onApproved: (operation: OperationView) => void
 }
 
-function ChangeRow({ label, from, to }: { label: string; from: string; to: string }) {
+function ChangeRow({ label, from, to, head = false }: { label: string; from: string; to: string; head?: boolean }) {
   return (
     <div
       className="grid gap-2 items-center font-mono"
       style={{ gridTemplateColumns: '72px minmax(0,1fr) 16px minmax(0,1fr)', fontSize: 12 }}
     >
       <span style={{ color: 'var(--mid-fg)', fontSize: 11 }}>{label}</span>
-      <span style={{ color: 'var(--text-dim)', overflowWrap: 'anywhere' }}>{from}</span>
-      <ArrowRight size={12} aria-label="değişecek" style={{ color: 'var(--purple)' }} />
-      <span style={{ color: 'var(--text)', overflowWrap: 'anywhere' }}>{to}</span>
+      <span style={{ color: head ? '#4ADE80' : 'var(--text-dim)', fontWeight: head ? 600 : 400, overflowWrap: 'anywhere' }}>{from}</span>
+      {head ? <span /> : <ArrowRight size={12} aria-label="değişecek" style={{ color: 'var(--gold)' }} />}
+      <span style={{ color: head ? '#FBBF24' : 'var(--text)', fontWeight: head ? 600 : 400, overflowWrap: 'anywhere' }}>{to}</span>
     </div>
   )
 }
@@ -72,10 +72,11 @@ export function ApprovalDialog({ account, operation, providerIsMock, manualEmail
           <div className="font-mono" style={{ fontSize: 12, color: 'var(--text)' }}>
             {account.riotUsername} <span style={{ color: 'var(--mid-fg)' }}>· {account.region}</span>
           </div>
+          <ChangeRow label="" from="Şu an" to="İşlemden sonra" head />
           <ChangeRow label="E-posta" from={account.currentEmailHint ?? 'kayıtlı değil'} to={operation.newEmailHint ?? '—'} />
           <ChangeRow
             label="Şifre"
-            from={account.hasPassword ? 'mevcut şifre' : 'kayıtlı değil'}
+            from={account.hasPassword ? 'şu anki şifre' : 'kayıtlı değil'}
             to={operation.hasNewPassword ? 'yeni güçlü şifre' : 'henüz üretilmedi'}
           />
         </div>

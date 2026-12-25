@@ -5,7 +5,9 @@ import { KeyRound, Loader2, Mail, Pencil, Trash2, Zap } from 'lucide-react'
 import type { AccountView, OperationView } from '../../api/contract'
 import { describeError, riotAmApi, toApiError } from '../api-client'
 import { CHANGE_MODE_LABELS, CHANGE_MODES, type ChangeMode } from '../../domain/change-mode'
+import { useChangeHistory } from '../hooks/useChangeHistory'
 import { useAccountOperations, useOperation } from '../hooks/useOperation'
+import { entryOfOperation, plannedChange } from '../planned-change'
 import {
   ACCOUNT_STATUS_LABELS,
   ACCOUNT_STATUS_TONES,
@@ -16,7 +18,7 @@ import {
   operationGuidance,
 } from '../view-model'
 import { ConfirmDialog } from './ConfirmDialog'
-import { CredentialField } from './CredentialField'
+import { CredentialBoard, MAIL_DOMAIN, STANDARD_PASSWORD } from './CredentialBoard'
 import { InlineError, Notice, Pill } from './Modal'
 import { OperationHistory } from './OperationHistory'
 import { ChangeHistory } from './ChangeHistory'
@@ -28,6 +30,10 @@ interface AccountDetailsProps {
   providerIsMock: boolean | null
   /** Agent mode: sign-in is delegated to the agent process. */
   agentMode: boolean
+  /** Sistem durumu okundu mu? Okunmadan `agentMode` bilinmez. */
+  modeKnown: boolean
+  /** Sunucuda standart şifrenin yerine geçen ayrı bir hedef şifre tanımlı. */
+  serverPassword: boolean
   signal: number
   onEdit: (account: AccountView) => void
   onDeleted: (accountId: string) => void
@@ -70,12 +76,23 @@ function LastOperationSummary({ operation }: { operation: OperationView }) {
   )
 }
 
+/** Düğmenin altındaki satır: basmadan önce neyin aynı kalacağı görünsün. */
+const SCOPE_EFFECT: Readonly<Record<ChangeMode, string>> = {
+  password: 'Mail aynı kalır',
+  email: 'Şifre aynı kalır',
+  both: 'İkisi de değişir',
+}
+
 const DELETE_DESCRIPTION =
   'Hesap, kayıtlı şifreli bilgileri ve işlem geçmişi kalıcı olarak silinir. Bu işlem geri alınamaz; Riot hesabının kendisi etkilenmez.'
 
-export function AccountDetails({ account, providerIsMock, agentMode, signal, onEdit, onDeleted, onAccountsChanged }: AccountDetailsProps) {
+export function AccountDetails({
+  account, providerIsMock, agentMode, modeKnown, serverPassword, signal, onEdit, onDeleted, onAccountsChanged,
+}: AccountDetailsProps) {
   const operationState = useOperation(account.openOperationId, signal)
   const history = useAccountOperations(account.id, signal)
+  const changes = useChangeHistory(account.riotUsername, signal)
+  const [previewMode, setPreviewMode] = useState<ChangeMode | null>(null)
   const [startingMode, setStartingMode] = useState<ChangeMode | null>(null)
   const [startError, setStartError] = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
@@ -109,6 +126,19 @@ export function AccountDetails({ account, providerIsMock, agentMode, signal, onE
   const detail = operationState.detail
   const lastOperation = history.operations[0] ?? null
   const busy = account.openOperationId !== null
+  const openOperation = detail && detail.operation.id === account.openOperationId ? detail.operation : null
+  const plan = modeKnown
+    ? plannedChange({
+        account,
+        agentMode,
+        mailDomain: MAIL_DOMAIN,
+        hasStandardPassword: STANDARD_PASSWORD !== '',
+        serverPassword,
+        operation: openOperation,
+        entry: entryOfOperation(changes.entries, openOperation),
+        previewMode: busy ? null : startingMode ?? previewMode,
+      })
+    : null
 
   return (
     <article
@@ -157,32 +187,7 @@ export function AccountDetails({ account, providerIsMock, agentMode, signal, onE
         </div>
       </header>
 
-      <section aria-label="Kayıtlı bilgiler" className="flex flex-col gap-1">
-        <CredentialField
-          key={`${account.id}:current_email:${account.updatedAt}`}
-          label="E-posta"
-          hint={account.currentEmailHint}
-          available={account.hasEmail}
-          copyKey={`acc-${account.id}-email`}
-          fetchValue={async () => (await riotAmApi.revealAccount(account.id, { field: 'current_email' })).value}
-        />
-        <CredentialField
-          key={`${account.id}:current_password:${account.updatedAt}`}
-          label="Şifre"
-          hint={null}
-          available={account.hasPassword}
-          copyKey={`acc-${account.id}-password`}
-          fetchValue={async () => (await riotAmApi.revealAccount(account.id, { field: 'current_password' })).value}
-        />
-      </section>
-
-      <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))' }}>
-        <MetaItem label="Son başarılı işlem" value={formatDateTime(account.lastSuccessAt)} />
-        <MetaItem label="Eklendi" value={formatDateTime(account.createdAt)} />
-        <MetaItem label="Güncellendi" value={formatDateTime(account.updatedAt)} />
-      </div>
-
-      <div className="divider" style={{ margin: 0 }} />
+      <CredentialBoard account={account} plan={plan} operation={openOperation} />
 
       {account.openOperationId ? (
         operationState.loading ? (
@@ -212,36 +217,46 @@ export function AccountDetails({ account, providerIsMock, agentMode, signal, onE
           </Notice>
         )
       ) : (
-        <section aria-label="Yeni işlem" className="flex flex-col gap-2">
-          {lastOperation ? <LastOperationSummary operation={lastOperation} /> : null}
-          <p className="font-mono" style={{ fontSize: 12, color: 'var(--text-dim)', lineHeight: 1.6 }}>
-            {agentMode
-              ? 'Yeni işlem: kapsamı seçin. Giriş agent tarafından otomatik yapılır (şifre + e-posta 2FA kodu), captcha çıkarsa agent penceresinde çözülür; seçilen değişiklik (yalnız şifre, yalnız mail ya da ikisi) Riot’ta uygulanır.'
-              : 'Yeni işlem: kapsamı seçin. Resmi Riot sayfası izole bir pencerede açılır, siz giriş yaparsınız; seçilen değişiklikleri Riot’ta siz uygularsınız.'}
-          </p>
-          <div className="flex gap-2 flex-wrap">
+        <section aria-labelledby="riot-am-new-operation" className="flex flex-col gap-2">
+          <h3 id="riot-am-new-operation" className="section-head" style={{ paddingTop: 0 }}>Neyi değiştirelim?</h3>
+          <div className="ram-scope" role="group" aria-labelledby="riot-am-new-operation">
             {CHANGE_MODES.map(mode => {
               const Icon = mode === 'password' ? KeyRound : mode === 'email' ? Mail : Zap
-              const active = startingMode === mode
               return (
-                <button key={mode} type="button" className={mode === 'both' ? 'flame-btn-small' : 'ghost-btn'}
+                <button key={mode} type="button" data-main={mode === 'both' || undefined}
                   onClick={() => void startOperation(mode)} disabled={startingMode !== null}
-                  title={`RAM: ${CHANGE_MODE_LABELS[mode].toLocaleLowerCase('tr')}`}>
-                  {active ? <Loader2 size={12} className="animate-spin" aria-hidden="true" /> : <Icon size={12} aria-hidden="true" />}
-                  {CHANGE_MODE_LABELS[mode]}
+                  onPointerEnter={event => { if (event.pointerType === 'mouse') setPreviewMode(mode) }} onPointerLeave={() => setPreviewMode(null)}
+                  onFocus={() => setPreviewMode(mode)} onBlur={() => setPreviewMode(null)}>
+                  {startingMode === mode
+                    ? <Loader2 size={16} className="animate-spin" aria-hidden="true" />
+                    : <Icon size={16} aria-hidden="true" />}
+                  <span>{CHANGE_MODE_LABELS[mode]}</span>
+                  <small>{SCOPE_EFFECT[mode]}</small>
                 </button>
               )
             })}
           </div>
+          <p className="font-mono" style={{ fontSize: 12, color: 'var(--text-dim)', lineHeight: 1.6 }}>
+            {agentMode
+              ? 'Düğmeye basınca işlem hemen başlar. Girişi RAM Agent yapar (şifre + e-posta kodu); captcha çıkarsa onun penceresinde çözülür.'
+              : 'Düğmeye basınca işlem başlar. Resmi Riot sayfası ayrı bir pencerede açılır, girişi ve değişikliği siz yaparsınız.'}
+          </p>
           <InlineError message={startError} />
+          {lastOperation ? <LastOperationSummary operation={lastOperation} /> : null}
         </section>
       )}
 
       <div className="divider" style={{ margin: 0 }} />
 
+      <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))' }}>
+        <MetaItem label="Son başarılı işlem" value={formatDateTime(account.lastSuccessAt)} />
+        <MetaItem label="Eklendi" value={formatDateTime(account.createdAt)} />
+        <MetaItem label="Güncellendi" value={formatDateTime(account.updatedAt)} />
+      </div>
+
       <OperationHistory operations={history.operations} loading={history.loading} error={history.error} />
 
-      <ChangeHistory username={account.riotUsername} signal={signal} />
+      <ChangeHistory entries={changes.entries} failed={changes.failed} onReload={changes.reload} />
 
       {confirmDelete ? (
         <ConfirmDialog

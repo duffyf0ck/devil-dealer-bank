@@ -19,8 +19,13 @@ import { formatDateTime, pickAutoSelection } from './view-model'
 
 type FormState = { mode: 'create' } | { mode: 'edit'; account: AccountView } | null
 
+interface RiotAccountManagerTabProps {
+  /** Sunucuda `RIOT_AM_TARGET_PASSWORD` tanımlı mı? Değeri değil, yalnızca var olduğu bilgisi gelir. */
+  serverPassword?: boolean
+}
+
 /** Dashboard tab `riot-accounts`: session gate + account management + operation workflow. */
-export function RiotAccountManagerTab() {
+export function RiotAccountManagerTab({ serverPassword = false }: RiotAccountManagerTabProps) {
   const sessionState = useRiotAmSession()
   const { session } = sessionState
 
@@ -57,6 +62,7 @@ export function RiotAccountManagerTab() {
   return (
     <ReauthProvider onSession={sessionState.applySession}>
       <Dashboard
+        serverPassword={serverPassword}
         localMode={session.localMode}
         emailHint={session.emailHint}
         expiresAt={session.expiresAt}
@@ -69,6 +75,7 @@ export function RiotAccountManagerTab() {
 }
 
 interface DashboardProps {
+  serverPassword: boolean
   /** Single-operator mode: no login, so no session expiry, reveal window or logout to show. */
   localMode: boolean
   emailHint: string | null
@@ -78,7 +85,7 @@ interface DashboardProps {
   onLogout: () => Promise<void>
 }
 
-function Dashboard({ localMode, emailHint, expiresAt, reauthValidUntil, moduleErrors, onLogout }: DashboardProps) {
+function Dashboard({ serverPassword, localMode, emailHint, expiresAt, reauthValidUntil, moduleErrors, onLogout }: DashboardProps) {
   const [signal, setSignal] = useState(0)
   const bump = useCallback(() => setSignal(value => value + 1), [])
   const accountsState = useAccounts(true, signal)
@@ -143,7 +150,7 @@ function Dashboard({ localMode, emailHint, expiresAt, reauthValidUntil, moduleEr
         onRefresh={healthState.refresh}
       />
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(280px,360px)_minmax(0,1fr)]" style={{ alignItems: 'start' }}>
+      <div className="grid gap-4 grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(280px,360px)_minmax(0,1fr)]" style={{ alignItems: 'start' }}>
         <AccountList
           accounts={accountsState.accounts}
           loading={accountsState.loading}
@@ -161,6 +168,8 @@ function Dashboard({ localMode, emailHint, expiresAt, reauthValidUntil, moduleEr
             account={selected}
             providerIsMock={providerIsMock}
             agentMode={healthState.health?.agentMode === true}
+            modeKnown={healthState.health !== null}
+            serverPassword={serverPassword}
             signal={signal}
             onEdit={account => setForm({ mode: 'edit', account })}
             onDeleted={() => {
@@ -180,6 +189,9 @@ function Dashboard({ localMode, emailHint, expiresAt, reauthValidUntil, moduleEr
       {form ? (
         <AddAccountForm
           account={form.mode === 'edit' ? form.account : null}
+          agentMode={healthState.health?.agentMode === true}
+          modeKnown={healthState.health !== null}
+          serverPassword={serverPassword}
           onClose={() => setForm(null)}
           onSaved={account => {
             setForm(null)

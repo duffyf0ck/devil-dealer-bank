@@ -1,4 +1,4 @@
-# Devil Dealer Bank — v0.10.0
+# Devil Dealer Bank — v0.10.1
 
 Yerel, tek operatörlü Riot Games hesap stok paneli ve Riot Account Manager (RAM) arayüzü.
 Riot oturum açma, e-posta doğrulama kodu (2FA) ve hesap bilgisi güncelleme adımları ayrı bir
@@ -164,7 +164,9 @@ panel ondan çıkar ve sıradakinin bilgilerini giriş ekranına yazar; sonra gi
   yalnızca RAM Agent'tır. Sayfa, satış ajanının stokta yaptığı her değişikliği gösterir: ne, ne zaman, neden, hangi müşteri.
   Her satırda **Geri al** var; kartı sonradan elle değiştirdiysen geri almaz ve nedenini yazar. Üstte ajanın önerebildiği stok sayısı durur.
   Ajan yalnızca iki şey yapabilir: ödenmiş G2G siparişinde hesabı satıldı işaretlemek ve karta not eklemek. Fiyat, giriş bilgisi, ekleme ve silme ona kapalıdır.
-- **Riot Account Manager (`/riot-accounts`)**: RAM hesapları ve işlem akışı.
+- **Riot Account Manager (`/riot-accounts`)**: RAM hesapları ve işlem akışı. Hesabın giriş bilgileri iki kutudadır: yeşil **Şu an**
+  (hesaba bugün girilen mail ve şifre) ve sarı kesik çerçeveli **İşlemden sonra** (neyle değişecekleri). Düğmelerin üstüne gelince
+  sarı kutu o seçimde neyin aynı kalacağını gösterir. **Düzenle** yalnızca paneldeki kaydı düzeltir, Riot'ta bir şey değiştirmez.
 
 ## Değişiklik kapsamı ve geçmiş
 

@@ -11,17 +11,22 @@ import {
 } from '../../api/contract'
 import { describeError, riotAmApi } from '../api-client'
 import { MAX_EMAIL_LENGTH, MAX_SECRET_LENGTH, MAX_USERNAME_LENGTH } from '../constants'
+import { plannedChange } from '../planned-change'
 import { hasErrors, validateAccountForm, type AccountFormErrors } from '../view-model'
+import { CredentialBox, MAIL_DOMAIN, PlannedItems, STANDARD_PASSWORD } from './CredentialBoard'
 import { FieldLabel, InlineError, Modal, Notice } from './Modal'
 
 interface AddAccountFormProps {
   /** Edit mode when an account is given. Mount only while open: state resets on every mount. */
   account: AccountView | null
+  agentMode: boolean
+  modeKnown: boolean
+  serverPassword: boolean
   onClose: () => void
   onSaved: (account: AccountView) => void
 }
 
-export function AddAccountForm({ account, onClose, onSaved }: AddAccountFormProps) {
+export function AddAccountForm({ account, agentMode, modeKnown, serverPassword, onClose, onSaved }: AddAccountFormProps) {
   const isEdit = account !== null
   const [riotUsername, setRiotUsername] = useState(account?.riotUsername ?? '')
   const [region, setRegion] = useState<string>(account?.region ?? 'EU')
@@ -92,7 +97,7 @@ export function AddAccountForm({ account, onClose, onSaved }: AddAccountFormProp
       title={isEdit ? 'Riot hesabını düzenle' : 'Riot hesabı ekle'}
       description={
         isEdit
-          ? 'Boş bıraktığınız alanlar değişmez. Kayıtlı bilgiler sunucuda şifreli tutulur.'
+          ? 'Burası yalnızca paneldeki kaydı düzeltir; Riot’taki mail ve şifre değişmez. Boş bıraktığınız alan aynı kalır.'
           : 'Yalnızca size ait hesapları ekleyin. E-posta ve şifre isteğe bağlıdır; girilirse sunucuda AES-256-GCM ile şifrelenir.'
       }
     >
@@ -135,86 +140,113 @@ export function AddAccountForm({ account, onClose, onSaved }: AddAccountFormProp
           </div>
         </div>
 
-        <div className="flex flex-col gap-1">
-          <FieldLabel htmlFor="riot-am-email">{isEdit ? 'Yeni mevcut e-posta' : 'Mevcut e-posta'}</FieldLabel>
-          <input
-            id="riot-am-email"
-            className="pixel-input w-full"
-            type="email"
-            inputMode="email"
-            autoComplete="off"
-            maxLength={MAX_EMAIL_LENGTH}
-            value={currentEmail}
-            onChange={event => setCurrentEmail(event.target.value)}
-            disabled={clearEmail}
-            placeholder={isEdit && account?.currentEmailHint ? account.currentEmailHint : 'isteğe bağlı'}
-            aria-invalid={Boolean(fieldErrors.currentEmail)}
-            aria-describedby={fieldErrors.currentEmail ? 'riot-am-email-error' : undefined}
-            style={{ textTransform: 'none' }}
-          />
-          <InlineError id="riot-am-email-error" message={fieldErrors.currentEmail} />
-          {isEdit && account?.hasEmail ? (
-            <label className="flex items-center gap-2 font-mono" style={{ fontSize: 11, color: 'var(--text-dim)' }}>
-              <input type="checkbox" checked={clearEmail} onChange={event => setClearEmail(event.target.checked)} />
-              Kayıtlı e-postayı kaldır
-            </label>
-          ) : null}
-        </div>
-
-        <div className="flex flex-col gap-1">
-          <FieldLabel htmlFor="riot-am-password">{isEdit ? 'Yeni mevcut şifre' : 'Mevcut şifre'}</FieldLabel>
-          <div className="flex gap-2">
+        <CredentialBox when="now" note="Hesaba bugün girilen bilgiler">
+          <div className="flex flex-col gap-1">
+            <div className="ram-field-head">
+              <label htmlFor="riot-am-email" className="ram-item-label">Şu anki e-posta</label>
+              {account ? <span>Kayıtlı: {account.currentEmailHint ?? 'yok'}</span> : null}
+            </div>
             <input
-              id="riot-am-password"
+              id="riot-am-email"
               className="pixel-input w-full"
-              type={showPassword ? 'text' : 'password'}
-              autoComplete="new-password"
-              maxLength={MAX_SECRET_LENGTH}
-              value={currentPassword}
-              onChange={event => setCurrentPassword(event.target.value)}
-              disabled={clearPassword}
-              placeholder="isteğe bağlı"
-              aria-invalid={Boolean(fieldErrors.currentPassword)}
+              type="email"
+              inputMode="email"
+              autoComplete="off"
+              maxLength={MAX_EMAIL_LENGTH}
+              value={currentEmail}
+              onChange={event => setCurrentEmail(event.target.value)}
+              disabled={clearEmail}
+              placeholder={isEdit ? 'boşsa aynı kalır' : 'isteğe bağlı'}
+              aria-invalid={Boolean(fieldErrors.currentEmail)}
+              aria-describedby={fieldErrors.currentEmail ? 'riot-am-email-error' : undefined}
               style={{ textTransform: 'none' }}
             />
-            <button
-              type="button"
-              className="icon-btn eye"
-              style={{ height: 'auto', alignSelf: 'stretch', width: 44 }}
-              onClick={() => setShowPassword(value => !value)}
-              aria-label={showPassword ? 'Şifreyi gizle' : 'Şifreyi göster'}
-              aria-pressed={showPassword}
-            >
-              {showPassword ? <EyeOff size={14} aria-hidden="true" /> : <Eye size={14} aria-hidden="true" />}
-            </button>
+            <InlineError id="riot-am-email-error" message={fieldErrors.currentEmail} />
+            {isEdit && account?.hasEmail ? (
+              <label className="flex items-center gap-2 font-mono" style={{ fontSize: 11, color: 'var(--text-dim)' }}>
+                <input type="checkbox" checked={clearEmail} onChange={event => setClearEmail(event.target.checked)} />
+                Kayıtlı e-postayı kaldır
+              </label>
+            ) : null}
           </div>
-          <InlineError message={fieldErrors.currentPassword} />
-          {isEdit && account?.hasPassword ? (
-            <label className="flex items-center gap-2 font-mono" style={{ fontSize: 11, color: 'var(--text-dim)' }}>
-              <input type="checkbox" checked={clearPassword} onChange={event => setClearPassword(event.target.checked)} />
-              Kayıtlı şifreyi kaldır
-            </label>
-          ) : null}
-        </div>
 
-        <div className="flex flex-col gap-1">
-          <FieldLabel htmlFor="riot-am-mailpass">Mail şifresi (otomatik giriş · 2FA)</FieldLabel>
-          <input
-            id="riot-am-mailpass"
-            className="pixel-input w-full"
-            type="password"
-            autoComplete="new-password"
-            maxLength={MAX_SECRET_LENGTH}
-            value={currentEmailPassword}
-            onChange={event => setCurrentEmailPassword(event.target.value)}
-            placeholder={isEdit ? 'değiştirmek için girin' : 'isteğe bağlı · Gmail uygulama şifresi'}
-            style={{ textTransform: 'none' }}
-          />
-          <p className="font-mono" style={{ fontSize: 12, color: 'var(--text-dim)', lineHeight: 1.4 }}>
-            Sistem giriş yaparken Riot&apos;un e-posta koduna buradan erişir. Gmail için normal şifre değil
-            <strong> uygulama şifresi</strong> gerekir. Şifreli saklanır, hiçbir yere gösterilmez.
-          </p>
-        </div>
+          <div className="flex flex-col gap-1">
+            <label htmlFor="riot-am-mailpass" className="ram-item-label">Bu e-postanın kendi şifresi (Riot şifresi değil)</label>
+            <input
+              id="riot-am-mailpass"
+              className="pixel-input w-full"
+              type="password"
+              autoComplete="new-password"
+              maxLength={MAX_SECRET_LENGTH}
+              value={currentEmailPassword}
+              onChange={event => setCurrentEmailPassword(event.target.value)}
+              placeholder={isEdit ? 'boşsa aynı kalır' : 'isteğe bağlı · Gmail uygulama şifresi'}
+              style={{ textTransform: 'none' }}
+            />
+            <p className="font-mono" style={{ fontSize: 12, color: 'var(--text-dim)', lineHeight: 1.4 }}>
+              Sistem giriş yaparken Riot&apos;un e-posta koduna buradan erişir. Gmail için normal şifre değil
+              <strong> uygulama şifresi</strong> gerekir. Şifreli saklanır, hiçbir yere gösterilmez.
+            </p>
+          </div>
+
+          <div className="flex flex-col gap-1">
+            <div className="ram-field-head">
+              <label htmlFor="riot-am-password" className="ram-item-label">Şu anki Riot şifresi</label>
+              {account ? <span>Kayıtlı: {account.hasPassword ? '••••••••' : 'yok'}</span> : null}
+            </div>
+            <div className="flex gap-2">
+              <input
+                id="riot-am-password"
+                className="pixel-input w-full"
+                type={showPassword ? 'text' : 'password'}
+                autoComplete="new-password"
+                maxLength={MAX_SECRET_LENGTH}
+                value={currentPassword}
+                onChange={event => setCurrentPassword(event.target.value)}
+                disabled={clearPassword}
+                placeholder={isEdit ? 'boşsa aynı kalır' : 'isteğe bağlı'}
+                aria-invalid={Boolean(fieldErrors.currentPassword)}
+                style={{ textTransform: 'none' }}
+              />
+              <button
+                type="button"
+                className="icon-btn eye"
+                style={{ height: 'auto', alignSelf: 'stretch', width: 44 }}
+                onClick={() => setShowPassword(value => !value)}
+                aria-label={showPassword ? 'Şifreyi gizle' : 'Şifreyi göster'}
+                aria-pressed={showPassword}
+              >
+                {showPassword ? <EyeOff size={14} aria-hidden="true" /> : <Eye size={14} aria-hidden="true" />}
+              </button>
+            </div>
+            <InlineError message={fieldErrors.currentPassword} />
+            {isEdit && account?.hasPassword ? (
+              <label className="flex items-center gap-2 font-mono" style={{ fontSize: 11, color: 'var(--text-dim)' }}>
+                <input type="checkbox" checked={clearPassword} onChange={event => setClearPassword(event.target.checked)} />
+                Kayıtlı şifreyi kaldır
+              </label>
+            ) : null}
+          </div>
+        </CredentialBox>
+
+        {account && modeKnown ? (
+          <CredentialBox when="next" note="Buradan değiştirilmez, işlem başlatınca uygulanır">
+            <PlannedItems
+              accountId={account.id}
+              operation={null}
+              plan={plannedChange({
+                account,
+                agentMode,
+                mailDomain: MAIL_DOMAIN,
+                hasStandardPassword: STANDARD_PASSWORD !== '',
+                serverPassword,
+                operation: null,
+                entry: null,
+                previewMode: null,
+              })}
+            />
+          </CredentialBox>
+        ) : null}
 
         {isEdit && account?.openOperationId ? (
           <Notice tone="var(--gold)">Hesapta açık bir işlem varken bilgiler değiştirilemez.</Notice>
@@ -227,7 +259,7 @@ export function AddAccountForm({ account, onClose, onSaved }: AddAccountFormProp
             İptal
           </button>
           <button type="submit" className="flame-btn-small flex-1" disabled={busy} style={{ padding: '10px 14px' }}>
-            {busy ? 'Kaydediliyor…' : isEdit ? 'Güncelle' : 'Kaydet'}
+            {busy ? 'Kaydediliyor…' : isEdit ? 'Kaydı güncelle' : 'Kaydet'}
           </button>
         </div>
       </form>
