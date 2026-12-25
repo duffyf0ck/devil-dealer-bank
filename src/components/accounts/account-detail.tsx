@@ -1,5 +1,6 @@
 'use client'
 
+import { useState } from 'react'
 import Link from 'next/link'
 import { Pencil, Trash2, X } from 'lucide-react'
 import type { Account, AccountStatus, Tag } from '@/types'
@@ -14,6 +15,7 @@ import { MailCode } from '@/components/mail/mail-code'
 import { formatReadAt } from '@/lib/content-view'
 import { BombaAge, CopyAccountButton, Credentials, LoginFlagBadge, RamBadge, StatusActions, StatusBadge } from './account-parts'
 import { DeliverySection } from './delivery-section'
+import { PasteToCard, PasteToggle } from './paste-box'
 import { ChangeHistory } from './change-history'
 import { RamHistory } from './ram-history'
 import { TagPicker } from './tag-editor'
@@ -39,6 +41,7 @@ const addedOn = (iso: string) => new Date(iso).toLocaleDateString('tr-TR', { day
 const withCurrent = (values: readonly string[], current: string) => (values.includes(current) ? values : [current, ...values])
 
 export function AccountDetail({ account, tags, ramStatus, content, onClose, onViewContent, onEdit, onStatus, onPatch, onCreateTag, onStartRam, onDelete }: AccountDetailProps) {
+  const [pasting, setPasting] = useState(false)
   const extras = [
     `Seviye ${account.level}`,
     account.vp_balance > 0 ? `${account.vp_balance.toLocaleString('tr-TR')} VP` : null,
@@ -68,6 +71,8 @@ export function AccountDetail({ account, tags, ramStatus, content, onClose, onVi
 
         <section>
           <div className="ws-section-head"><h3>Giriş bilgileri</h3><CopyAccountButton account={account} /></div>
+          <PasteToggle open={pasting} onToggle={() => setPasting(!pasting)} />
+          {pasting ? <PasteToCard account={account} onApply={patch => { onPatch(patch, 'kart bilgileri güncellendi'); setPasting(false) }} /> : null}
           {flag ? (
             <div className="ws-flag-note" data-kind={flag.kind} role="note">
               {flag.kind === 'login'

@@ -1,4 +1,4 @@
-# Devil Dealer Bank — v0.10.1
+# Devil Dealer Bank — v0.11.0
 
 Yerel, tek operatörlü Riot Games hesap stok paneli ve Riot Account Manager (RAM) arayüzü.
 Riot oturum açma, e-posta doğrulama kodu (2FA) ve hesap bilgisi güncelleme adımları ayrı bir
@@ -146,6 +146,9 @@ panel ondan çıkar ve sıradakinin bilgilerini giriş ekranına yazar; sonra gi
   etiket toplu değişir ya da hesaplar silinir, bildirimdeki **Geri al** ile dönülür. Silinen hesap listeden çıkar ama
   veritabanında `deleted_at` ile durur ve kodunu tutar; yeni hesap sıradaki boş kodu alır. İçeriği okunan hesaplar skin
   adıyla ve Riot ID ile de aranır.
+  - **Yapıştır** (mor düğme; listenin üstünde, kartta ve yeni hesap formunda "Giriş bilgileri" başlığının altında; kapalı başlar): dağınık hesap
+    metni olduğu gibi yapıştırılır, kullanıcı adı, şifre, mail, mail şifresi, rank, bölge ve seviye yerlerine ayrılır, Riot ID
+    ve sunucu nota yazılır. Açık kartta önce eski → yeni listesi çıkar; **Karta yaz** ya da **Hesabı ekle** denmeden kayıt olmaz.
   - **Sıradaki iş** gruplaması her stok hesabını tek gruba koyar: girişi düzeltilecek, içeriği okunacak, gözden geçirilecek,
     kartı güncellenecek, fiyatı girilecek, satışa hazır. İş bitince hesap kendiliğinden sonraki gruba geçer.
   - **Görünümler**: filtre, gruplama ve sıralama birlikte adıyla kaydedilir, tek tıkla açılır (bu tarayıcıda durur; arama metni saklanmaz).

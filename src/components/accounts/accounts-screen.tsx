@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { AlertTriangle, LayoutGrid, Plus, Rows3 } from 'lucide-react'
+import { AlertTriangle, ClipboardPaste, LayoutGrid, Plus, Rows3 } from 'lucide-react'
 import { toast } from 'sonner'
 import type { Account, AccountStatus, Tag } from '@/types'
 import type { LoginFlags } from '@/modules/account-content/domain/types'
@@ -36,7 +36,7 @@ import { BulkBar } from './bulk-bar'
 import { SavedViews } from './saved-views'
 import { TagManager } from './tag-editor'
 
-type Panel = { kind: 'detail' | 'edit'; id: string } | { kind: 'create' } | null
+type Panel = { kind: 'detail' | 'edit'; id: string } | { kind: 'create'; paste?: boolean } | null
 type View = 'list' | 'card'
 
 const keysOf = <T extends string>(record: Record<T, unknown>) => Object.keys(record) as T[]
@@ -201,6 +201,10 @@ export function AccountsScreen() {
 
   const stockValue = visible.filter(a => a.status !== 'sold').reduce((sum, a) => sum + a.sell_price_usd, 0)
   const soldProfit = visible.filter(a => a.status === 'sold').reduce((sum, a) => sum + a.profit_usd, 0)
+  const findCard = (username: string) => {
+    const name = username.trim().toLowerCase()
+    return name ? accounts.find(a => a.username.trim().toLowerCase() === name) : undefined
+  }
   const addButton = (
     <button type="button" className="flame-btn" onClick={() => openPanel({ kind: 'create' })}><Plus size={16} aria-hidden="true" /> Yeni hesap</button>
   )
@@ -250,6 +254,9 @@ export function AccountsScreen() {
             <div className="ws-toolbar-top">
               <StatusTabs ready={ready} label="Durum" value={filters.status} onChange={status => setFilters({ ...filters, status })}
                 tabs={[{ value: 'all' as const, label: 'Tümü', count: statusCounts.all }, ...STATUS_ORDER.map(s => ({ value: s, label: STATUS_LABELS[s], count: statusCounts[s] }))]} />
+              <button type="button" className="ghost-btn ws-paste-btn ws-paste-open" onClick={() => openPanel({ kind: 'create', paste: true })} aria-label="Bilgi yapıştırarak hesap ekle" title="Bilgi yapıştırarak hesap ekle">
+                <ClipboardPaste size={16} aria-hidden="true" /> <span>Bilgi yapıştır</span>
+              </button>
               <div className="ws-view" role="group" aria-label="Görünüm">
                 <button type="button" aria-pressed={view === 'list'} onClick={() => setView('list')} title="Liste" aria-label="Liste görünümü"><Rows3 size={16} aria-hidden="true" /></button>
                 <button type="button" aria-pressed={view === 'card'} onClick={() => setView('card')} title="Kart" aria-label="Kart görünümü"><LayoutGrid size={16} aria-hidden="true" /></button>
@@ -298,7 +305,8 @@ export function AccountsScreen() {
               onCreateTag={createTag} onStartRam={mode => void startRam(panelAccount.id, mode)} onDelete={() => deleteAccounts([panelAccount])} />
           ) : null}
           {panel?.kind === 'create' || (panel?.kind === 'edit' && panelAccount) ? (
-            <AccountForm key={panelAccount?.id ?? 'new'} account={panelAccount} suggestedCode={nextAccountCode(accounts)} tags={tags}
+            <AccountForm key={panelAccount?.id ?? (panel.kind === 'create' && panel.paste ? 'paste' : 'new')} account={panelAccount} suggestedCode={nextAccountCode(accounts)} tags={tags}
+              startPasting={panel.kind === 'create' && panel.paste} findCard={findCard} onOpenCard={openDetail}
               onCreateTag={createTag} onDirty={markDirty}
               onClose={() => openPanel(panelAccount ? { kind: 'detail', id: panelAccount.id } : null)}
               onSaved={saved => { formDirty.current = false; toast.success(`${saved.username} ${panelAccount ? 'güncellendi' : 'stoğa eklendi'}`); setPanel({ kind: 'detail', id: saved.id }); void reload() }} />

@@ -1,4 +1,4 @@
-# Sistem Haritası — v0.10.1
+# Sistem Haritası — v0.11.0
 
 Bu sistem iki ayrı süreçten oluşur ve ortak veri katmanı Supabase'dir:
 
@@ -76,7 +76,7 @@ Arayüz: `src/components/content/` (karttaki bölüm, okuma çubuğu, `/icerik` 
 (`/mail`, kod düğmesi), `src/components/search/` (Ctrl+K), `src/hooks/use-content.ts`, `use-skins.ts`, `use-mail.ts`.
 
 Hesapları düzenleme (sunucu gerektirmez, `src/lib/` içinde saf işlevler): `next-step.ts` (sıradaki iş), `saved-views.ts` (kayıtlı görünümler),
-`quick-search.ts`, `skin-finder.ts`, `listing-image.ts` (ilan görseli), `account-cache.ts` (son hesap listesi yalnızca sekme belleğinde).
+`paste-account.ts` (dağınık hesap metnini kart alanlarına ayırma; ekranı `components/accounts/paste-box.tsx`), `quick-search.ts`, `skin-finder.ts`, `listing-image.ts` (ilan görseli), `account-cache.ts` (son hesap listesi yalnızca sekme belleğinde).
 
 Geliştirmede gerçek hesap gerekmez: `tests/support/fake-riot.ts` sahte istemci ve sunucudur. `next dev`,
 `CONTENT_PREVIEW_URL=http://127.0.0.1:<port>` ve `CONTENT_DATA_DIR` ile ona bağlanır (yayın derlemesinde yok sayılır).

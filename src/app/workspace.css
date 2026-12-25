@@ -385,6 +385,21 @@ li.ws-row[data-status="sold"]:not(:hover, [data-active], [data-selected]) :is(.w
 .ws-toggle { align-self: end; min-height: 36px; display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--text); cursor: pointer; }
 .ws-field-wide { grid-column: 1 / -1; }
 
+/* Dağınık bilgi yapıştırma */
+.ws-paste-btn { height: 36px; padding: 0 12px; color: var(--text); background: var(--purple-dim); border-color: var(--purple); }
+.ws-paste-btn:hover { border-color: var(--purple); background: rgba(139, 92, 246, 0.24); }
+.ws-paste-btn svg:first-child { color: var(--purple-text); }
+.ws-paste-open { flex-shrink: 0; margin-left: auto; }
+.ws-paste-toggle { width: 100%; justify-content: flex-start; margin-bottom: 14px; }
+.ws-paste-chevron { margin-left: auto; color: var(--text-dim); }
+.ws-paste-toggle[aria-expanded="true"] .ws-paste-chevron { transform: rotate(180deg); }
+.ws-paste { margin-bottom: 14px; }
+.ws-paste-result p, p.ws-paste-result { margin: 0; line-height: 1.5; }
+.ws-paste-result strong { font-weight: 600; color: var(--text); }
+.ws-paste-warn { color: var(--gold); line-height: 1.5; }
+.ws-paste .ct-diffs li { grid-template-columns: 84px minmax(0, 1fr); overflow-wrap: anywhere; }
+.ws-paste .ct-diffs s, .ws-paste .ct-diffs strong { min-width: 0; }
+
 /* Skin seçici */
 .ws-skins { display: grid; gap: 8px; margin-bottom: 12px; }
 .ws-skins ul { list-style: none; margin: 0; padding: 0; }
@@ -525,6 +540,7 @@ li.ws-row[data-status="sold"]:not(:hover, [data-active], [data-selected]) :is(.w
   .ws-tabs { flex-wrap: nowrap; overflow-x: auto; margin-left: -16px; padding-left: 16px; scrollbar-width: none; }
   .ws-tabs::-webkit-scrollbar { display: none; }
   .ws-tab { flex-shrink: 0; }
+  .ws-paste-open span { display: none; }
   .ws-version { display: none; }
   .ws-brand { gap: 10px; }
   .ws-brand-name { font-size: 11px; }

@@ -1,11 +1,13 @@
 'use client'
 
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { X } from 'lucide-react'
 import type { Account, Region, Tag } from '@/types'
 import { RANKS, REGIONS } from '@/lib/constants'
 import { formatProfit } from '@/lib/account-view'
+import { addNote, mailNeedsPassword, type PasteResult } from '@/lib/paste-account'
 import { Field, REQUIRED_MESSAGE, focusField } from '@/components/workspace/form-field'
+import { PasteBox, PasteToggle } from './paste-box'
 import { SkinPicker } from './skin-picker'
 import { TagPicker } from './tag-editor'
 
@@ -54,6 +56,11 @@ interface AccountFormProps {
   /** null: yeni hesap */
   account: Account | null
   suggestedCode: string
+  /** Yapıştırma kutusu açık başlasın */
+  startPasting?: boolean
+  /** Bu kullanıcı adı başka bir kartta varsa o kart */
+  findCard: (username: string) => Account | undefined
+  onOpenCard: (id: string) => void
   tags: Tag[]
   onCreateTag: (name: string) => Promise<Tag | null>
   onDirty: () => void
@@ -61,19 +68,31 @@ interface AccountFormProps {
   onSaved: (account: Account) => void
 }
 
-export function AccountForm({ account, suggestedCode, tags, onCreateTag, onDirty, onClose, onSaved }: AccountFormProps) {
+export function AccountForm({ account, suggestedCode, startPasting = false, findCard, onOpenCard, tags, onCreateTag, onDirty, onClose, onSaved }: AccountFormProps) {
   const [form, setForm] = useState(() => initialValues(account, suggestedCode))
   const [skins, setSkins] = useState(() => account?.skins.map(s => s.display_name) ?? [])
   const [tagIds, setTagIds] = useState(() => account?.tags.map(t => t.id) ?? [])
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [checked, setChecked] = useState(false)
+  const [pasting, setPasting] = useState(startPasting)
+  /** Son yapıştırmanın doldurduğu alanların önceki değerleri; yeni metin eskisinin üstüne karışmasın */
+  const beforePaste = useRef<Partial<FormValues>>({})
 
-  const isMissing = (key: RequiredKey) => !form[key].trim()
+  const boxHasPassword = mailNeedsPassword(form.email)
+  const isMissing = (key: RequiredKey) => !form[key].trim() && (key !== 'email_password' || boxHasPassword)
+  const twin = account ? undefined : findCard(form.username)
 
   const set = <K extends keyof FormValues>(key: K, value: FormValues[K]) => {
     onDirty()
     setForm(f => ({ ...f, [key]: value }))
+  }
+  const fillFromPaste = ({ fields: { level, note, ...fields } }: PasteResult) => {
+    const clean = { ...form, ...beforePaste.current }
+    const filled: Partial<FormValues> = { ...fields, ...level && { level: String(level) }, ...note && { notes: addNote(clean.notes, note) } }
+    beforePaste.current = Object.fromEntries((Object.keys(filled) as (keyof FormValues)[]).map(key => [key, clean[key]]))
+    onDirty()
+    setForm({ ...clean, ...filled })
   }
   const text = (key: { [K in keyof FormValues]: FormValues[K] extends string ? K : never }[keyof FormValues], extra: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
     <input className="pixel-input" value={form[key]} onChange={e => set(key, e.target.value as FormValues[typeof key])} autoComplete="off" spellCheck={false} name={key} {...extra} />
@@ -140,13 +159,17 @@ export function AccountForm({ account, suggestedCode, tags, onCreateTag, onDirty
       <div className="ws-panel-body">
         <section>
           <h3>Giriş bilgileri</h3>
+          <PasteToggle open={pasting} onToggle={() => { beforePaste.current = {}; setPasting(!pasting) }} />
+          {pasting ? <PasteBox onResult={fillFromPaste} /> : null}
           <div className="ws-fields">
-            {requiredField('Kullanıcı adı', 'username')}
+            {requiredField('Kullanıcı adı', 'username', undefined, twin ? (
+              <span className="ws-paste-warn">{twin.account_code} kartında zaten var. <button type="button" className="ws-link" onClick={() => onOpenCard(twin.id)}>Kartı aç</button></span>
+            ) : null)}
             {requiredField('Şifre', 'password', undefined, (
               DEFAULT_PASSWORD ? <button type="button" className="ws-link" onClick={() => set('password', DEFAULT_PASSWORD)}>Genel şifreyi yaz</button> : null
             ))}
             {requiredField('Mail', 'email', { inputMode: 'email' })}
-            {requiredField('Mail şifresi', 'email_password')}
+            {boxHasPassword ? requiredField('Mail şifresi', 'email_password') : <Field label="Mail şifresi">{text('email_password', { placeholder: "Yopmail'de şifre yok" })}</Field>}
           </div>
         </section>
 
