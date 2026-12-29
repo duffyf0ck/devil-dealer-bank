@@ -15,6 +15,7 @@ const mailbox = require('./lib/mailbox')
 const totp = require('./lib/totp')
 const captcha = require('./lib/captcha')
 const yopmail = require('./lib/yopmail')
+const nodmails = require('./lib/nodmails')
 
 const USER = 'input[name="username"]'
 const PASS = 'input[name="password"]'
@@ -417,6 +418,13 @@ async function prepareMailboxTarget(row, db, mode) {
   // Hedef adres zaten YopMail ise kutu acilmaz, sifre yoktur (dogrulama linki YopMail'den okunur).
   if (row.new_email && yopmail.isYopmail(row.new_email)) {
     row.new_email_password = ''
+    return
+  }
+  // Hedef adres zaten Nodmails ise kutu acilmaz; token karttaki mevcut kutu sifresinden alinir.
+  if (row.new_email && nodmails.isNodmails(row.new_email)) {
+    if (!row.new_email_password && row.current_email && nodmails.isNodmails(row.current_email)) {
+      row.new_email_password = row.current_email_password
+    }
     return
   }
   const fm = require('./lib/franklymail')
