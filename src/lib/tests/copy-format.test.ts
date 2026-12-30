@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { Account } from '@/types'
-import { formatDeliveryMessage, mailboxUrl } from '@/lib/copy-format'
+import { formatDeliveryMessage, mailboxUrl, readableMailboxLink } from '@/lib/copy-format'
 
 const base: Account = {
   id: 'a1', account_code: 'DD-1', username: 'ornekhesap', password: 'Ab%1&x:9#',
@@ -20,7 +20,7 @@ describe('sohbet teslimat mesajı', () => {
       'Password: Ab%1&x:9#',
       'Email address: kutu@vinegarr.shop',
       'Email password: mP-2:z',
-      "Open the account's mailbox at https://webmail.franklymail.com with this email address and email password. The account's information and verification codes arrive there.",
+      "Open the account's mailbox at http s://web mail.franklymail.com with this email address and email password. The account's information and verification codes arrive there.",
       'Thank you for your purchase!',
     ].join('\n'))
   })
@@ -28,7 +28,7 @@ describe('sohbet teslimat mesajı', () => {
   it('YopMail kutusunda şifre satırı yok, bağlantı yopmail.com', () => {
     const text = formatDeliveryMessage({ ...base, email: 'kutu@yopmail.com', email_password: '' })
     assert.ok(!text.includes('Email password:'))
-    assert.ok(text.includes("Open the account's mailbox at https://yopmail.com with this email address."))
+    assert.ok(text.includes("Open the account's mailbox at http s://yopmail .com with this email address."))
   })
 
   it('mail yoksa mail satırları ve kutu paragrafı çıkar', () => {
@@ -44,5 +44,13 @@ describe('sohbet teslimat mesajı', () => {
     assert.equal(mailboxUrl('x@gmail.com'), 'https://mail.google.com')
     assert.equal(mailboxUrl('x@outlook.com'), 'https://outlook.live.com/mail')
     assert.equal(mailboxUrl('x@vinegarr.shop'), 'https://webmail.franklymail.com')
+  })
+
+  it('G2G linki engellemesin diye adres boşlukla bölünür, düz URL kalmaz', () => {
+    assert.equal(readableMailboxLink('https://webmail.franklymail.com'), 'http s://web mail.franklymail.com')
+    assert.equal(readableMailboxLink('https://mail.google.com'), 'http s://mail .google.com')
+    assert.equal(readableMailboxLink('https://outlook.live.com/mail'), 'http s://outlook .live.com/mail')
+    const text = formatDeliveryMessage(base)
+    assert.ok(!/https?:\/\//.test(text), 'mesajda düz URL olmamalı')
   })
 })

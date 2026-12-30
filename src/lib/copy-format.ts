@@ -23,6 +23,29 @@ export function mailboxUrl(email: string | null | undefined): string {
   return WEBMAIL[mailServiceOf(email)] ?? FRANKLYMAIL_WEBMAIL
 }
 
+/**
+ * G2G sohbette düz linki engellediği için adres boşlukla bölünerek yazılır:
+ * "https://webmail.franklymail.com" → "http s://web mail.franklymail.com".
+ * Alıcı adresi anlar, sohbetin bağlantı yakalayıcısı düz URL göremez.
+ */
+export function readableMailboxLink(url: string): string {
+  const match = /^(https?):\/\/(.*)$/i.exec(url)
+  if (!match) return url
+  const scheme = match[1].toLowerCase() === 'https' ? 'http s://' : 'htt p://'
+  const rest = match[2]
+  const slash = rest.indexOf('/')
+  const host = slash < 0 ? rest : rest.slice(0, slash)
+  const path = slash < 0 ? '' : rest.slice(slash)
+  return scheme + spacedHost(host) + path
+}
+
+function spacedHost(host: string): string {
+  if (/^webmail\./i.test(host)) return host.replace(/^webmail/i, 'web mail')
+  const dot = host.indexOf('.')
+  if (dot <= 0 || dot === host.length - 1) return host
+  return `${host.slice(0, dot)} ${host.slice(dot)}`
+}
+
 export function formatAccountForCopy(account: Account): string {
   return [
     LINE,
@@ -58,7 +81,7 @@ export function formatDeliveryMessage(account: Account): string {
     lines.push(`Email address: ${email}`)
     if (emailPassword) lines.push(`Email password: ${emailPassword}`)
     const how = emailPassword ? 'with this email address and email password' : 'with this email address'
-    lines.push(`Open the account's mailbox at ${mailboxUrl(email)} ${how}. The account's information and verification codes arrive there.`)
+    lines.push(`Open the account's mailbox at ${readableMailboxLink(mailboxUrl(email))} ${how}. The account's information and verification codes arrive there.`)
   }
   lines.push('Thank you for your purchase!')
   return lines.join('\n')
