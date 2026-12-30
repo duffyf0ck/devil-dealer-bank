@@ -1,9 +1,12 @@
 'use client'
 
 import { useCallback, useState } from 'react'
-import { ChevronDown, Trash2 } from 'lucide-react'
+import { Check, ChevronDown, Copy, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
+import type { Account } from '@/types'
 import { useCopy } from '@/hooks/use-copy'
+import { formatDeliveryMessage } from '@/lib/copy-format'
+import { cn } from '@/lib/utils'
 import { CopyButton } from './account-parts'
 
 interface Delivery {
@@ -15,8 +18,7 @@ interface Delivery {
 }
 
 interface DeliverySectionProps {
-  accountId: string
-  username: string
+  account: Account
 }
 
 const VARIANT_TEMPLATES = [
@@ -38,13 +40,16 @@ function timeAgo(iso: string) {
 }
 
 /** Teslimde kullanılan kullanıcı adı varyantları ve kayıtları. */
-export function DeliverySection({ accountId, username }: DeliverySectionProps) {
+export function DeliverySection({ account }: DeliverySectionProps) {
+  const { id: accountId, username } = account
   const [open, setOpen] = useState(false)
   const [deliveries, setDeliveries] = useState<Delivery[] | null>(null)
   const [failed, setFailed] = useState(false)
   const [value, setValue] = useState('')
   const [saving, setSaving] = useState(false)
-  const { copy } = useCopy()
+  const { copy, isCopied } = useCopy()
+  const deliveryText = formatDeliveryMessage(account)
+  const deliveryCopied = isCopied(`${accountId}:delivery`)
 
   const load = useCallback(async () => {
     try {
@@ -95,14 +100,23 @@ export function DeliverySection({ accountId, username }: DeliverySectionProps) {
 
   return (
     <section>
-      <h3>
-        <button type="button" className="ws-disclosure" aria-expanded={open} onClick={toggle}>
-          <ChevronDown size={15} className="ws-chevron" aria-hidden="true" /> Username bypass
-          {deliveries && deliveries.length > 0 ? <span className="ws-count">{deliveries.length}</span> : null}
+      <div className="ws-section-head">
+        <h3>
+          <button type="button" className="ws-disclosure" aria-expanded={open} onClick={toggle}>
+            <ChevronDown size={15} className="ws-chevron" aria-hidden="true" /> Username bypass
+            {deliveries && deliveries.length > 0 ? <span className="ws-count">{deliveries.length}</span> : null}
+          </button>
+        </h3>
+        <button type="button" className={cn('ghost-btn', deliveryCopied && 'is-copied')} title="Alıcıya sohbetten gönderilecek teslimat mesajını kopyala"
+          onClick={() => void copy(deliveryText, `${accountId}:delivery`)}>
+          {deliveryCopied ? <Check size={14} strokeWidth={3} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
+          {deliveryCopied ? 'Kopyalandı' : 'Teslimat mesajı'}
         </button>
-      </h3>
+      </div>
       {open ? (
         <div className="ws-stack">
+          <p className="ws-hint">Sohbet teslimatı: alıcıya hesabın bilgileri girilmiş hâlde gönderilir.</p>
+          <pre className="ws-delivery-preview">{deliveryText}</pre>
           <div className="ws-tag-list" role="group" aria-label="Önerilen varyantlar">
             {VARIANT_TEMPLATES.map(make => make(username)).map(v => (
               <button key={v} type="button" className="ws-tag" aria-pressed={value === v} disabled={used.has(v)}

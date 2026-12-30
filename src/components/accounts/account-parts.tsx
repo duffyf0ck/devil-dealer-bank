@@ -11,7 +11,7 @@ import { STATUS_LABELS, type GroupKey } from '@/lib/account-view'
 import type { Step } from '@/lib/next-step'
 import type { LoginFlag } from '@/modules/account-content/domain/types'
 import { formatReadAt, LOGIN_FLAG_LABELS } from '@/lib/content-view'
-import { formatAccountForCopy } from '@/lib/copy-format'
+import { formatAccountForCopy, formatDeliveryMessage } from '@/lib/copy-format'
 import { ramLabel } from '@/lib/ram-labels'
 import { rankIcon } from '@/lib/ranks'
 import { cn } from '@/lib/utils'
@@ -91,6 +91,20 @@ export function CopyAccountButton({ account }: { account: Account }) {
     <button type="button" className={cn('ghost-btn', copied && 'is-copied')} onClick={() => void copy(formatAccountForCopy(account), account.id)}>
       {copied ? <Check size={14} strokeWidth={3} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
       {copied ? 'Kopyalandı' : 'Tümünü kopyala'}
+    </button>
+  )
+}
+
+/** Alıcıya sohbette gönderilecek teslimat mesajı; hesabın bilgileri yazılmış hâlde kopyalanır. */
+export function CopyDeliveryButton({ account }: { account: Account }) {
+  const { copy, isCopied } = useCopy()
+  const key = `${account.id}:delivery`
+  const copied = isCopied(key)
+  return (
+    <button type="button" className={cn('ghost-btn', copied && 'is-copied')} title="Alıcıya sohbetten gönderilecek teslimat mesajını kopyala"
+      onClick={() => void copy(formatDeliveryMessage(account), key)}>
+      {copied ? <Check size={14} strokeWidth={3} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
+      {copied ? 'Kopyalandı' : 'Teslimat mesajı'}
     </button>
   )
 }

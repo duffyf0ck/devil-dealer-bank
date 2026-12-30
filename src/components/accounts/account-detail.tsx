@@ -13,7 +13,7 @@ import type { ChangeMode } from '@/modules/riot-account-manager/domain/change-mo
 import { ContentSection } from '@/components/content/content-section'
 import { MailCode } from '@/components/mail/mail-code'
 import { formatReadAt } from '@/lib/content-view'
-import { BombaAge, CopyAccountButton, Credentials, LoginFlagBadge, RamBadge, StatusActions, StatusBadge } from './account-parts'
+import { BombaAge, CopyAccountButton, CopyDeliveryButton, Credentials, LoginFlagBadge, RamBadge, StatusActions, StatusBadge } from './account-parts'
 import { DeliverySection } from './delivery-section'
 import { PasteToCard, PasteToggle } from './paste-box'
 import { ChangeHistory } from './change-history'
@@ -70,7 +70,7 @@ export function AccountDetail({ account, tags, ramStatus, content, onClose, onVi
         </div>
 
         <section>
-          <div className="ws-section-head"><h3>Giriş bilgileri</h3><CopyAccountButton account={account} /></div>
+          <div className="ws-section-head"><h3>Giriş bilgileri</h3><CopyDeliveryButton account={account} /><CopyAccountButton account={account} /></div>
           <PasteToggle open={pasting} onToggle={() => setPasting(!pasting)} />
           {pasting ? <PasteToCard account={account} onApply={patch => { onPatch(patch, 'kart bilgileri güncellendi'); setPasting(false) }} /> : null}
           {flag ? (
@@ -133,7 +133,7 @@ export function AccountDetail({ account, tags, ramStatus, content, onClose, onVi
 
         {account.notes ? <section><h3>Not</h3><p className="ws-note">{account.notes}</p></section> : null}
 
-        <DeliverySection accountId={account.id} username={account.username} />
+        <DeliverySection account={account} />
 
         <section>
           <button type="button" className="ghost-btn ghost-btn-pink ws-delete" onClick={onDelete}><Trash2 size={14} aria-hidden="true" /> Hesabı sil</button>
