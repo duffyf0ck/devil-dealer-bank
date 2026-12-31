@@ -16,6 +16,7 @@ const totp = require('./lib/totp')
 const captcha = require('./lib/captcha')
 const yopmail = require('./lib/yopmail')
 const nodmails = require('./lib/nodmails')
+const cancel = require('./lib/cancel')
 
 const USER = 'input[name="username"]'
 const PASS = 'input[name="password"]'
@@ -392,11 +393,16 @@ async function failRow(row, e) {
   if (!row) return
   const attempts = Number(row.attempts || 0) + 1
   // "reddedildi" (yanlis sifre) ve "erisilemedi" (posta sunucusu yok) tekrar denemekle duzelmez.
-  const retry = attempts < Number(process.env.MAX_ATTEMPTS || 3) && !/reddedildi|erisilemedi/i.test(e.message)
-  await require('./lib/db').patch(row.id, {
+  // "guncelleme" hatasi da tekrar denenmez: form gonderilmis olabilir, ust uste gondermek captcha getiriyor.
+  const retry = cancel.canRetry(e.message, attempts, Number(process.env.MAX_ATTEMPTS || 3))
+  // Panelden iptal edilen satir yeniden siraya konmaz: yoksa eski satir yeni islemin onune geciyordu.
+  const { sb } = require('./lib/db')
+  if (!sb || process.env.MEM_ONLY === '1') return
+  const kept = await cancel.patchUnlessCancelled(sb, row.id, {
     status: retry ? 'pending' : 'failed', attempts, step: null,
-    error_message: e.message.slice(0, 300)
-  }).catch(() => {})
+    error_message: cancel.explain(e.message).slice(0, 300)
+  }).catch(() => true)
+  if (!kept) log('satir panelden iptal edilmis, yeniden siraya konmadi | id:', row.id)
 }
 
 // Kuyruk satiri notlarindaki degisiklik kapsami: mode=password | email | both (yoksa both).
@@ -604,7 +610,10 @@ async function run(acct, row, { keepOpen = true, closeOnError = false } = {}) {
     onManualDone: () => { if (row) db.patch(row.id, { step: 'login', error_message: null }).catch(() => {}) },
   }
   try {
-    await loginWithRetry(page, acct)
+    const iptalMi = () => (row && db.sb ? cancel.isCancelled(db.sb, row.id) : false)
+    // Iptal edilen giris siradaki satiri bekletmesin; hesaba dokunmadan once son kez bakilir.
+    await cancel.untilCancelled(loginWithRetry(page, acct), iptalMi, 5000)
+    if (await iptalMi()) throw new Error(cancel.CANCELLED)
     if (row) await require('./lib/db').patch(row.id, { step: 'login_done', error_message: null }).catch(() => {})
     await page.bringToFront().catch(() => {})
     log('hesap yonetim ekranindayim, snapshot aliyorum')
