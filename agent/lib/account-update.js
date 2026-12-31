@@ -215,10 +215,22 @@ async function changePassword(page, it, label) {
 
 // Yeni adrese gelen dogrulama mailindeki baglanti acilir. Baglanti, oturumlu tarayicida acilirsa
 // Riot farkli bir ekran gosterebildigi icin temiz (cerezsiz) bir tarayicida acilir.
-async function confirmFromMail(ctx, it, label) {
-  LOG(label, 'mail onayi bekleniyor')
-  const got = await mailbox.waitForRiot(it.new_email, it.new_email_password, { since: Date.now() - 180000, timeoutMs: 240000, wantLink: true })
-  const url = got && typeof got === 'object' && got.url ? got.url : null
+// Onay maili gelmezse (Riot "gonderildi" deyip mail ulasmayabiliyor) adres yeniden kaydedilir:
+// her deneme Riot'un dogrulama mailini tekrar yollar; toplam sure MAIL_LINK_TIMEOUT_MS (varsayilan 240 sn).
+async function confirmFromMail(ctx, it, label, resend) {
+  const total = Number(process.env.MAIL_LINK_TIMEOUT_MS || 240000)
+  const slice = Math.max(45000, Math.round(total / 3))
+  const rounds = Number(process.env.MAIL_LINK_ROUNDS || 3)
+  let url = null
+  for (let round = 1; round <= rounds && !url; round++) {
+    LOG(label, `mail onayi bekleniyor (${round}/${rounds})`)
+    const got = await mailbox.waitForRiot(it.new_email, it.new_email_password, { since: Date.now() - 180000, timeoutMs: slice, wantLink: true })
+    url = got && typeof got === 'object' && got.url ? got.url : null
+    if (!url && round < rounds && resend) {
+      LOG(label, 'onay maili gelmedi, dogrulama yeniden isteniyor')
+      await resend().catch((e) => LOG(label, 'yeniden isteme basarisiz:', e.message))
+    }
+  }
   if (!url) throw new Error('mail onay linki alinamadi')
 
   let pw
@@ -269,12 +281,19 @@ async function updateAccount(ctx, page, it, label) {
   await page.goto('https://account.riotgames.com/', { waitUntil: 'domcontentloaded' }).catch(() => {})
   await human.idle(page, 1200, 2000)
 
-  if (mailChange) await retryOnce(() => changeEmail(page, it, label), page, label)
-  if (passChange) await retryOnce(() => changePassword(page, it, label), page, label)
-  if (mailChange) await confirmFromMail(ctx, it, label)
+  if (mailChange) {
+    // Sifre degisikligi mail onayindan SONRA yapilir: Riot onay bekleyen mail varken sifre kaydini islemiyor,
+    // agent "sifre degistirildi" yazsa da eski sifre gecerli kaliyordu.
+    await retryOnce(() => changeEmail(page, it, label), page, label)
+    await confirmFromMail(ctx, it, label, () => retryOnce(() => changeEmail(page, it, label), page, label))
+    it.mail = it.new_email
+    it.mailpass = it.new_email_password
+  }
+  if (passChange) {
+    await retryOnce(() => changePassword(page, it, label), page, label)
+    it.password = it.target_password
+  }
 
-  if (passChange) it.password = it.target_password
-  if (mailChange) { it.mail = it.new_email; it.mailpass = it.new_email_password }
   LOG(label, 'guncelleme tamam')
   return true
 }

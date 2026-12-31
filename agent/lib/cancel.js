@@ -57,7 +57,7 @@ function canRetry(message, attempts, max) {
 /** Panelde gorunen hata: onay maili gelmediyse ne yapilacagini da soyler. */
 function explain(message) {
   if (!/mail onay linki alinamadi/i.test(String(message))) return String(message)
-  return 'Riot onay maili yeni kutuya gelmedi, mail değişmedi. Şifre değişmiş olabilir: önce Riot\'ta elle giriş yapıp bakın, birkaç saat sonra bir kez daha deneyin.'
+  return 'Riot onay maili yeni kutuya gelmedi, mail ve şifre değişmedi. Birkaç dakika sonra satırı yeniden deneyin; olmazsa Riot’ta elle giriş yapıp bakın.'
 }
 
 module.exports = { CANCELLED, canRetry, explain, isCancelled, patchUnlessCancelled, untilCancelled }
