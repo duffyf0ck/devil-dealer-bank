@@ -9,7 +9,8 @@ const HEARTBEAT = path.join(__dirname, 'data', '.heartbeat')
 function heartbeat() {
   try { fs.mkdirSync(path.dirname(HEARTBEAT), { recursive: true }); fs.writeFileSync(HEARTBEAT, String(Date.now())) } catch (e) {}
 }
-const { BASE, openSession, readRun, apiGet, log } = require('./riot-agent')
+const { BASE, openSession, readRun, apiGet, log, maskEmail } = require('./riot-agent')
+const outcome = require('./lib/outcome')
 const human = require('./lib/human')
 const mailbox = require('./lib/mailbox')
 const totp = require('./lib/totp')
@@ -389,7 +390,7 @@ function acctFromRow(row) {
 
 // Hata: attempts +1, MAX_ATTEMPTS'ta (varsayilan 3) ya da 'reddedildi'de failed, aksi halde pending.
 // Satir processing'de kilitli birakilmaz.
-async function failRow(row, e) {
+async function failRow(row, e, mailDone = false) {
   if (!row) return
   const attempts = Number(row.attempts || 0) + 1
   // "reddedildi" (yanlis sifre) ve "erisilemedi" (posta sunucusu yok) tekrar denemekle duzelmez.
@@ -399,8 +400,8 @@ async function failRow(row, e) {
   const { sb } = require('./lib/db')
   if (!sb || process.env.MEM_ONLY === '1') return
   const kept = await cancel.patchUnlessCancelled(sb, row.id, {
-    status: retry ? 'pending' : 'failed', attempts, step: null,
-    error_message: cancel.explain(e.message).slice(0, 300)
+    status: retry ? 'pending' : 'failed', attempts, step: mailDone ? outcome.MAIL_DONE : null,
+    error_message: cancel.explain(e.message, mailDone).slice(0, 300)
   }).catch(() => true)
   if (!kept) log('satir panelden iptal edilmis, yeniden siraya konmadi | id:', row.id)
 }
@@ -481,7 +482,7 @@ async function prepareMailboxTarget(row, db, mode) {
 // row null ise (dogrudan --user ile giris) kuyruga dokunulmaz.
 // Basarili giris + snapshot sonrasi: secilen kapsama gore (sifre / mail / ikisi) guncelleme uygulanir;
 // satir done olur, stok karti ACILMAZ; tek eslesen kart varsa bilgileri senkronlanir.
-async function finishRow(row, ctx, page) {
+async function finishRow(row, ctx, page, riotAccount) {
   const db = require('./lib/db')
   const { updateAccount } = require('./lib/account-update')
   const mode = changeModeOf(row.notes)
@@ -509,9 +510,16 @@ async function finishRow(row, ctx, page) {
   }
   log('kapsam:', mode, changeEmail ? '| mail' : '', changePassword ? '| sifre' : '')
   let changed = false
+  let mailDone = false
   let updateError = null
   try {
-    changed = await updateAccount(ctx, page, item, row.username).catch((e) => {
+    changed = await updateAccount(ctx, page, item, row.username, {
+      riotHasNewMail: outcome.mailAlreadyChanged(riotAccount, maskEmail, row.current_email, item.new_email),
+      onMailDone: async () => {
+        mailDone = true
+        await db.patch(row.id, { current_email: item.mail, current_email_password: item.mailpass }).catch((e) => log('yeni mail satira yazilamadi:', e.message))
+      },
+    }).catch((e) => {
       log('GUNCELLEME HATA:', e.message)
       updateError = e.message
       return false
@@ -528,7 +536,7 @@ async function finishRow(row, ctx, page) {
 
   // Guncelleme yarim kaldiysa satiri basarili sayma: hata mesajiyla yeniden siraya al.
   if (updateError) {
-    await failRow(row, new Error('guncelleme: ' + updateError))
+    await failRow(row, new Error('guncelleme: ' + updateError), mailDone)
     log('GUNCELLEME BASARISIZ', row.username, updateError)
     return
   }
@@ -617,8 +625,8 @@ async function run(acct, row, { keepOpen = true, closeOnError = false } = {}) {
     if (row) await require('./lib/db').patch(row.id, { step: 'login_done', error_message: null }).catch(() => {})
     await page.bringToFront().catch(() => {})
     log('hesap yonetim ekranindayim, snapshot aliyorum')
-    await readRun(page, { skipLoginCheck: true }).catch((e) => log('okuma hatasi:', e.message))
-    if (row) await finishRow(row, ctx, page)
+    const read = await readRun(page, { skipLoginCheck: true }).catch((e) => { log('okuma hatasi:', e.message); return null })
+    if (row) await finishRow(row, ctx, page, read && read.snap.account)
     if (keepOpen) { log('HAZIR — ekranda bekliyorum, Ctrl+C ile cik'); setInterval(() => {}, 1 << 30) }
     else { log('TAMAM'); await ctx.close().catch(() => {}) }
   } catch (e) {

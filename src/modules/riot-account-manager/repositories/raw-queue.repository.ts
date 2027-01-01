@@ -12,6 +12,7 @@ export interface RawQueueRow {
   step: string | null
   error_message: string | null
   new_email: string | null
+  new_email_password?: string | null
   target_password: string | null
   processed_at: string | null
 }
@@ -80,7 +81,7 @@ export class SupabaseRawQueueRepository implements RawQueueRepository {
     const data = unwrap(
       await this.db
         .from(TABLE)
-        .select('id, status, step, error_message, new_email, target_password, processed_at')
+        .select('id, status, step, error_message, new_email, new_email_password, target_password, processed_at')
         .eq('id', id)
         .maybeSingle(),
     )
@@ -91,7 +92,7 @@ export class SupabaseRawQueueRepository implements RawQueueRepository {
     const data = unwrap(
       await this.db
         .from(TABLE)
-        .select('id, status, step, error_message, new_email, target_password, processed_at')
+        .select('id, status, step, error_message, new_email, new_email_password, target_password, processed_at')
         .ilike('username', username)
         .in('status', ACTIVE)
         .maybeSingle(),

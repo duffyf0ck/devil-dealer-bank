@@ -55,7 +55,11 @@ function canRetry(message, attempts, max) {
 }
 
 /** Panelde gorunen hata: onay maili gelmediyse ne yapilacagini da soyler. */
-function explain(message) {
+function explain(message, mailDone) {
+  if (mailDone) {
+    const why = String(message).replace(/^guncelleme:\s*/, '').slice(0, 170)
+    return 'Mail değişti ve kaydedildi, şifre değişmedi (' + why + '). “Tekrar dene” yalnızca şifreyi değiştirir.'
+  }
   if (!/mail onay linki alinamadi/i.test(String(message))) return String(message)
   return 'Riot onay maili yeni kutuya gelmedi, mail ve şifre değişmedi. Birkaç dakika sonra satırı yeniden deneyin; olmazsa Riot’ta elle giriş yapıp bakın.'
 }

@@ -216,7 +216,8 @@ async function scanBox(client, box, sinceDate, wantLink) {
     for (const uid of uids.slice(-25).reverse()) {
       const msg = await client.fetchOne(String(uid), { envelope: true, source: true })
       const when = msg && msg.envelope && msg.envelope.date ? new Date(msg.envelope.date).getTime() : 0
-      if (when && when < sinceDate.getTime() - 180000) continue
+      // Onay baglantisinda pay kisa: onceki denemenin kullanilmis baglantisi yeniden acilmasin.
+      if (when && when < sinceDate.getTime() - (wantLink ? 30000 : 180000)) continue
       const from = ((msg && msg.envelope && msg.envelope.from) || []).map((a) => (a.address || '').toLowerCase()).join(',')
       const subj = String((msg && msg.envelope && msg.envelope.subject) || '')
       const rawSrc = (msg && msg.source && msg.source.toString('utf8')) || ''
@@ -228,6 +229,7 @@ async function scanBox(client, box, sinceDate, wantLink) {
       const link = linkUrl ? [linkUrl] : null
       // Onay maili hem 6 haneli kodu hem baglantiyi icerir; wantLink ise baglanti tercih edilir.
       if (wantLink && link) return { link: link[0], box }
+      if (wantLink) continue // baglantisi olmayan Riot maili ("E-posta Adresini Degistirdin") onay maili degildir
       for (const re of [/verification code[^\d]{0,60}(\d{6})/i, /code[^\d]{0,20}(\d{6})/i, /(?:^|[^\d])(\d{6})(?![\d])/]) {
         const m = txt.match(re)
         if (m) return { code: m[1], box, subj }

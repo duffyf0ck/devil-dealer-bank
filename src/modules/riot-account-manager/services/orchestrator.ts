@@ -36,6 +36,7 @@ import {
 } from '../domain/state-machine'
 import type {
   AccountRecord,
+  AccountUpdate,
   AccountTransitionPatch,
   AuthContext,
   MailboxRecord,
@@ -657,6 +658,11 @@ export class OperationOrchestrator {
     if (account === null) return
 
     if (row.status === 'failed') {
+      // Mail değişip onaylandıktan sonra şifre adımı düştüyse yeni mail karta hemen yazılır:
+      // yoksa sonraki deneme eski mailden başlar ve değişmiş maili yeniden değiştirmeye çalışır.
+      if (row.step === 'mail_done' && row.new_email !== null) {
+        await this.accounts.update(op.userId, account.id, this.newMailFields(account.id, row.new_email, row.new_email_password ?? null))
+      }
       const message = (row.error_message ?? DEFAULT_ERROR_MESSAGES.AUTOMATION_FAILED).slice(0, ERROR_MESSAGE_MAX_CHARS)
       // Agent hangi adımda düştüğünü söylüyor: güncelleme başlamadıysa mutabakat gerekmez.
       const uncertain = row.step === 'updated' || row.step === 'stock_failed'
@@ -688,6 +694,17 @@ export class OperationOrchestrator {
     }
   }
 
+  /** Yeni mail ve kutu şifresi birlikte yazılır: eski kutunun şifresi yeni kutuyu açmaz. */
+  private newMailFields(accountId: string, email: string, mailPassword: string | null): AccountUpdate {
+    return {
+      currentEmailEnc: this.cipher.encrypt(email, credentialAad('riot_accounts', accountId, 'current_email')),
+      currentEmailHint: email,
+      ...(mailPassword
+        ? { currentEmailPasswordEnc: this.cipher.encrypt(mailPassword, credentialAad('riot_accounts', accountId, 'current_email_password')) }
+        : {}),
+    }
+  }
+
   private async finishFromAgent(op: OperationRecord, account: AccountRecord, row: RawQueueRow): Promise<void> {
     const now = this.nowIso()
     const newEmail = row.new_email
@@ -696,10 +713,7 @@ export class OperationOrchestrator {
       const updated = await this.accounts.update(op.userId, account.id, {
         ...(newEmail === null
           ? {}
-          : {
-              currentEmailEnc: this.cipher.encrypt(newEmail, credentialAad('riot_accounts', account.id, 'current_email')),
-              currentEmailHint: newEmail,
-            }),
+          : this.newMailFields(account.id, newEmail, row.new_email_password ?? null)),
         ...(newPassword === null
           ? {}
           : { currentPasswordEnc: this.cipher.encrypt(newPassword, credentialAad('riot_accounts', account.id, 'current_password')) }),

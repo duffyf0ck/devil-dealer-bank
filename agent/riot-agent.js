@@ -393,7 +393,7 @@ async function main() {
   }
 }
 
-module.exports = { BASE, openSession, ensureLogin, apiSend, apiGet, log, readRun }
+module.exports = { BASE, openSession, ensureLogin, apiSend, apiGet, log, maskEmail, readRun }
 
 process.on('SIGINT', () => { log('durduruldu'); process.exit(0) })
 if (require.main === module) main().catch((e) => { console.error('FATAL:', e.message); process.exit(e.message.includes('LOGIN_REQUIRED') ? 2 : 1) })
