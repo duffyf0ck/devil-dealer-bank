@@ -61,7 +61,7 @@ function explain(message, mailDone) {
     return 'Mail değişti ve kaydedildi, şifre değişmedi (' + why + '). “Tekrar dene” yalnızca şifreyi değiştirir.'
   }
   if (!/mail onay linki alinamadi/i.test(String(message))) return String(message)
-  return 'Riot onay maili yeni kutuya gelmedi, mail ve şifre değişmedi. Birkaç dakika sonra satırı yeniden deneyin; olmazsa Riot’ta elle giriş yapıp bakın.'
+  return 'Riot onay maili yeni kutuya gelmedi, mail ve şifre değişmedi. 1 saat içinde yeniden denerseniz Riot’a ikinci istek gitmez, yalnız gelen kutusuna bakılır.'
 }
 
 module.exports = { CANCELLED, canRetry, explain, isCancelled, patchUnlessCancelled, untilCancelled }

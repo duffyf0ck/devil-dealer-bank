@@ -9,7 +9,9 @@ const load = async (file: string) => (await import(new URL(`../../../../agent/${
 const outcome = (await load('lib/outcome.js')) as {
   MAIL_DONE: string
   mailAlreadyChanged(account: RiotAccount | null, mask: (mail: string) => string | null, oldMail: string, newMail: string | null): boolean
-  newMessage(before: string, after: string, pattern: RegExp): string | null
+  carriesPassword(postData: string | null, password: string): boolean
+  newLines(before: string, after: string, secrets: string[]): string
+  passwordRefusal(reply: { status: number; json: unknown } | null, note: string): string | null
   reason(text: string, pattern: RegExp): string
 }
 const { explain } = (await load('lib/cancel.js')) as { explain(message: string, mailDone?: boolean): string }
@@ -40,10 +42,10 @@ describe('mail Riot tarafında zaten değişmiş mi', () => {
 describe('sayfadaki mesajı okuma', () => {
   const refused = /invalid|expired|incorrect/i
 
-  test('kaydetmeden önce de duran yazı hata sayılmaz, yeni beliren satır aynen döner', () => {
+  test('yalnız yeni beliren yazı döner; şifre ve mail yazılmaz', () => {
     const before = 'Password\nThe link has expired'
-    assert.equal(outcome.newMessage(before, before, refused), null)
-    assert.equal(outcome.newMessage(before, `${before}\nIncorrect password for me@x.com`, refused), 'Incorrect password for ***')
+    assert.equal(outcome.newLines(before, before, []), '')
+    assert.equal(outcome.newLines(before, `${before}\nIncorrect password for me@x.com\nGizli#Test1 yazıldı`, ['Gizli#Test1']), 'Incorrect password for ***')
   })
 
   test('çerez uyarısı sebep olarak yazılmaz', () => {
@@ -57,6 +59,27 @@ describe('sayfadaki mesajı okuma', () => {
     assert.match(text, /^Mail değişti ve kaydedildi, şifre değişmedi/)
     assert.match(text, /yalnızca şifreyi değiştirir\.$/)
     assert.ok(text.length <= 300)
+  })
+})
+
+describe('şifre yalnız Riot onaylarsa değişmiş sayılır', () => {
+  test('cevap yoksa ya da Riot reddettiyse değişmedi', () => {
+    assert.match(String(outcome.passwordRefusal(null, '')), /dogrulanamadi/)
+    assert.match(String(outcome.passwordRefusal({ status: 400, json: { errorCode: 'weak_password' } }, 'Too weak')), /400 weak_password\): Too weak$/)
+    assert.match(String(outcome.passwordRefusal({ status: 200, json: { errorCode: 'captcha_required' } }, '')), /captcha_required/)
+  })
+
+  test('hatasız 2xx cevap değişti demektir', () => {
+    assert.equal(outcome.passwordRefusal({ status: 200, json: {} }, 'Saved'), null)
+    assert.equal(outcome.passwordRefusal({ status: 204, json: null }, ''), null)
+  })
+
+  test('kaydetme isteği içindeki şifreden tanınır', () => {
+    const password = 'Ab"c&1#Test'
+    assert.equal(outcome.carriesPassword(JSON.stringify({ newPassword: password }), password), true)
+    assert.equal(outcome.carriesPassword(`p=${encodeURIComponent(password)}`, password), true)
+    assert.equal(outcome.carriesPassword('{"event":"click"}', password), false)
+    assert.equal(outcome.carriesPassword(null, password), false)
   })
 })
 

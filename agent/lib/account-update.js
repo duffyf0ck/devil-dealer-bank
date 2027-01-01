@@ -2,6 +2,7 @@
 const mailbox = require('./mailbox')
 const human = require('./human')
 const outcome = require('./outcome')
+const mailRequest = require('./mail-request')
 
 const LOG = (label, ...a) => console.log(new Date().toISOString().slice(11, 19), '[' + label + ']', ...a)
 
@@ -183,6 +184,8 @@ async function changePassword(page, it, label) {
   }
   if (!cur) throw new Error('mevcut sifre alani bulunamadi')
 
+  const before = await page.locator('body').innerText().catch(() => '')
+  const note = async () => outcome.newLines(before, await page.locator('body').innerText().catch(() => ''), [it.password, it.target_password])
   await human.type(cur, it.password)
   await human.idle(page)
   if (!np || !(await np.isVisible().catch(() => false))) throw new Error('yeni sifre alani bulunamadi')
@@ -200,46 +203,49 @@ async function changePassword(page, it, label) {
     '[data-testid="password-card"] button[type="submit"]',
     'button:has-text("SAVE CHANGES")', 'button:has-text("Save changes")', 'button:has-text("SAVE")'
   ]
-  const before = await page.locator('body').innerText().catch(() => '')
-  if (!(await clickAny(page, saveSels))) {
-    throw new Error('sifre kaydet butonu bulunamadi')
+  // Dugme kapaliysa Riot formu kabul etmemistir (orn. sifre kurali): tiklamak hicbir sey gondermez.
+  const save = page.locator(fields.save).first()
+  if ((await save.isVisible().catch(() => false)) && (await save.isDisabled().catch(() => false))) {
+    throw new Error('sifre degismedi, Riot kaydet dugmesini acmadi: ' + ((await note()) || 'sebep gosterilmedi'))
   }
-  // Kaydet sonrasi hCaptcha cikabilir (bolumde h-captcha-response alani var).
-  const captcha = require('./captcha')
+  let reply = null
+  const onResponse = async (res) => {
+    const req = res.request()
+    if (req.method() === 'GET' || !outcome.carriesPassword(req.postData(), it.target_password)) return
+    reply = { status: res.status(), json: await res.json().catch(() => null) }
+  }
+  page.on('response', onResponse)
   try {
-    if (await captcha.detect(page)) await captcha.handle(page, { label: label + ':sifre' })
-  } catch (e) { LOG(label, 'captcha:', e.message) }
-  // Yalniz kaydettikten sonra beliren yazi hata sayilir; Riot'un cumlesi panelde gorunsun diye mesaja eklenir.
-  const refused = /invalid|expired|incorrect|gecersiz|eslesmiyor|did not match|does not match|not match our records|wrong password/i
-  const end = Date.now() + 15000
-  while (Date.now() < end) {
-    const bad = outcome.newMessage(before, await page.locator('body').innerText().catch(() => ''), refused)
-    if (bad) throw new Error('sifre degisikligi reddedildi: ' + bad)
-    await page.waitForTimeout(500)
+    if (!(await clickAny(page, saveSels))) {
+      throw new Error('sifre kaydet butonu bulunamadi')
+    }
+    // Kaydet sonrasi hCaptcha cikabilir (bolumde h-captcha-response alani var).
+    const captcha = require('./captcha')
+    try {
+      if (await captcha.detect(page)) await captcha.handle(page, { label: label + ':sifre' })
+    } catch (e) { LOG(label, 'captcha:', e.message) }
+    const end = Date.now() + 30000
+    while (!reply && Date.now() < end) await page.waitForTimeout(500)
+    await human.idle(page, 1200, 2000) // Riot'un sayfaya yazdigi cumle de gelsin
+    const refusal = outcome.passwordRefusal(reply, await note())
+    if (refusal) throw new Error(refusal)
+  } finally {
+    page.off('response', onResponse)
   }
-  await human.idle(page, 1200, 2000)
   LOG(label, 'sifre degistirildi')
 }
 
 // Yeni adrese gelen dogrulama mailindeki baglanti acilir. Baglanti, oturumlu tarayicida acilirsa
 // Riot farkli bir ekran gosterebildigi icin temiz (cerezsiz) bir tarayicida acilir.
-// Onay maili gelmezse (Riot "gonderildi" deyip mail ulasmayabiliyor) adres yeniden kaydedilir:
-// her deneme Riot'un dogrulama mailini tekrar yollar; toplam sure MAIL_LINK_TIMEOUT_MS (varsayilan 240 sn).
-async function confirmFromMail(ctx, it, label, since, resend) {
-  const total = Number(process.env.MAIL_LINK_TIMEOUT_MS || 240000)
-  const slice = Math.max(45000, Math.round(total / 3))
-  const rounds = Number(process.env.MAIL_LINK_ROUNDS || 3)
-  let url = null
-  for (let round = 1; round <= rounds && !url; round++) {
-    LOG(label, `mail onayi bekleniyor (${round}/${rounds})`)
-    const got = await mailbox.waitForRiot(it.new_email, it.new_email_password, { since, timeoutMs: slice, wantLink: true })
-    url = got && typeof got === 'object' && got.url ? got.url : null
-    if (!url && round < rounds && resend) {
-      LOG(label, 'onay maili gelmedi, dogrulama yeniden isteniyor')
-      await resend().catch((e) => LOG(label, 'yeniden isteme basarisiz:', e.message))
-    }
-  }
+// Mail gelmezse Riot'tan yeniden istenmez (ust uste istek spam sayiliyor); yalniz kutu beklenir:
+// MAIL_LINK_TIMEOUT_MS (varsayilan 240 sn).
+async function confirmFromMail(ctx, it, label, since) {
+  LOG(label, 'mail onayi bekleniyor')
+  const timeoutMs = Number(process.env.MAIL_LINK_TIMEOUT_MS || 240000)
+  const got = await mailbox.waitForRiot(it.new_email, it.new_email_password, { since, timeoutMs, wantLink: true })
+  const url = got && typeof got === 'object' && got.url ? got.url : null
   if (!url) throw new Error('mail onay linki alinamadi')
+  mailRequest.forget(it.username, it.new_email) // baglanti bir kez kullanilir, sonuc ne olursa olsun
 
   let pw
   try { pw = require('patchright') } catch (e) { pw = require('playwright') }
@@ -294,11 +300,18 @@ async function updateAccount(ctx, page, it, label, { riotHasNewMail = false, onM
   if (mailChange) {
     // Sifre degisikligi mail onayindan SONRA yapilir: Riot onay bekleyen mail varken sifre kaydini islemiyor,
     // agent "sifre degistirildi" yazsa da eski sifre gecerli kaliyordu.
-    const since = Date.now()
-    if (riotHasNewMail) LOG(label, 'mail Riot tarafinda zaten degismis, mail adimi atlaniyor')
-    else {
-      await retryOnce(() => changeEmail(page, it, label), page, label)
-      await confirmFromMail(ctx, it, label, since, () => retryOnce(() => changeEmail(page, it, label), page, label))
+    if (riotHasNewMail) {
+      LOG(label, 'mail Riot tarafinda zaten degismis, mail adimi atlaniyor')
+      mailRequest.forget(it.username, it.new_email)
+    } else {
+      let since = mailRequest.sentAt(it.username, it.new_email)
+      if (since) LOG(label, 'bu mail icin Riot\'a zaten istek gitmis, yeniden istenmiyor')
+      else {
+        since = Date.now()
+        await retryOnce(() => changeEmail(page, it, label), page, label)
+        mailRequest.remember(it.username, it.new_email, since)
+      }
+      await confirmFromMail(ctx, it, label, since)
     }
     it.mail = it.new_email
     it.mailpass = it.new_email_password
